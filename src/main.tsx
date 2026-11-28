@@ -1,13 +1,14 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import {
-  Apple, ArrowLeft, CalendarDays, Check, ChevronDown, CircleDot, CircleHelp,
-  Clapperboard, Compass, Crosshair, Flag, Globe, House, MapPin, MessageCircle,
-  Plus, Send, Settings2, Shield, ShoppingBag, Swords, Trophy, UserRound, Users, X,
+  Apple, ArrowLeft, CalendarDays, Check, CircleDot, CircleHelp,
+  Clapperboard, Compass, Crosshair, Flag, Globe, House, Layers, MapPin, MessageCircle,
+  Plus, Send, Shield, ShoppingBag, Swords, Trophy, UserRound, Users, X,
 } from 'lucide-react'
+import { SportyMark, sportyIconUrl } from './Brand'
 import { Matches, resetCommunityAttachments, SportFeed, SportReminders } from './Community'
 import { Discover, type ExploreSection } from './Discover'
-import { AdminTerminal, Profile, SportyMark, baseLab, type LabSettings, type Sport } from './Profile'
+import { AdminTerminal, Profile, baseLab, type LabSettings, type Sport } from './Profile'
 import './styles.css'
 
 type Tab = 'home' | 'matches' | 'discover' | 'profile' | 'more'
@@ -61,7 +62,13 @@ const initial: SportyState = {
 function readState(): SportyState {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
-    return saved ? { ...initial, ...saved, lab: { ...baseLab, ...saved.lab } } : initial
+    if (!saved) return initial
+    const { theme, icon } = saved.lab ?? {}
+    const lab: LabSettings = {
+      theme: theme === 'light' || theme === 'dark' ? theme : baseLab.theme,
+      icon: icon === 'tennis' || icon === 'bjj' ? icon : baseLab.icon,
+    }
+    return { ...initial, ...saved, lab }
   } catch {
     return initial
   }
@@ -71,8 +78,8 @@ function KindIcon({ sport, size = 18 }: { sport: Sport; size?: number }) {
   return sport === 'tennis' ? <CircleDot size={size} /> : <Swords size={size} />
 }
 
-function Wordmark({ brand, size = 34 }: { brand: LabSettings['brand']; size?: number }) {
-  return <span className="wordmark"><SportyMark variant={brand} size={size} /><span>sporty<span className="wordmark-dot">.</span></span></span>
+function Wordmark({ size = 34 }: { size?: number }) {
+  return <span className="wordmark"><SportyMark size={size} /><span>sporty<span className="wordmark-dot">.</span></span></span>
 }
 
 function GuideContent() {
@@ -84,20 +91,20 @@ function GuideContent() {
   </div>
 }
 
-function Welcome({ choose, brand }: { choose: (provider: Provider) => void; brand: LabSettings['brand'] }) {
+function Welcome({ choose }: { choose: (provider: Provider) => void }) {
   return <div className="welcome">
     <div className="welcome-art">
       <div className="welcome-court" />
       <div className="welcome-mat" />
       <div className="welcome-scrim" />
       <div className="welcome-caption">
-        <span className="welcome-tag"><Globe size={15} /> Sporty</span>
+        <span className="welcome-tag"><SportyMark size={20} /> Sporty</span>
         <h1>Dein Sport.<br />Deine Leute.</h1>
         <p>Finde Mitspieler, trainiere in deiner Nähe und bleib mit deinem Sport verbunden.</p>
       </div>
     </div>
     <div className="welcome-panel">
-      <Wordmark brand={brand} size={44} />
+      <Wordmark size={44} />
       <div className="welcome-intro">
         <h2>Willkommen bei Sporty.</h2>
         <p>Wähle deine Sportarten und entdecke, was in deiner Nähe passiert.</p>
@@ -166,7 +173,7 @@ function Onboarding({ state, onChange, onComplete }: {
   }
 
   if (step === 'welcome') {
-    return <Welcome brand={state.lab.brand} choose={(provider) => { onChange({ provider }); setStep('interests') }} />
+    return <Welcome choose={(provider) => { onChange({ provider }); setStep('interests') }} />
   }
 
   function changeStep(next: Step) {
@@ -180,7 +187,7 @@ function Onboarding({ state, onChange, onComplete }: {
   return <div className="onboarding">
     <div className="onboarding-toolbar">
       <button className="icon-button" aria-label="Zurück" onClick={() => changeStep(route[index - 1])}><ArrowLeft size={22} /></button>
-      <Wordmark brand={state.lab.brand} size={31} />
+      <Wordmark size={31} />
       <span aria-hidden="true" className="toolbar-spacer" />
     </div>
     <span className="sr-only" role="status">{`Schritt ${index} von 4`}</span>
@@ -267,7 +274,7 @@ function SportSelector({ state, current, onSelect }: { state: SportyState; curre
       {!current && <Check size={19} />}
     </button>
     {state.sports.map((sport) => <button className="select-sport-row" key={sport} onClick={() => onSelect(sport)} aria-pressed={sport === current}>
-      <SportyMark size={43} sport={sport} variant={state.lab.brand} />
+      <SportyMark size={43} sport={sport} />
       <span><strong>{sportNames[sport]}</strong><small>{state.primary === sport ? 'Priorisierte Sportart' : 'Sportwelt öffnen'}</small></span>
       {sport === current && <Check size={19} />}
     </button>)}
@@ -427,6 +434,10 @@ function App() {
     return () => scheme.removeEventListener('change', apply)
   }, [state.lab.theme])
 
+  useEffect(() => {
+    document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute('href', sportyIconUrl(state.lab.icon))
+  }, [state.lab.icon])
+
   function patch(values: Partial<SportyState>) { setState((previous) => ({ ...previous, ...values })) }
 
   function navigate(next: Tab) {
@@ -488,7 +499,7 @@ function App() {
   const links = [
     { label: 'Home', Icon: House, value: 'home' },
     { label: 'Mitspielen', Icon: CalendarDays, value: 'matches' },
-    ...(state.lab.mode === 'navigation' ? [{ label: 'Sport wechseln', Icon: Settings2, value: 'sport' }] as const : []),
+    { label: 'Sport wechseln', Icon: Layers, value: 'sport' },
     { label: 'Entdecken', Icon: Compass, value: 'discover' },
     { label: 'Profil', Icon: UserRound, value: 'profile' },
   ] as const
@@ -496,20 +507,17 @@ function App() {
   return <div className="app" data-sport={sport ?? 'all'}>
     <header className="topbar">
       <div className="topbar-inner">
-        <button className="brand-button" aria-label="Sporty-Übersicht öffnen" onClick={() => switchSport(null)}><Wordmark brand={state.lab.brand} /></button>
+        <button className="brand-button" aria-label="Sporty-Übersicht öffnen" onClick={() => switchSport(null)}><Wordmark /></button>
         <div className="topbar-actions">
-          {state.lab.mode === 'header' && <button className="sport-trigger" onClick={() => setModal('sports')} aria-label="Sport wechseln">
-            {sport ? <KindIcon sport={sport} size={17} /> : <Globe size={17} />}
-            <span>{sport ? sport === 'bjj' ? 'BJJ' : 'Tennis' : 'Sportwelten'}</span>
-            <ChevronDown size={15} />
-          </button>}
           <button className="icon-button inbox-trigger" aria-label="Nachrichten öffnen" onClick={() => message('')}><MessageCircle size={22} /></button>
         </div>
       </div>
     </header>
     <div className="app-layout">
       <nav className="navigation" aria-label="Hauptnavigation">
-        {links.map(({ value, label, Icon }) => <button key={value} className="nav-link" aria-current={tab === value ? 'page' : undefined} onClick={() => value === 'sport' ? setModal('sports') : navigate(value)}>
+        {links.map(({ value, label, Icon }) => <button key={value} className="nav-link" aria-current={tab === value ? 'page' : undefined}
+          aria-haspopup={value === 'sport' ? 'dialog' : undefined} aria-expanded={value === 'sport' ? modal === 'sports' : undefined}
+          onClick={() => value === 'sport' ? setModal('sports') : navigate(value)}>
           <Icon size={22} strokeWidth={tab === value ? 2.35 : 1.8} /><span>{label}</span>
         </button>)}
         <div className="desktop-nav-tail">
@@ -557,7 +565,7 @@ function App() {
     {modal === 'sports' && <ModalPanel title="Sport wechseln" onClose={() => setModal(null)}><SportSelector state={state} current={sport} onSelect={switchSport} /></ModalPanel>}
     {modal === 'guide' && <ModalPanel title="Kurzanleitung" onClose={() => setModal(null)}><GuideContent /><button className="btn primary dialog-action" onClick={() => setModal(null)}>Verstanden</button></ModalPanel>}
     {modal === 'inbox' && <ModalPanel title="Nachrichten" onClose={() => setModal(null)}><Inbox state={state} target={target} onTarget={setTarget} onChange={patch} /></ModalPanel>}
-    {modal === 'admin' && <ModalPanel title="Admin-Terminal" className="admin-dialog" onClose={() => setModal(null)}><AdminTerminal settings={state.lab} onSettings={(lab) => patch({ lab })} onClose={() => setModal(null)} /></ModalPanel>}
+    {modal === 'admin' && <ModalPanel title="Admin-Terminal" className="admin-dialog" onClose={() => setModal(null)}><AdminTerminal settings={state.lab} onClose={() => setModal(null)} /></ModalPanel>}
     {modal === 'level' && waitingLevel && <ModalPanel title={`Dein ${waitingLevel === 'tennis' ? 'Tennis-' : 'BJJ-'}Niveau`} onClose={() => setModal(null)}>
       <LevelPicker sport={waitingLevel} current={state.levels[waitingLevel]} save={(level) => { patch({ levels: { ...state.levels, [waitingLevel]: level } }); setModal(null) }} />
     </ModalPanel>}

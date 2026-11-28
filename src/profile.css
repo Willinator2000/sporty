@@ -1,46 +1,10 @@
-.sp-brandmark {
-  --mark-paper: #e1ff70;
-  --mark-ink: #172017;
-  flex: none;
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: var(--mark-size, 46px);
-  height: var(--mark-size, 46px);
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: calc(var(--mark-size, 46px) * .27);
-  color: var(--mark-ink);
-  background: var(--mark-paper);
-}
-
-.sp-brandmark--tennis { --mark-paper: #e4ff69; --mark-ink: #25351d; }
-.sp-brandmark--bjj { --mark-paper: #dacbf9; --mark-ink: #2e234a; }
-.sp-brandmark-art { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
-.sp-brandmark--tennis .sp-brandmark-art::after { content: ''; position: absolute; inset: auto 6% -13% auto; width: 35%; aspect-ratio: 1; border: 1px solid currentColor; border-radius: 50%; transform: rotate(30deg) scaleX(.58); }
-.sp-brandmark--bjj .sp-brandmark-art::after { content: ''; position: absolute; right: 14%; bottom: 13%; width: 27%; height: 12%; background: currentColor; clip-path: polygon(0 0, 57% 28%, 100% 0, 100% 62%, 57% 72%, 26% 100%, 31% 57%, 0 64%); transform: rotate(-17deg); }
-.sp-brandmark-letter { color: inherit; font: 900 italic calc(var(--mark-size, 46px) * .73)/.8 Arial, sans-serif; transform: translate(-6%, -2%); }
-.sp-brandmark i { position: absolute; display: block; width: 0; height: 0; margin: 0; }
-.sp-brandmark--motion i:first-of-type { width: 14%; height: 14%; top: 21%; right: 16%; border-radius: 50%; background: currentColor; }
-.sp-brandmark--court .sp-brandmark-letter { font: 900 calc(var(--mark-size, 46px) * .52)/1 Arial, sans-serif; transform: none; }
-.sp-brandmark--court i:first-of-type { inset: 19%; width: auto; height: auto; border: 1px solid currentColor; border-radius: 22%; opacity: .85; }
-.sp-brandmark--court i:nth-of-type(2), .sp-brandmark--court i:nth-of-type(3) { width: 18%; height: 1px; left: 20%; top: 50%; background: currentColor; }
-.sp-brandmark--court i:nth-of-type(3) { left: auto; right: 20%; }
-.sp-brandmark--signal .sp-brandmark-letter { font-size: calc(var(--mark-size, 46px) * .65); transform: translate(-13%, 5%); }
-.sp-brandmark--signal i { width: 9%; height: 9%; top: 20%; right: 18%; border-radius: 50%; background: currentColor; }
-.sp-brandmark--signal i:nth-of-type(2) { top: 33%; right: 15%; opacity: .72; }
-.sp-brandmark--signal i:nth-of-type(3) { top: 46%; right: 12%; opacity: .52; }
-.sp-brandmark--slash .sp-brandmark-letter { opacity: 0; }
-.sp-brandmark--slash i:first-of-type, .sp-brandmark--slash i:nth-of-type(2) { width: 52%; height: 42%; top: 16%; left: 26%; background: currentColor; clip-path: polygon(32% 0, 100% 0, 76% 27%, 41% 27%, 29% 56%, 78% 56%, 60% 81%, 0 81%); }
-.sp-brandmark--slash i:nth-of-type(2) { top: 42%; left: 18%; transform: rotate(180deg); }
-
 .sp-profile, .sp-admin { min-width: 0; color: var(--ink); }
 .sp-profile { display: grid; gap: 15px; padding-bottom: 18px; }
 .sp-profile :is(h1, h2, h3, p), .sp-admin :is(h1, h2, h3, p) { margin: 0; }
-.sp-profile :is(button, input, select, textarea), .sp-admin :is(button, input) { font: inherit; }
+.sp-profile :is(button, input, select, textarea), .sp-admin button { font: inherit; }
 .sp-profile button, .sp-admin button { cursor: pointer; }
-.sp-profile button:disabled, .sp-admin button:disabled { cursor: default; }
-.sp-profile :is(button, input, textarea, select):focus-visible, .sp-admin :is(button, input, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sp-profile button:disabled { cursor: default; }
+.sp-profile :is(button, input, textarea, select):focus-visible, .sp-admin button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .sp-profile-hero, .sp-profile-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius, 21px); }
 .sp-profile-hero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 156px; padding: 21px; overflow: hidden; background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%), var(--surface); }
 .sp-profile-avatar { width: 65px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 24px; flex: none; overflow: hidden; border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); color: #182219; background: #d8e7c3; font-weight: 820; letter-spacing: -.045em; font-size: 22px; }
@@ -112,32 +76,12 @@
 .sp-profile-visibility input:checked::before { transform: translateX(12px); background: var(--accent-ink); }
 
 .sp-admin { display: grid; gap: 14px; padding-top: 5px; }
-.sp-admin-terminal { display: grid; min-width: 0; gap: 12px; padding: 14px; border-radius: 16px; background: #141915; color: #e4f2d9; }
-.sp-admin-terminal-top { display: flex; align-items: center; gap: 7px; font-family: ui-monospace, monospace; font-size: 13px; }
-.sp-admin-terminal-top > span { margin-left: auto; color: #bce77e; font-size: 11px; }
-.sp-admin-layouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.sp-admin-layouts button { display: flex; gap: 7px; justify-content: center; align-items: center; min-height: 44px; min-width: 0; padding: 6px; border: 1px solid #566258; border-radius: 10px; color: #e4f2d9; background: #222c23; font-size: 12px !important; }
-.sp-admin-layouts button[aria-pressed=true] { border-color: #bce77e; color: #dfffba; }
-.sp-admin-layouts button > svg { flex: none; }
-.sp-admin-command { display: flex; align-items: center; gap: 7px; padding: 3px 3px 3px 9px; border: 1px solid #566258; border-radius: 10px; }
-.sp-admin-command > input { width: 0; flex: 1; min-height: 34px; padding: 5px 0; border: 0; background: transparent; color: #efffe9; font: 13px ui-monospace, monospace; }
-.sp-admin-command > span { color: #bce77e; font-weight: 800; }
-.sp-admin-command > button { min-height: 34px; min-width: 64px; padding: 4px 6px; border: 0; border-radius: 7px; color: #162016; background: #bce77e; font-size: 11px !important; font-weight: 770 !important; }
-.sp-admin-command > button:disabled { opacity: .45; }
-.sp-admin-status { color: #cfe8bd; font: 11px/1.4 ui-monospace, monospace; }
 .sp-admin-branding { display: grid; gap: 9px; min-width: 0; }
-.sp-admin-brand-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.sp-admin-brand-grid button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 7px; min-height: 64px; padding: 7px; position: relative; border: 1px solid var(--line); border-radius: 11px; color: var(--ink); background: var(--canvas); text-align: left; }
-.sp-admin-brand-grid button[aria-pressed=true] { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); background: var(--subtle); }
-.sp-admin-brand-grid button > svg { position: absolute; top: 3px; right: 4px; width: 12px; }
-.sp-admin-brand-grid button strong, .sp-admin-brand-grid button small { display: block; overflow-wrap: anywhere; }
-.sp-admin-brand-grid button strong { font-size: 12px; }
-.sp-admin-brand-grid button small { font-size: 10px; color: var(--muted); line-height: 1.2; }
-.sp-admin-family { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
-.sp-admin-family > span:not(.sp-brandmark) { margin-right: auto; }
-.sp-admin-logo-sheet { padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
-.sp-admin-logo-sheet > summary { cursor: pointer; font-size: 12px; font-weight: 700; }
-.sp-admin-logo-sheet > img { display: block; width: 100%; height: auto; margin-top: 9px; border-radius: 8px; }
+.sp-admin-brand-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.sp-admin-brand-grid li { display: grid; grid-template-rows: auto auto 1fr; justify-items: center; align-items: start; gap: 5px; min-width: 0; padding: 9px 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); text-align: center; }
+.sp-admin-brand-grid li[aria-current=true] { background: var(--subtle); border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
+.sp-admin-brand-grid strong { font-size: 12px; }
+.sp-admin-brand-grid small { min-height: 12px; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
 .sp-admin-done { width: 100%; }
 
 @media (min-width: 720px) {

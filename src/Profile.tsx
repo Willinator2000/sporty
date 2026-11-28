@@ -1,34 +1,24 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
-import { ArrowUpRight, BadgeCheck, Camera, Check, ChevronRight, CircleHelp, Eye, EyeOff, Flag, Globe2, LayoutPanelTop, MapPin, Medal, MessageCircle, Monitor, Moon, Settings2, Smartphone, Sun, Terminal, Trophy, UserRoundPen, X } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { BadgeCheck, Camera, Check, ChevronRight, CircleHelp, Eye, EyeOff, Flag, MapPin, Medal, MessageCircle, Monitor, Moon, Settings2, Sun, Terminal, Trophy, UserRoundPen, X } from 'lucide-react'
+import { SportyMark, type SportyIcon } from './Brand'
 import './profile.css'
 
 export type Sport = 'tennis' | 'bjj'
 
 export type LabSettings = {
-  mode: 'header' | 'navigation'
   theme: 'light' | 'dark' | 'system'
-  icon: 'sporty' | Sport
-  brand: 'motion' | 'court' | 'signal' | 'slash'
+  icon: SportyIcon
 }
 
-export const baseLab: LabSettings = { mode: 'header', theme: 'system', icon: 'sporty', brand: 'motion' }
+export const baseLab: LabSettings = { theme: 'system', icon: 'sporty' }
 
 const sportNames: Record<Sport, string> = { tennis: 'Tennis', bjj: 'BJJ' }
 const allSports: Sport[] = ['tennis', 'bjj']
-const brands = [
-  { id: 'motion', name: 'Motion', description: 'Geschwungene Bahn mit Ballpunkt' },
-  { id: 'court', name: 'Court', description: 'S als Spielfeldmarkierung' },
-  { id: 'signal', name: 'Signal', description: 'Kompaktes S mit drei Punkten' },
-  { id: 'slash', name: 'Slash', description: 'S aus zwei dynamischen Winkeln' },
-] as const
-
-export function SportyMark({ variant = 'motion', sport = 'sporty', size = 46 }: { variant?: LabSettings['brand']; sport?: 'sporty' | Sport; size?: number }) {
-  return (
-    <span aria-hidden="true" className={`sp-brandmark sp-brandmark--${variant} sp-brandmark--${sport}`} style={{ '--mark-size': `${size}px` } as CSSProperties}>
-      <span className="sp-brandmark-art"><span className="sp-brandmark-letter">S</span><i /><i /><i /></span>
-    </span>
-  )
-}
+const appIcons = [
+  { id: 'sporty', label: 'Standard' },
+  { id: 'tennis', label: sportNames.tennis },
+  { id: 'bjj', label: sportNames.bjj },
+] satisfies ReadonlyArray<{ id: SportyIcon; label: string }>
 
 type PublicProfile = {
   name: string
@@ -268,7 +258,7 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
         </div>
         <div className="sp-profile-label sp-profile-icon-label">App-Icon <small>Vorschau</small></div>
         <div className="sp-profile-icon-grid">
-          {(['sporty', ...allSports] as const).map(icon => <button key={icon} type="button" aria-pressed={settings.icon === icon} onClick={() => onSettings({ ...settings, icon })}><SportyMark variant={settings.brand} sport={icon} size={40} /><span>{icon === 'sporty' ? 'Sporty' : sportNames[icon]}</span></button>)}
+          {appIcons.map(({ id, label }) => <button key={id} type="button" aria-pressed={settings.icon === id} onClick={() => onSettings({ ...settings, icon: id })}><SportyMark sport={id} size={40} /><span>{label}</span></button>)}
         </div>
         <div className="sp-profile-rows">
           <button type="button" onClick={() => setVisibility(!visibility)} aria-expanded={visibility}><Eye size={17} /><span>Profilsichtbarkeit</span><ChevronRight size={17} /></button>
@@ -283,55 +273,18 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
   )
 }
 
-export function AdminTerminal({ settings, onSettings, onClose }: { settings: LabSettings; onSettings: (settings: LabSettings) => void; onClose: () => void }) {
-  const [command, setCommand] = useState('')
-  const [status, setStatus] = useState('')
-
-  function changeMode(mode: LabSettings['mode']) {
-    onSettings({ ...settings, mode })
-    setStatus(mode === 'header' ? 'Sportwechsel: Startseite.' : 'Sportwechsel: untere Navigation.')
-  }
-
-  function runCommand(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    switch (command.trim().toLowerCase()) {
-      case 'layout header':
-        changeMode('header')
-        break
-      case 'layout navigation':
-        changeMode('navigation')
-        break
-      case 'help':
-        setStatus('Befehle: layout header, layout navigation, help')
-        break
-      default:
-        setStatus('Unbekannter Befehl. Mit help siehst du die verfügbaren Befehle.')
-    }
-    setCommand('')
-  }
-
+export function AdminTerminal({ settings, onClose }: { settings: LabSettings; onClose: () => void }) {
   return (
     <div className="sp-admin">
-      <section className="sp-admin-terminal" aria-label="Sportwechsel umstellen">
-        <div className="sp-admin-terminal-top"><Terminal size={17} /><strong>Sportwechsel</strong><span>● Lokal</span></div>
-        <div className="sp-admin-layouts">
-          <button type="button" aria-pressed={settings.mode === 'header'} onClick={() => changeMode('header')}><LayoutPanelTop size={19} /><span>Startseite</span>{settings.mode === 'header' && <Check size={15} />}</button>
-          <button type="button" aria-pressed={settings.mode === 'navigation'} onClick={() => changeMode('navigation')}><Smartphone size={19} /><span>Navigation</span>{settings.mode === 'navigation' && <Check size={15} />}</button>
-        </div>
-        <form className="sp-admin-command" onSubmit={runCommand}><span aria-hidden="true">›</span><input aria-label="Terminalbefehl" placeholder="help" value={command} onChange={event => setCommand(event.target.value)} /><button type="submit" disabled={!command.trim()}>Ausführen</button></form>
-        {status && <p className="sp-admin-status" role="status">{status}</p>}
+      <section className="sp-admin-branding" aria-labelledby="sp-admin-icons-title">
+        <div className="sp-profile-sectionhead"><h3 id="sp-admin-icons-title">Der Sporty-Blitz</h3></div>
+        <ul className="sp-admin-brand-grid">
+          {appIcons.map(({ id, label }) => <li key={id} aria-current={settings.icon === id || undefined}>
+            <SportyMark sport={id} size={58} /><strong>{label}</strong>{settings.icon === id && <small>Ausgewählt</small>}
+          </li>)}
+        </ul>
       </section>
-      <section className="sp-admin-branding">
-        <div className="sp-profile-sectionhead"><h3>Logo-Entwürfe</h3></div>
-        <div className="sp-admin-brand-grid">
-          {brands.map(brand => <button key={brand.id} type="button" aria-pressed={settings.brand === brand.id} onClick={() => onSettings({ ...settings, brand: brand.id })}>
-            <SportyMark variant={brand.id} size={45} /><span><strong>{brand.name}</strong><small>{brand.description}</small></span>{settings.brand === brand.id && <Check size={15} />}
-          </button>)}
-        </div>
-        <div className="sp-admin-family"><Globe2 size={16} /><span>Sport-Icons</span><SportyMark variant={settings.brand} sport="tennis" size={30} /><SportyMark variant={settings.brand} sport="bjj" size={30} /></div>
-        <details className="sp-admin-logo-sheet"><summary>Grafische Entwürfe vergleichen</summary><img src="/images/sporty-logo-ideen.webp" alt="Grafische Sporty-Logoentwürfe und Varianten für Sporty, Tennis und BJJ" loading="lazy" /></details>
-      </section>
-      <button type="button" className="sp-profile-primary sp-admin-done" onClick={onClose}>In der App ansehen<ArrowUpRight size={16} /></button>
+      <button type="button" className="sp-profile-primary sp-admin-done" onClick={onClose}>Fertig</button>
     </div>
   )
 }
