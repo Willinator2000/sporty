@@ -1,6 +1,6 @@
 .spx {
-  --spx-accent: var(--accent, #d3ed65);
-  --spx-accent-ink: var(--accent-ink, #1c2610);
+  --spx-accent: var(--accent, #a53e32);
+  --spx-accent-ink: var(--accent-ink, #fff8f2);
   --spx-radius: var(--radius, 18px);
   color: var(--ink, #161b16);
   min-width: 0;
@@ -69,6 +69,38 @@
   font-weight: 680;
 }
 .spx-filters button[aria-pressed=true] { color: var(--ink, #171c15); background: var(--subtle, #efefe8); border-color: transparent; }
+.spx-court-filters {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 18px;
+  padding: 12px;
+  border: 1px solid var(--line, #e5dfd8);
+  border-radius: var(--spx-radius);
+  background: var(--surface, #fffaf5);
+}
+.spx-court-datetime { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.spx-filter-field { display: grid; gap: 5px; min-width: 0; }
+.spx-filter-field > span { display: inline-flex; align-items: center; gap: 5px; color: var(--muted, #6f6760); font-size: .75rem; font-weight: 680; }
+.spx-filter-field :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--line, #e5dfd8);
+  border-radius: 8px;
+  background: var(--canvas, #f7f4ee);
+  color: var(--ink, #201b19);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+.spx-filter-field input::-webkit-date-and-time-value { text-align: left; }
+.spx-court-filters .spx-filters button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.spx-court-filters .spx-filters button[aria-pressed=true] {
+  border-color: color-mix(in srgb, var(--spx-accent) 65%, var(--line));
+  background: color-mix(in srgb, var(--spx-accent) 13%, var(--surface));
+}
 .spx-map {
   isolation: isolate;
   position: relative;
@@ -113,8 +145,8 @@
   height: 38px;
   border-radius: 11px;
   transform: translate(-50%, -50%);
-  background: #eef5dd;
-  color: #283526 !important;
+  background: #f6e5dd;
+  color: #783c32 !important;
   border: 2px solid white;
   box-shadow: 0 2px 9px #263c3a38;
 }
@@ -151,6 +183,10 @@
 }
 .spx-list-header h3 { font-size: 1.016rem; font-weight: 750; letter-spacing: -.03em; }
 .spx-list-header > span { color: var(--muted, #63685f); font-size: .72rem; }
+.spx-court-results > div { min-width: 0; }
+.spx-court-results > div > span { color: var(--muted, #6f6760); font-size: .72rem; }
+.spx-court-empty { flex-wrap: wrap; row-gap: 6px; }
+.spx-court-empty p { flex: 0 1 calc(100% - 40px); text-align: left; }
 .spx-place-list, .spx-event-list, .spx-recent { display: grid; gap: 8px; }
 .spx-place {
   display: grid;
@@ -177,6 +213,28 @@
 .spx-place-copy > span, .spx-place-copy small { font-size: .73rem; color: var(--muted, #63685f); }
 .spx-place-copy small, .spx-rating { display: flex; align-items: center; gap: 4px; }
 .spx-place-copy small svg, .spx-listing-copy small svg, .spx-rating svg { color: #ad7c32; }
+.spx-court-card[data-focused=true] { border-color: var(--spx-accent); }
+.spx-court-card .spx-place-icon { background: #f2dfd7; color: #783c32; }
+.spx-court-price { display: grid; gap: 2px; font-size: .91rem; font-weight: 760; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.spx-court-price small { font-size: .65rem; font-weight: 550; color: var(--muted, #6f6760); }
+.spx-court-details { display: grid; grid-column: 1 / -1; gap: 8px; border-top: 1px solid var(--line, #e5dfd8); padding-top: 9px; }
+.spx-court-features, .spx-court-times { display: flex; flex-wrap: wrap; gap: 6px; }
+.spx-court-features span { padding: 4px 7px; border-radius: 5px; background: var(--subtle, #eee9e3); color: var(--muted, #6f6760); font-size: .69rem; }
+.spx-court-times button {
+  display: inline-flex;
+  min-height: 44px;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--spx-accent) 36%, var(--line));
+  border-radius: 8px;
+  background: var(--surface, #fffaf5);
+  font-size: .79rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 760;
+}
+.spx-court-times button:hover { border-color: var(--spx-accent); background: color-mix(in srgb, var(--spx-accent) 10%, var(--surface)); }
 .spx-review { padding: 10px 12px; border-radius: 10px; background: var(--subtle, #edeee7); }
 .spx-review blockquote { margin: 6px 0 0; color: var(--muted, #63685f); font-size: .8rem; }
 .spx-district { text-transform: capitalize; }
@@ -332,8 +390,8 @@
 .spx-ranking-card td:first-child span { display: inline-grid; min-width: 23px; min-height: 23px; place-items: center; }
 .spx-rank-first { border-radius: 6px; background: var(--spx-accent); color: var(--spx-accent-ink); font-weight: 750; }
 .spx-drawer {
-  --spx-accent: var(--accent, #d3ed65);
-  --spx-accent-ink: var(--accent-ink, #1c2610);
+  --spx-accent: var(--accent, #a53e32);
+  --spx-accent-ink: var(--accent-ink, #fff8f2);
   width: min(100% - 18px, 438px);
   max-height: calc(100dvh - 18px);
   margin: auto auto 8px;
@@ -413,6 +471,10 @@ body:has(.spx-drawer[open]) { overflow: hidden; }
     white-space: normal;
     text-align: center;
   }
+  .spx:has(.spx-court-filters) .spx-section-nav button { min-height: 44px; gap: 2px; padding-block: 4px; }
+  .spx-section-content:has(.spx-court-filters) { padding-top: 5px; }
+  .spx-section-content:has(.spx-court-filters) .spx-section-heading { margin-bottom: 8px; }
+  .spx-court-filters { margin-block: 9px 14px; padding: 9px; gap: 8px; }
 }
 @media (max-width: 365px) {
   .spx-place { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 7px; padding: 9px; }

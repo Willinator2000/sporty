@@ -5,9 +5,9 @@ import {
   Clock3, FileText, Globe2, Heart, ImagePlus, ListFilter, MapPin, MessageCircle, Plus, Send,
   ShoppingBag, Trophy, UserRoundPlus, Users, Video, X,
 } from 'lucide-react'
+import { describeSport, isFeaturedSport, type FeaturedSport, type Sport } from './sports'
 import './community.css'
 
-type Sport = 'tennis' | 'bjj'
 type Tab = 'home' | 'matches' | 'discover' | 'profile' | 'more'
 type ExploreSection = 'bookings' | 'market' | 'events' | 'rankings'
 
@@ -22,7 +22,7 @@ interface CommunityProps {
 }
 
 type PostKind = 'text' | 'photo' | 'video' | 'question' | 'invitation'
-type PostFilter = 'all' | 'following' | 'saved'
+type PostFilter = 'all' | 'following' | 'clips' | 'saved'
 
 interface Post {
   id: string
@@ -65,7 +65,7 @@ interface MatchState {
   notified: string[]
 }
 
-const SPORTS: Record<Sport, { formats: string[]; levels: string[]; activity: string; space: string }> = {
+const SPORTS: Record<FeaturedSport, { formats: string[]; levels: string[]; activity: string; space: string }> = {
   tennis: {
     formats: ['Einzel', 'Doppel', 'Training'],
     levels: ['Alle Level', 'Anfänger', 'Intermediate', 'Fortgeschritten', 'LK 14–20', 'LK 7–13', 'LK 1–6'],
@@ -80,6 +80,17 @@ const SPORTS: Record<Sport, { formats: string[]; levels: string[]; activity: str
   },
 }
 
+const generalConfig = {
+  formats: ['Training', 'Freizeit', 'Wettkampf'],
+  levels: ['Alle Level', 'Anfänger', 'Intermediate', 'Fortgeschritten'],
+  activity: 'Training',
+  space: 'Orte in der Nähe',
+}
+
+function sportConfig(sport: Sport) {
+  return isFeaturedSport(sport) ? SPORTS[sport] : generalConfig
+}
+
 const COMPOSER = [
   { key: 'text', label: 'Text', icon: FileText },
   { key: 'photo', label: 'Foto', icon: ImagePlus },
@@ -91,10 +102,11 @@ const COMPOSER = [
 const POST_FILTERS = [
   { key: 'all', label: 'Für dich' },
   { key: 'following', label: 'Gefolgt' },
+  { key: 'clips', label: 'Clips' },
   { key: 'saved', label: 'Gespeichert' },
 ] as const
 
-const POSTS: Record<Sport, Post[]> = {
+const POSTS: Record<FeaturedSport, Post[]> = {
   tennis: [
     {
       id: 'tennis-baseline', kind: 'photo', sport: 'tennis', author: 'Mila Hart',
@@ -290,7 +302,8 @@ function PostMedia({ post }: { post: Post }) {
   )
 }
 
-function PostComposer({ sport, onPost, onClose }: { sport: Sport; onPost: (post: Post) => void; onClose: () => void }) {
+function PostComposer({ sport, sports, onPost, onClose }: { sport: Sport; sports: Sport[]; onPost: (post: Post) => void; onClose: () => void }) {
+  const [postSport, setPostSport] = useState(sport)
   const [kind, setKind] = useState<PostKind>('text')
   const [text, setText] = useState('')
   const [attachment, setAttachment] = useState<File>()
@@ -306,7 +319,7 @@ function PostComposer({ sport, onPost, onClose }: { sport: Sport; onPost: (post:
     setError('')
     try {
       if (attachment) await saveAsset(id, attachment)
-      onPost({ id, sport, kind, author: 'Du', location: 'Berlin', age: 'gerade eben', text: text.trim(), likes: 0, own: true, attachmentId: attachment ? id : undefined })
+      onPost({ id, sport: postSport, kind, author: 'Du', location: 'Berlin', age: 'gerade eben', text: text.trim(), likes: 0, own: true, attachmentId: attachment ? id : undefined })
     } catch {
       setError('Das Medium ließ sich auf diesem Gerät nicht speichern. Versuch es mit einer kleineren Datei.')
       setPending(false)
@@ -316,6 +329,12 @@ function PostComposer({ sport, onPost, onClose }: { sport: Sport; onPost: (post:
   return (
     <Sheet title="Beitrag erstellen" onClose={onClose}>
       <form className="community-form" onSubmit={publish}>
+        {sports.length > 1 && <label className="community-field">
+          Sportart
+          <select value={postSport} onChange={(event) => setPostSport(event.target.value)}>
+            {sports.map((id) => <option key={id} value={id}>{describeSport(id).label}</option>)}
+          </select>
+        </label>}
         <div className="community-segments" aria-label="Art des Beitrags">
           {COMPOSER.map(({ key, label, icon: Icon }) => (
             <button
@@ -355,7 +374,10 @@ function PostComposer({ sport, onPost, onClose }: { sport: Sport; onPost: (post:
   )
 }
 
-export function SportFeed({ sport, onNavigate, onMessage, onExplore, initialFollowing = [], blocked = [], onFollowingChange }: CommunityProps) {
+export function SportFeed({ sport, sports, onNavigate, onMessage, onExplore, onMatch, initialFollowing = [], blocked = [], onFollowingChange }: CommunityProps & {
+  sports?: Sport[]
+  onMatch?: (sport: Sport) => void
+}) {
   const [posts, setPosts] = useLocal<Post[]>('sporty:community-posts-v1', [])
   const [likes, setLikes] = useLocal<string[]>('sporty:community-likes-v1', [])
   const [saved, setSaved] = useLocal<string[]>('sporty:community-saved-v1', [])
@@ -370,10 +392,17 @@ export function SportFeed({ sport, onNavigate, onMessage, onExplore, initialFoll
     return () => window.clearTimeout(timeout)
   }, [notice])
 
-  const config = SPORTS[sport]
+  const config = sportConfig(sport)
+  const feedSports = sports?.length ? sports : [sport]
   const following = [...new Set([...initialFollowing, ...Object.keys(followOverrides)])].filter(author => followOverrides[author] !== false)
-  const timeline = [...posts.filter(post => post.sport === sport), ...POSTS[sport]].filter(post => !blocked.includes(post.author))
-  const visible = timeline.filter(post => filter === 'all' || (filter === 'following' ? following.includes(post.author) : saved.includes(post.id)))
+  const demoPosts = feedSports.flatMap((id) => isFeaturedSport(id) ? POSTS[id] : [])
+  const timeline = [...posts.filter(post => feedSports.includes(post.sport)), ...demoPosts].filter(post => !blocked.includes(post.author))
+  const visible = timeline.filter(post => {
+    if (filter === 'following') return following.includes(post.author)
+    if (filter === 'saved') return saved.includes(post.id)
+    if (filter === 'clips') return post.kind === 'video'
+    return true
+  })
 
   function changeFollowing(author: string) {
     setFollowOverrides(current => ({ ...current, [author]: !following.includes(author) }))
@@ -404,7 +433,7 @@ export function SportFeed({ sport, onNavigate, onMessage, onExplore, initialFoll
 
   return (
     <div className="community">
-      <section className="community-overview" aria-label="Sportwelt im Überblick">
+      {!sports && isFeaturedSport(sport) && <section className="community-overview" aria-label="Sportwelt im Überblick">
         <div className="community-destinations">
           {destinations.map(({ icon: Icon, label, detail, action }) => (
             <button key={label} type="button" className="community-destination" onClick={action}>
@@ -414,11 +443,11 @@ export function SportFeed({ sport, onNavigate, onMessage, onExplore, initialFoll
             </button>
           ))}
         </div>
-      </section>
+      </section>}
 
       <section className="community-timeline" aria-labelledby={'community-timeline-' + sport}>
         <div className="community-section-heading">
-          <h2 id={'community-timeline-' + sport}>Community</h2>
+          <h2 id={'community-timeline-' + sport}>Feed</h2>
           <button className="community-secondary" type="button" onClick={() => setComposer(true)}><Plus size={16} /> Beitrag</button>
         </div>
         <div className="community-segments" aria-label="Community-Filter">
@@ -427,8 +456,8 @@ export function SportFeed({ sport, onNavigate, onMessage, onExplore, initialFoll
           ))}
         </div>
 
-        {visible.length === 0 && <p className="community-empty">{filter === 'saved' ? 'Deine gespeicherten Beiträge erscheinen hier.' : 'Folge jemandem, um Beiträge aus deinem Netzwerk zu sehen.'}</p>}
-        <div className="community-post-grid">
+        {visible.length === 0 && <p className="community-empty">{filter === 'saved' ? 'Deine gespeicherten Beiträge erscheinen hier.' : filter === 'following' ? 'Hier erscheinen Beiträge von Leuten, denen du folgst.' : filter === 'clips' ? 'Hier erscheinen Videos zu deinen Sportarten.' : 'Sei die erste Person, die hier etwas teilt.'}</p>}
+        <div className={`community-post-grid ${filter === 'clips' ? 'community-clips' : ''}`}>
           {visible.map(post => {
             const liked = likes.includes(post.id)
             const bookmarked = saved.includes(post.id)
@@ -439,7 +468,7 @@ export function SportFeed({ sport, onNavigate, onMessage, onExplore, initialFoll
                   <Avatar name={post.author} />
                   <div className="community-post-byline">
                     <strong>{post.author}</strong>
-                    <span>{post.international && <Globe2 size={12} />}{post.location} · {post.age}</span>
+                    <span>{post.international && <Globe2 size={12} />}{sports ? describeSport(post.sport).label : post.location} · {post.age}</span>
                   </div>
                   {post.international && <span className="community-tag community-tag--demo">Demo</span>}
                   {!post.own && (
@@ -456,7 +485,7 @@ export function SportFeed({ sport, onNavigate, onMessage, onExplore, initialFoll
                   {post.video && <span className="community-tag community-tag--demo"><Video size={14} />Demo-Clip</span>}
                   {post.text && <p>{post.text}</p>}
                   {post.kind === 'invitation' && !post.own && (
-                    <button type="button" className="community-text-button" onClick={() => onNavigate('matches')}>{sport === 'tennis' ? 'Matches ansehen' : 'Trainings ansehen'} <ArrowUpRight size={15} /></button>
+                    <button type="button" className="community-text-button" onClick={() => onMatch ? onMatch(post.sport) : onNavigate('matches')}>{post.sport === 'tennis' ? 'Matches ansehen' : 'Trainings ansehen'} <ArrowUpRight size={15} /></button>
                   )}
                 </div>
                 <footer className="community-post-actions">
@@ -476,9 +505,9 @@ export function SportFeed({ sport, onNavigate, onMessage, onExplore, initialFoll
       </section>
       {notice && <p className="community-toast" role="status">{notice}</p>}
       {composer && (
-        <PostComposer sport={sport} onClose={() => setComposer(false)} onPost={post => {
+        <PostComposer sport={sport} sports={feedSports} onClose={() => setComposer(false)} onPost={post => {
           setPosts(current => [post, ...current])
-          setFilter('all')
+          setFilter(post.kind === 'video' && filter === 'clips' ? 'clips' : 'all')
           setComposer(false)
           setNotice('Beitrag veröffentlicht.')
         }} />
@@ -582,7 +611,7 @@ function googleCalendar(match: Match) {
 }
 
 function MatchComposer({ sport, onCreate, onClose }: { sport: Sport; onCreate: (match: Match) => void; onClose: () => void }) {
-  const config = SPORTS[sport]
+  const config = sportConfig(sport)
 
   function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -714,7 +743,7 @@ export function Matches({ sport, onMessage, blocked = [] }: CommunityProps) {
     window.dispatchEvent(new CustomEvent<MatchState>(MATCH_EVENT, { detail: next }))
   }
 
-  const config = SPORTS[sport]
+  const config = sportConfig(sport)
   const now = new Date()
   const enabledFilters = [distance, level, time, format].filter(Boolean).length
   const visible = state.matches.filter(match => {

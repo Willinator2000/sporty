@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { BadgeCheck, Camera, Check, ChevronRight, CircleHelp, Eye, EyeOff, Flag, MapPin, Medal, MessageCircle, Monitor, Moon, Settings2, Sun, Terminal, Trophy, UserRoundPen, X } from 'lucide-react'
 import { SportyMark, type SportyIcon } from './Brand'
+import { describeSport, type Sport } from './sports'
 import './profile.css'
 
-export type Sport = 'tennis' | 'bjj'
+export type { Sport } from './sports'
 
 export type LabSettings = {
   theme: 'light' | 'dark' | 'system'
@@ -12,12 +13,10 @@ export type LabSettings = {
 
 export const baseLab: LabSettings = { theme: 'system', icon: 'sporty' }
 
-const sportNames: Record<Sport, string> = { tennis: 'Tennis', bjj: 'BJJ' }
-const allSports: Sport[] = ['tennis', 'bjj']
 const appIcons = [
   { id: 'sporty', label: 'Standard' },
-  { id: 'tennis', label: sportNames.tennis },
-  { id: 'bjj', label: sportNames.bjj },
+  { id: 'tennis', label: 'Tennis' },
+  { id: 'bjj', label: 'BJJ' },
 ] satisfies ReadonlyArray<{ id: SportyIcon; label: string }>
 
 type PublicProfile = {
@@ -62,7 +61,7 @@ function writeLocal(key: string, value: unknown) {
 
 type Badge = { id: string; title: string; sport: Sport; note: string; source: string; kind: 'sporty' | 'organizer' | 'official'; Icon: typeof Trophy }
 
-const badges: Badge[] = [
+const featuredBadges: Badge[] = [
   { id: 'first-match', title: 'Erstes Match', sport: 'tennis', note: 'Ein über Sporty vereinbartes Match abschließen.', source: 'Sporty · bestätigte Teilnahme', kind: 'sporty', Icon: Medal },
   { id: 'club-win', title: 'Vereinsmeisterschaft', sport: 'tennis', note: 'Eine Vereinsmeisterschaft im Einzel gewinnen.', source: 'Veranstalter · Ergebnisliste', kind: 'organizer', Icon: Trophy },
   { id: 'tennis-ranking', title: 'Top 1.500 im Einzel', sport: 'tennis', note: 'Eine offizielle Platzierung mit Saison und Kategorie belegen.', source: 'Offizielle Quelle · Rangliste', kind: 'official', Icon: Flag },
@@ -70,6 +69,16 @@ const badges: Badge[] = [
   { id: 'bjj-podium', title: 'Turnierpodium', sport: 'bjj', note: 'In einer Gi- oder No-Gi-Klasse aufs Podium kommen.', source: 'Veranstalter · Ergebnisliste', kind: 'organizer', Icon: Trophy },
   { id: 'bjj-ranking', title: 'Top 10 der Division', sport: 'bjj', note: 'Eine offizielle Platzierung mit Division und Saison belegen.', source: 'Offizielle Quelle · Verbandsrangliste', kind: 'official', Icon: Flag },
 ]
+
+function badgesForSport(sport: Sport): Badge[] {
+  if (sport === 'tennis' || sport === 'bjj') return featuredBadges.filter(badge => badge.sport === sport)
+
+  return [
+    { id: `${sport}:first-event`, title: 'Erster Termin', sport, note: 'An einem über Sporty vereinbarten Termin teilnehmen.', source: 'Sporty · bestätigte Teilnahme', kind: 'sporty', Icon: Medal },
+    { id: `${sport}:result`, title: 'Bestätigtes Ergebnis', sport, note: 'Ein Ergebnis durch einen Veranstalter bestätigen lassen.', source: 'Veranstalter · Ergebnisliste', kind: 'organizer', Icon: Trophy },
+    { id: `${sport}:ranking`, title: 'Offizielle Platzierung', sport, note: 'Eine offizielle Platzierung mit Kategorie und Datum belegen.', source: 'Offizielle Quelle · Rangliste', kind: 'official', Icon: Flag },
+  ]
+}
 
 const verificationLabels = {
   sporty: 'Sporty-Prüfung',
@@ -80,7 +89,7 @@ const verificationLabels = {
 type VerificationRequest = { source: string; kind: Badge['kind'] }
 
 const coreLevels = ['Anfänger', 'Intermediate', 'Fortgeschritten']
-const levelsBySport: Record<Sport, string[]> = {
+const levelsBySport: Partial<Record<Sport, string[]>> = {
   tennis: [...coreLevels, ...Array.from({ length: 25 }, (_, index) => `LK ${index + 1}`)],
   bjj: [...coreLevels, 'Weißgurt', 'Blaugurt', 'Lilagurt', 'Braungurt', 'Schwarzgurt'],
 }
@@ -93,7 +102,7 @@ type ProfileProps = {
   settings: LabSettings
   levels: Partial<Record<Sport, string>>
   onSettings: (settings: LabSettings) => void
-  onSports: (sports: Sport[]) => void
+  onChooseSports?: () => void
   onPrimary: (sport: Sport | null) => void
   onDefault: (sport: Sport | null) => void
   onLevel: (sport: Sport, level: string) => void
@@ -110,7 +119,7 @@ const visibilityOptions = [
   ['showBadges', 'Erfolge'],
 ] as const
 
-export function Profile({ sports, city, primary, defaultSport, settings, levels, onSettings, onSports, onPrimary, onDefault, onLevel, onAdmin, onGuide, onMessage, onReset }: ProfileProps) {
+export function Profile({ sports, city, primary, defaultSport, settings, levels, onSettings, onChooseSports, onPrimary, onDefault, onLevel, onAdmin, onGuide, onMessage, onReset }: ProfileProps) {
   const [profile, setProfile] = useState(() => {
     const fallback = { ...initialProfile, city: city ?? initialProfile.city }
     return { ...fallback, ...readLocal(profileKey, fallback) }
@@ -119,13 +128,15 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
   const [imageStatus, setImageStatus] = useState('')
   const [savedStatus, setSavedStatus] = useState('')
   const [visibility, setVisibility] = useState(false)
-  const [badgeSport, setBadgeSport] = useState<Sport>(() => primary ?? sports[0] ?? 'tennis')
+  const [badgeSport, setBadgeSport] = useState<Sport | null>(() => primary ?? sports[0] ?? null)
   const [requests, setRequests] = useState(() => readLocal<Record<string, VerificationRequest>>(badgesKey, {}))
   const [verification, setVerification] = useState<Badge | null>(null)
   const [source, setSource] = useState('')
   useEffect(() => { writeLocal(profileKey, profile) }, [profile])
   useEffect(() => { writeLocal(badgesKey, requests) }, [requests])
 
+  const selectedSports = sports.map(describeSport)
+  const activeBadgeSport = badgeSport && sports.includes(badgeSport) ? badgeSport : sports[0]
   const initials = profile.name.trim().split(/\s+/u).slice(0, 2).map(word => word[0]?.toUpperCase()).join('') || 'S'
 
   function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -186,7 +197,7 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
         <button type="button" className="sp-profile-icon" aria-label="Profil bearbeiten" onClick={() => { setDraft(profile); setImageStatus(''); setSavedStatus('') }}><UserRoundPen size={20} /></button>
         {profile.showBio && profile.bio && <p className="sp-profile-bio">{profile.bio}</p>}
         <div className="sp-profile-sportchips">
-          {sports.map(sport => <span key={sport}><SportyMark sport={sport} size={20} />{sportNames[sport]}{profile.showLevels && levels[sport] && <small>{levels[sport]}</small>}</span>)}
+          {selectedSports.map(({ id, label }) => <span key={id}><SportyMark sport={id} size={20} />{label}{profile.showLevels && levels[id] && <small>{levels[id]}</small>}</span>)}
         </div>
       </section>
 
@@ -208,44 +219,36 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
       </form>}
 
       <section className="sp-profile-panel">
-        <div className="sp-profile-sectionhead"><h2>Meine Sportarten</h2></div>
-        <div className="sp-profile-sport-grid">
-          {allSports.map(sport => (
-            <button key={sport} type="button" className="sp-profile-sport-toggle" aria-pressed={sports.includes(sport)} disabled={sports.length === 1 && sports[0] === sport} onClick={() => onSports(sports.includes(sport) ? sports.filter(item => item !== sport) : [...sports, sport])}>
-              <SportyMark sport={sport} size={29} /><span>{sportNames[sport]}</span>{sports.includes(sport) && <Check size={15} />}
-            </button>
-          ))}
-        </div>
+        <div className="sp-profile-sectionhead"><h2>Meine Sportarten</h2>{onChooseSports && <button type="button" className="sp-profile-secondary" onClick={onChooseSports}>Sportarten bearbeiten</button>}</div>
         <div className="sp-profile-field-grid sp-profile-sport-levels">
-          {sports.map(sport => {
-            const level = levels[sport] ?? ''
-            const options = levelsBySport[sport].includes(level) || !level ? levelsBySport[sport] : [level, ...levelsBySport[sport]]
-            return <label key={sport}>{sport === 'tennis' ? 'Tennis-Niveau' : 'BJJ-Niveau oder Gürtel'}<select value={level} onChange={event => onLevel(sport, event.target.value)}><option value="">Niveau auswählen</option>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+          {selectedSports.map(({ id, label }) => {
+            const level = levels[id] ?? ''
+            const defaults = levelsBySport[id] ?? coreLevels
+            const options = defaults.includes(level) || !level ? defaults : [level, ...defaults]
+            return <label key={id}>{id === 'bjj' ? 'BJJ-Niveau oder Gürtel' : `${label}-Niveau`}<select value={level} onChange={event => onLevel(id, event.target.value)}><option value="">Niveau auswählen</option>{options.map(option => <option key={option}>{option}</option>)}</select></label>
           })}
-          <label>Im Überblick priorisieren<select value={primary ?? ''} onChange={event => onPrimary(event.target.value as Sport || null)}><option value="">Gleich gewichten</option>{sports.map(sport => <option key={sport} value={sport}>{sportNames[sport]}</option>)}</select></label>
-          <label>Beim Öffnen anzeigen<select value={defaultSport ?? ''} onChange={event => onDefault(event.target.value as Sport || null)}><option value="">Gemeinsamer Überblick</option>{sports.map(sport => <option key={sport} value={sport}>{sportNames[sport]}</option>)}</select></label>
+          <label>Im Überblick priorisieren<select value={primary ?? ''} onChange={event => onPrimary(event.target.value || null)}><option value="">Gleich gewichten</option>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label>Beim Öffnen anzeigen<select value={defaultSport ?? ''} onChange={event => onDefault(event.target.value || null)}><option value="">Gemeinsamer Überblick</option>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
         </div>
       </section>
 
       <section className="sp-profile-panel sp-profile-achievements">
         <div className="sp-profile-sectionhead"><h2>Erfolge</h2><span className="sp-profile-count">Beispiele</span></div>
-        {profile.showBadges ? <>
-          <div className="sp-profile-segment" aria-label="Sport für Erfolge">
-            {allSports.map(sport => <button key={sport} type="button" aria-pressed={badgeSport === sport} onClick={() => { setBadgeSport(sport); setVerification(null) }}>{sportNames[sport]}</button>)}
-          </div>
+        {profile.showBadges && activeBadgeSport ? <>
+          {selectedSports.length > 1 && <label className="sp-profile-badge-filter">Sport für Erfolge<select value={activeBadgeSport} onChange={event => { setBadgeSport(event.target.value); setVerification(null) }}>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>}
           <div className="sp-profile-badges">
-            {badges.filter(badge => badge.sport === badgeSport).map(badge => <button key={badge.id} type="button" className={`sp-profile-badge sp-profile-badge--${badge.sport}`} onClick={() => { setVerification(badge); setSource(requests[badge.id]?.source ?? '') }}>
+            {badgesForSport(activeBadgeSport).map(badge => <button key={badge.id} type="button" className="sp-profile-badge" onClick={() => { setVerification(badge); setSource(requests[badge.id]?.source ?? '') }}>
               <span className="sp-profile-badge-icon"><badge.Icon size={24} strokeWidth={1.7} /></span><strong>{badge.title}</strong><small>{requests[badge.id] ? 'Anfrage vorgemerkt' : verificationLabels[badge.kind]}</small>
             </button>)}
           </div>
-          {verification && <form className="sp-profile-form sp-profile-verification" onSubmit={saveVerification}>
+          {verification?.sport === activeBadgeSport && <form className="sp-profile-form sp-profile-verification" onSubmit={saveVerification}>
             <div className="sp-profile-sectionhead"><h3>{verification.title}</h3><button type="button" className="sp-profile-icon" aria-label="Verifizierung schließen" onClick={() => setVerification(null)}><X size={17} /></button></div>
             <p>{verification.note}</p><p className="sp-profile-source"><BadgeCheck size={17} />{verification.source}</p>
             <label>{verification.kind === 'official' ? 'Offizieller Quellenlink' : verification.kind === 'organizer' ? 'Veranstalter oder Ergebnislink' : 'Termin oder Teilnahme'}<input required type={verification.kind === 'official' ? 'url' : 'text'} maxLength={180} placeholder={verification.kind === 'official' ? 'https://…' : 'Beleg für die Prüfung'} value={source} onChange={event => setSource(event.target.value)} /></label>
             <small>{verification.kind === 'official' ? 'KI-gestützte Quellenprüfung · Demo. Der Link wird lokal für die Prüfung vorgemerkt.' : 'In der Demo wird die Anfrage auf diesem Gerät gespeichert.'}</small>
             <button className="sp-profile-primary" type="submit">Prüfung vormerken</button>
           </form>}
-        </> : <p className="sp-profile-description">Erfolge sind in der Profilansicht ausgeblendet.</p>}
+        </> : <p className="sp-profile-description">{profile.showBadges ? 'Wähle eine Sportart, um Beispiele zu sehen.' : 'Erfolge sind in der Profilansicht ausgeblendet.'}</p>}
       </section>
 
       <section className="sp-profile-panel">
@@ -256,7 +259,7 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
           <button type="button" aria-pressed={settings.theme === 'dark'} onClick={() => onSettings({ ...settings, theme: 'dark' })}><Moon size={15} />Dunkel</button>
           <button type="button" aria-pressed={settings.theme === 'system'} onClick={() => onSettings({ ...settings, theme: 'system' })}><Monitor size={16} />System</button>
         </div>
-        <div className="sp-profile-label sp-profile-icon-label">App-Icon <small>Vorschau</small></div>
+        <div className="sp-profile-label sp-profile-icon-label">Browser-Icon</div>
         <div className="sp-profile-icon-grid">
           {appIcons.map(({ id, label }) => <button key={id} type="button" aria-pressed={settings.icon === id} onClick={() => onSettings({ ...settings, icon: id })}><SportyMark sport={id} size={40} /><span>{label}</span></button>)}
         </div>
@@ -277,7 +280,7 @@ export function AdminTerminal({ settings, onClose }: { settings: LabSettings; on
   return (
     <div className="sp-admin">
       <section className="sp-admin-branding" aria-labelledby="sp-admin-icons-title">
-        <div className="sp-profile-sectionhead"><h3 id="sp-admin-icons-title">Der Sporty-Blitz</h3></div>
+        <div className="sp-profile-sectionhead"><h3 id="sp-admin-icons-title">Sporty-Icons</h3></div>
         <ul className="sp-admin-brand-grid">
           {appIcons.map(({ id, label }) => <li key={id} aria-current={settings.icon === id || undefined}>
             <SportyMark sport={id} size={58} /><strong>{label}</strong>{settings.icon === id && <small>Ausgewählt</small>}

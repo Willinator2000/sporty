@@ -11,6 +11,8 @@ export type ExploreSection = 'bookings' | 'market' | 'events' | 'rankings'
 type Sport = 'tennis' | 'bjj'
 type City = 'Berlin' | 'London' | 'Paris' | 'Barcelona' | 'New York' | 'São Paulo' | 'Tokyo'
 type PlaceKind = 'facility' | 'club' | 'coach'
+type PlaceFilter = PlaceKind | 'all' | 'courts'
+type CourtRental = { beginnerFriendly: boolean; gear: boolean; weekday: string[]; weekend: string[] }
 type Place = {
   id: string
   name: string
@@ -23,8 +25,10 @@ type Place = {
   stars: string
   x: number
   y: number
+  rental?: CourtRental
 }
 type Booking = { placeId: string; day: string; time: string; code: string }
+type BookingSelection = { place: Place; day?: string; time?: string }
 
 const sections = [
   { id: 'bookings', label: 'Orte & Buchung', icon: MapPin },
@@ -36,6 +40,14 @@ const sections = [
 const cities: City[] = ['Berlin', 'London', 'Paris', 'Barcelona', 'New York', 'São Paulo', 'Tokyo']
 const supportedCity = (name?: string) => cities.find((city) => city === name) ?? 'Berlin'
 const sportName = { tennis: 'Tennis', bjj: 'BJJ' }
+const cityZone: Record<City, string> = {
+  Berlin: 'Europe/Berlin', London: 'Europe/London', Paris: 'Europe/Paris', Barcelona: 'Europe/Madrid',
+  'New York': 'America/New_York', 'São Paulo': 'America/Sao_Paulo', Tokyo: 'Asia/Tokyo',
+}
+const standardTimes = ['10:00', '12:30', '15:00', '17:30', '19:00']
+const courtA: CourtRental = {
+  beginnerFriendly: true, gear: true, weekday: ['10:00', '15:00', '17:30'], weekend: ['10:00', '12:30', '19:00'],
+}
 const cityAreas: Record<City, [string, string, string]> = {
   Berlin: ['PRENZLAUER BERG', 'MITTE', 'NEUKÖLLN'],
   London: ['CAMDEN', 'CENTRAL', 'SOUTHWARK'],
@@ -75,7 +87,13 @@ const placeNames: Record<City, Record<Sport, [string, string, string]>> = {
     bjj: ['Shibuya Grappling', 'Tokyo Tatami Club', 'Ren · Grappling Coaching'],
   },
 }
-const places: Place[] = cities.flatMap((city) => (['tennis', 'bjj'] as const).flatMap((sport) => {
+const berlinCourts: Place[] = [
+  { id: 'Berlin-tennis-rental-rixdorf', name: 'Rixdorf Racket Hall', sport: 'tennis', city: 'Berlin', district: 'Neukölln', kind: 'facility', about: 'Halle · Hartplatz', price: 28, stars: '4,8', x: 74, y: 74,
+    rental: { beginnerFriendly: false, gear: true, weekday: ['12:30', '17:30', '19:00'], weekend: ['15:00', '17:30', '19:00'] } },
+  { id: 'Berlin-tennis-rental-linie', name: 'Linie 3 Courts', sport: 'tennis', city: 'Berlin', district: 'Mitte', kind: 'facility', about: 'Halle · Teppich', price: 22, stars: '4,7', x: 53, y: 48,
+    rental: { beginnerFriendly: true, gear: false, weekday: ['10:00', '12:30', '15:00'], weekend: ['10:00', '15:00'] } },
+]
+const places: Place[] = [...cities.flatMap((city) => (['tennis', 'bjj'] as const).flatMap((sport) => {
   const kinds: PlaceKind[] = ['facility', 'club', 'coach']
   const descriptions = sport === 'tennis'
     ? ['Outdoor · Sandplatz', 'Vereinstraining · Einzel & Doppel', 'Einzeltraining · alle Spielniveaus']
@@ -90,19 +108,35 @@ const places: Place[] = cities.flatMap((city) => (['tennis', 'bjj'] as const).fl
     price: (sport === 'tennis' ? [24, 18, 42] : [12, 16, 38])[index],
     stars: ['4,9', '4,8', '5,0'][index],
     x: positions[index][0], y: positions[index][1],
+    rental: sport === 'tennis' && index === 0 ? courtA : undefined,
   }))
-}))
+})), ...berlinCourts]
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 })
 const prettyDate = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })
-const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+const dayDate = (day: string) => new Date(`${day}T12:00:00`)
 
-function dayChoices() {
-  return Array.from({ length: 3 }, (_, index) => {
-    const day = new Date()
-    day.setDate(day.getDate() + index + 1)
-    return { value: localDay(day), label: prettyDate.format(day) }
-  })
+function cityClock(city: City) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: cityZone[city], year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date())
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? ''
+  return { day: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` }
+}
+
+function nextDay(day: string, days = 1) {
+  const date = new Date(`${day}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+function availableTimes(place: Place, day: string, bookings: Booking[], clock: ReturnType<typeof cityClock>) {
+  if (!day || day < clock.day) return []
+  const weekday = dayDate(day).getDay()
+  if (Number.isNaN(weekday)) return []
+  const times = place.rental ? (weekday === 0 || weekday === 6 ? place.rental.weekend : place.rental.weekday) : standardTimes
+  return times.filter((time) => (day !== clock.day || time > clock.time)
+    && !bookings.some((booking) => booking.placeId === place.id && booking.day === day && booking.time === time))
 }
 
 function readStorage<T>(key: string, initialValue: T): T {
@@ -176,21 +210,33 @@ function FilterRow<T extends string>({ options, selected, onSelect, label }: {
   </div>
 }
 
-function BookingDrawer({ place, bookings, onBook, onClose }: {
-  place: Place
+function BookingDrawer({ selection, bookings, onBook, onClose }: {
+  selection: BookingSelection
   bookings: Booking[]
   onBook: (booking: Booking) => boolean
   onClose: () => void
 }) {
-  const days = dayChoices()
-  const [day, setDay] = useState(days[0].value)
-  const [time, setTime] = useState('')
+  const { place } = selection
+  const now = cityClock(place.city)
+  const days = [1, 2, 3].map((offset) => {
+    const day = nextDay(now.day, offset)
+    return { id: day, label: prettyDate.format(dayDate(day)) }
+  })
+  const [day, setDay] = useState(selection.day ?? days[0].id)
+  const [time, setTime] = useState(selection.time ?? '')
   const [method, setMethod] = useState('wallet')
   const [stage, setStage] = useState<'slot' | 'payment' | 'confirmed'>('slot')
   const [confirmation, setConfirmation] = useState<Booking | null>(null)
   const [slotTaken, setSlotTaken] = useState(false)
-  const dayLabel = days.find((choice) => choice.value === day)?.label
-  const times = ['10:00', '12:30', '15:00', '17:30', '19:00']
+  const selectedDate = dayDate(day)
+  const dayLabel = Number.isNaN(selectedDate.getTime()) ? '' : prettyDate.format(selectedDate)
+  const free = availableTimes(place, day, bookings, now)
+
+  function changeDay(value: string) {
+    setDay(value)
+    setTime('')
+    setSlotTaken(false)
+  }
 
   function confirmBooking() {
     const booking = { placeId: place.id, day, time, code: `SP-${Math.random().toString(36).slice(2, 8).toUpperCase()}` }
@@ -210,15 +256,16 @@ function BookingDrawer({ place, bookings, onBook, onClose }: {
       <h4>{place.name}</h4>
       {stage === 'slot' && <>
         <p>{place.about} · 60 Min. · {euro.format(place.price)}. Zeiten am Veranstaltungsort.</p>
-        <FilterRow label="Tag" options={days.map(({ value, label }) => ({ id: value, label }))} selected={day} onSelect={(value) => { setDay(value); setTime('') }} />
+        {place.rental ? <label className="spx-filter-field">
+          <span><CalendarDays size={15} /> Datum</span>
+          <input type="date" min={now.day} value={day} onChange={(event) => changeDay(event.target.value)} />
+        </label> : <FilterRow label="Tag" options={days} selected={day} onSelect={changeDay} />}
         <div className="spx-slots" aria-label="Uhrzeit">
-          {times.map((value) => {
-            const booked = bookings.some((booking) => booking.placeId === place.id && booking.day === day && booking.time === value)
-            return <button type="button" key={value} disabled={booked} aria-pressed={time === value} onClick={() => { setTime(value); setSlotTaken(false) }}>{value}</button>
-          })}
+          {standardTimes.map((value) => <button type="button" key={value} disabled={!free.includes(value)} aria-pressed={time === value} onClick={() => { setTime(value); setSlotTaken(false) }}>{value}</button>)}
         </div>
-        {slotTaken && <p role="alert">Dieser Termin ist bereits vergeben. Wähle eine andere Uhrzeit.</p>}
-        <button className="spx-primary" type="button" disabled={!time} onClick={() => setStage('payment')}>Weiter zur Zahlung <ArrowRight size={17} /></button>
+        {slotTaken && <p role="alert">Dieser Termin ist inzwischen vergeben. Wähle eine andere Uhrzeit.</p>}
+        {day && !free.length && <p>Für diesen Tag sind keine Termine frei.</p>}
+        <button className="spx-primary" type="button" disabled={!free.includes(time)} onClick={() => setStage('payment')}>Weiter zur Zahlung <ArrowRight size={17} /></button>
       </>}
       {stage === 'payment' && <>
         <p>{dayLabel} · {time} Uhr · 60 Min.</p>
@@ -244,43 +291,104 @@ function BookingDrawer({ place, bookings, onBook, onClose }: {
 
 function Bookings({ sport, initialCity }: { sport: Sport | null; initialCity: City }) {
   const [city, setCity] = useState<City>(initialCity)
-  const [kind, setKind] = useState<PlaceKind | 'all'>('all')
+  const [kind, setKind] = useState<PlaceFilter>(sport === 'tennis' ? 'courts' : 'all')
   const [active, setActive] = useState<string | null>(null)
-  const [selected, setSelected] = useState<Place | null>(null)
+  const [selected, setSelected] = useState<BookingSelection | null>(null)
+  const [day, setDay] = useState(() => nextDay(cityClock(initialCity).day))
+  const [startTime, setStartTime] = useState('')
+  const [beginner, setBeginner] = useState(false)
+  const [gear, setGear] = useState(false)
+  const [showMap, setShowMap] = useState(false)
   const [bookings, setBookings] = useSaved<Booking[]>('sporty.discover.bookings', [])
-  const available = places.filter((place) => place.city === city && (!sport || place.sport === sport) && (kind === 'all' || place.kind === kind))
-  const focused = available.find((place) => place.id === active)
-  const filters = [
-    { id: 'all', label: 'Alle' },
-    { id: 'facility', label: sport === 'bjj' ? 'Open Mats' : sport === 'tennis' ? 'Plätze' : 'Plätze & Matten' },
+  const now = cityClock(city)
+  const courtSearch = kind === 'courts'
+  const results = places
+    .filter((place) => place.city === city && (!sport || place.sport === sport))
+    .filter((place) => courtSearch
+      ? place.rental && (!beginner || place.rental.beginnerFriendly) && (!gear || place.rental.gear)
+      : kind === 'all' || place.kind === kind)
+    .map((place) => {
+      const times = courtSearch ? availableTimes(place, day, bookings, now).filter((time) => !startTime || time === startTime) : []
+      return { place, times }
+    })
+    .filter(({ times }) => !courtSearch || times.length > 0)
+  const focused = results.find(({ place }) => place.id === active)
+  const filters: { id: PlaceFilter; label: string }[] = [
+    ...(sport === 'tennis' ? [{ id: 'courts', label: 'Tennisplätze' } as const] : []),
+    { id: 'all', label: 'Alle Orte' },
+    ...(sport === 'tennis' ? [] : [{ id: 'facility', label: sport === 'bjj' ? 'Open Mats' : 'Plätze & Matten' } as const]),
+    ...(sport ? [] : [{ id: 'courts', label: 'Tennisplätze' } as const]),
     { id: 'club', label: sport === 'bjj' ? 'Gyms' : sport === 'tennis' ? 'Vereine' : 'Vereine & Gyms' },
     { id: 'coach', label: 'Trainer' },
-  ] as const
+  ]
 
   return <>
-    <div className="spx-section-heading"><h2>Orte entdecken</h2><CitySelect city={city} onChange={(value) => { setCity(value); setActive(null) }} /></div>
-    <FilterRow options={[...filters]} selected={kind} onSelect={(value) => { setKind(value); setActive(null) }} label="Ort filtern" />
+    <div className="spx-section-heading"><h2>{courtSearch ? 'Tennisplatz mieten' : 'Orte entdecken'}</h2><CitySelect city={city} onChange={(value) => {
+      setCity(value)
+      setActive(null)
+      const newDay = cityClock(value).day
+      if (day < newDay) setDay(nextDay(newDay))
+    }} /></div>
+    <FilterRow options={filters} selected={kind} onSelect={(value) => { setKind(value); setActive(null) }} label="Ort filtern" />
+    {courtSearch && <div className="spx-court-filters">
+      <div className="spx-court-datetime">
+        <label className="spx-filter-field">
+          <span><CalendarDays size={15} /> Datum</span>
+          <input type="date" min={now.day} value={day} onChange={(event) => { setDay(event.target.value); setActive(null) }} />
+        </label>
+        <label className="spx-filter-field">
+          <span><Clock3 size={15} /> Startzeit</span>
+          <select value={startTime} onChange={(event) => { setStartTime(event.target.value); setActive(null) }}>
+            <option value="">Alle Uhrzeiten</option>
+            {standardTimes.map((time) => <option value={time} key={time}>{time} Uhr</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="spx-filters" role="group" aria-label="Platzmerkmale">
+        <button type="button" aria-pressed={beginner} onClick={() => { setBeginner(!beginner); setActive(null) }}>{beginner && <Check size={14} />} Anfängerfreundlich</button>
+        <button type="button" aria-pressed={gear} onClick={() => { setGear(!gear); setActive(null) }}>{gear && <Check size={14} />} Schläger vor Ort</button>
+      </div>
+    </div>}
+    {courtSearch && <div className="spx-list-header spx-court-results">
+      <div aria-live="polite"><h3>{results.length === 1 ? '1 freier Platz' : `${results.length} freie Plätze`}</h3><span>Demo-Verfügbarkeit · 60 Min.</span></div>
+      <button type="button" className="spx-compact" aria-expanded={showMap} onClick={() => { setShowMap(!showMap); setActive(null) }}><MapPin size={15} />{showMap ? 'Karte ausblenden' : 'Karte anzeigen'}</button>
+    </div>}
+    {(!courtSearch || showMap) && (
     <div className={`spx-map spx-map--${cities.indexOf(city) % 4}`} role="group" aria-label={`Schematische Sportkarte für ${city}`}>
       <div className="spx-map-water" aria-hidden="true" /><div className="spx-map-park spx-map-park-a" aria-hidden="true" /><div className="spx-map-park spx-map-park-b" aria-hidden="true" />
       {cityAreas[city].map((area, index) => <span aria-hidden="true" key={area} className={`spx-map-area spx-map-area-${index}`}>{area}</span>)}
-      {available.map((place) => <button key={place.id} type="button" className={`spx-pin spx-pin--${place.sport}`} style={{ left: `${place.x}%`, top: `${place.y}%` }} aria-label={place.name} aria-pressed={place.id === active} onClick={() => setActive(place.id)}>
+      {results.map(({ place }) => <button key={place.id} type="button" className={`spx-pin spx-pin--${place.sport}`} style={{ left: `${place.x}%`, top: `${place.y}%` }} aria-label={place.name} aria-pressed={place.id === active} onClick={() => setActive(active === place.id ? null : place.id)}>
         {place.sport === 'tennis' ? <CircleDot size={15} /> : <Medal size={15} />}
       </button>)}
       <div className="spx-map-caption"><MapPin size={14} /> {city} <DemoLabel>SCHEMATISCHE KARTE</DemoLabel></div>
-      {focused && <button type="button" className="spx-map-selection" onClick={() => setSelected(focused)}>{focused.name} <ChevronRight size={15} /></button>}
+      {focused && <button type="button" className="spx-map-selection" onClick={() => setSelected({ place: focused.place, day: courtSearch ? day : undefined, time: courtSearch && startTime ? startTime : undefined })}>{focused.place.name} <ChevronRight size={15} /></button>}
     </div>
-    <div className="spx-list-header"><h3>{focused ? 'Ausgewählter Ort' : `${available.length} Angebote`}</h3><span>Beispieldaten</span></div>
+    )}
+    {!courtSearch && <div className="spx-list-header"><h3>{focused ? 'Ausgewählter Ort' : `${results.length} Angebote`}</h3><span>Beispieldaten</span></div>}
+    {courtSearch && !results.length && <div className="spx-empty spx-court-empty"><CalendarDays size={23} /><p>{day ? 'Für deine Auswahl ist kein Platz frei.' : 'Wähle ein Datum, um freie Zeiten zu sehen.'}</p>
+      <button className="spx-compact" type="button" onClick={() => { setDay(nextDay(now.day)); setStartTime(''); setBeginner(false); setGear(false); setActive(null) }}>Suche zurücksetzen</button>
+    </div>}
     <div className="spx-place-list">
-      {(focused ? [focused] : available).map((place) => (
-        <article className="spx-place" key={place.id}>
+      {(focused && !courtSearch ? [focused] : results).map(({ place, times }) => (
+        <article className={`spx-place${courtSearch ? ' spx-court-card' : ''}`} key={place.id} data-focused={focused?.place.id === place.id}>
           <div className={`spx-place-icon spx-place-icon--${place.sport}`}>{place.kind === 'coach' ? <Medal size={21} /> : <MapPin size={21} />}</div>
           <div className="spx-place-copy">
             <h4>{place.name}</h4>
             <span>{sportName[place.sport]} · <span className="spx-district">{place.district}</span></span>
             <span>{place.about}</span>
-            <small><Star size={12} fill="currentColor" /> {place.stars} <b>·</b> ab {euro.format(place.price)}</small>
+            <small><Star size={12} fill="currentColor" /> {place.stars}{!courtSearch && <><b>·</b> ab {euro.format(place.price)}</>}</small>
           </div>
-          <button className="spx-compact" type="button" onClick={() => setSelected(place)} aria-label={`${place.name} buchen`}>Buchen <ArrowUpRight size={15} /></button>
+          {courtSearch ? <span className="spx-court-price">{euro.format(place.price)}<small>pro Stunde</small></span>
+            : <button className="spx-compact" type="button" onClick={() => setSelected({ place })} aria-label={`${place.name} buchen`}>Buchen <ArrowUpRight size={15} /></button>}
+          {courtSearch && <div className="spx-court-details">
+            <div className="spx-court-times" role="group" aria-label={`Freie Zeiten bei ${place.name}`}>
+              {times.map((time) => <button type="button" key={time} onClick={() => setSelected({ place, day, time })} aria-label={`${place.name} um ${time} Uhr buchen`}>{time} <ArrowUpRight size={14} /></button>)}
+            </div>
+            {(place.rental?.beginnerFriendly || place.rental?.gear) && <div className="spx-court-features">
+              {place.rental.beginnerFriendly && <span>Anfängerfreundlich</span>}
+              {place.rental.gear && <span>Schläger vor Ort</span>}
+            </div>}
+          </div>}
         </article>
       ))}
     </div>
@@ -288,9 +396,9 @@ function Bookings({ sport, initialCity }: { sport: Sport | null; initialCity: Ci
       <h3>Deine Demo-Buchungen</h3>
       {bookings.map((item) => <div key={item.code}><Check size={16} /><p><strong>{places.find((place) => place.id === item.placeId)?.name}</strong><span>{prettyDate.format(new Date(`${item.day}T12:00:00`))} · {item.time} Uhr · {item.code}</span></p></div>)}
     </div>}
-    {selected && <BookingDrawer place={selected} bookings={bookings} onBook={(booking) => {
+    {selected && <BookingDrawer selection={selected} bookings={bookings} onBook={(booking) => {
       const existing = readStorage<Booking[]>('sporty.discover.bookings', bookings)
-      if (existing.some((item) => item.placeId === booking.placeId && item.day === booking.day && item.time === booking.time)) {
+      if (!availableTimes(selected.place, booking.day, existing, cityClock(selected.place.city)).includes(booking.time)) {
         setBookings(existing)
         return false
       }
