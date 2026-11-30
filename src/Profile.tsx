@@ -96,6 +96,7 @@ const levelsBySport: Partial<Record<Sport, string[]>> = {
 
 type ProfileProps = {
   sports: Sport[]
+  focusSport?: Sport | null
   city?: string
   primary: Sport | null
   defaultSport: Sport | null
@@ -119,7 +120,7 @@ const visibilityOptions = [
   ['showBadges', 'Erfolge'],
 ] as const
 
-export function Profile({ sports, city, primary, defaultSport, settings, levels, onSettings, onChooseSports, onPrimary, onDefault, onLevel, onAdmin, onGuide, onMessage, onReset }: ProfileProps) {
+export function Profile({ sports, focusSport, city, primary, defaultSport, settings, levels, onSettings, onChooseSports, onPrimary, onDefault, onLevel, onAdmin, onGuide, onMessage, onReset }: ProfileProps) {
   const [profile, setProfile] = useState(() => {
     const fallback = { ...initialProfile, city: city ?? initialProfile.city }
     return { ...fallback, ...readLocal(profileKey, fallback) }
@@ -136,7 +137,9 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
   useEffect(() => { writeLocal(badgesKey, requests) }, [requests])
 
   const selectedSports = sports.map(describeSport)
-  const activeBadgeSport = badgeSport && sports.includes(badgeSport) ? badgeSport : sports[0]
+  const focused = focusSport && sports.includes(focusSport) ? describeSport(focusSport) : undefined
+  const visibleSports = focused ? [focused] : selectedSports
+  const activeBadgeSport = focused?.id ?? (badgeSport && sports.includes(badgeSport) ? badgeSport : sports[0])
   const initials = profile.name.trim().split(/\s+/u).slice(0, 2).map(word => word[0]?.toUpperCase()).join('') || 'S'
 
   function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -197,7 +200,7 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
         <button type="button" className="sp-profile-icon" aria-label="Profil bearbeiten" onClick={() => { setDraft(profile); setImageStatus(''); setSavedStatus('') }}><UserRoundPen size={20} /></button>
         {profile.showBio && profile.bio && <p className="sp-profile-bio">{profile.bio}</p>}
         <div className="sp-profile-sportchips">
-          {selectedSports.map(({ id, label }) => <span key={id}><SportyMark sport={id} size={20} />{label}{profile.showLevels && levels[id] && <small>{levels[id]}</small>}</span>)}
+          {visibleSports.map(({ id, label }) => <span key={id}><SportyMark sport={id} size={20} />{label}{profile.showLevels && levels[id] && <small>{levels[id]}</small>}</span>)}
         </div>
       </section>
 
@@ -219,9 +222,9 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
       </form>}
 
       <section className="sp-profile-panel">
-        <div className="sp-profile-sectionhead"><h2>Meine Sportarten</h2>{onChooseSports && <button type="button" className="sp-profile-secondary" onClick={onChooseSports}>Sportarten bearbeiten</button>}</div>
+        <div className="sp-profile-sectionhead"><h2>{focused ? `Mein Profil · ${focused.label}` : 'Meine Sportarten'}</h2>{onChooseSports && <button type="button" className="sp-profile-secondary" onClick={onChooseSports}>Sportarten bearbeiten</button>}</div>
         <div className="sp-profile-field-grid sp-profile-sport-levels">
-          {selectedSports.map(({ id, label }) => {
+          {visibleSports.map(({ id, label }) => {
             const level = levels[id] ?? ''
             const defaults = levelsBySport[id] ?? coreLevels
             const options = defaults.includes(level) || !level ? defaults : [level, ...defaults]
@@ -235,7 +238,7 @@ export function Profile({ sports, city, primary, defaultSport, settings, levels,
       <section className="sp-profile-panel sp-profile-achievements">
         <div className="sp-profile-sectionhead"><h2>Erfolge</h2><span className="sp-profile-count">Beispiele</span></div>
         {profile.showBadges && activeBadgeSport ? <>
-          {selectedSports.length > 1 && <label className="sp-profile-badge-filter">Sport für Erfolge<select value={activeBadgeSport} onChange={event => { setBadgeSport(event.target.value); setVerification(null) }}>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>}
+          {!focused && selectedSports.length > 1 && <label className="sp-profile-badge-filter">Sport für Erfolge<select value={activeBadgeSport} onChange={event => { setBadgeSport(event.target.value); setVerification(null) }}>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>}
           <div className="sp-profile-badges">
             {badgesForSport(activeBadgeSport).map(badge => <button key={badge.id} type="button" className="sp-profile-badge" onClick={() => { setVerification(badge); setSource(requests[badge.id]?.source ?? '') }}>
               <span className="sp-profile-badge-icon"><badge.Icon size={24} strokeWidth={1.7} /></span><strong>{badge.title}</strong><small>{requests[badge.id] ? 'Anfrage vorgemerkt' : verificationLabels[badge.kind]}</small>

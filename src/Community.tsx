@@ -83,12 +83,26 @@ const SPORTS: Record<FeaturedSport, { formats: string[]; levels: string[]; activ
 const generalConfig = {
   formats: ['Training', 'Freizeit', 'Wettkampf'],
   levels: ['Alle Level', 'Anfänger', 'Intermediate', 'Fortgeschritten'],
-  activity: 'Training',
+  activity: 'Termin',
   space: 'Orte in der Nähe',
 }
 
+const meetupFormats: Record<string, string[]> = {
+  padel: ['Doppel', 'Freie Runde', 'Technik'],
+  fussball: ['Kleinfeld', 'Halle', 'Großfeld'],
+  laufen: ['Lockerer Lauf', 'Intervalle', 'Langer Lauf', 'Trail'],
+  krafttraining: ['Kraft', 'Technik', 'Gemeinsame Einheit'],
+  basketball: ['Pick-up', '3×3', '5 gegen 5', 'Wurftraining'],
+  schwimmen: ['Bahntraining', 'Technik', 'Freiwasser'],
+  radfahren: ['Rennrad', 'Gravel', 'Alltagsrunde'],
+  bouldern: ['Halle', 'Fels', 'Projekt'],
+  schach: ['Blitz', 'Schnellschach', 'Klassisch', 'Analyse'],
+}
+
 function sportConfig(sport: Sport) {
-  return isFeaturedSport(sport) ? SPORTS[sport] : generalConfig
+  if (isFeaturedSport(sport)) return SPORTS[sport]
+  const formats = Object.hasOwn(meetupFormats, sport) ? meetupFormats[sport] : generalConfig.formats
+  return { ...generalConfig, formats }
 }
 
 const COMPOSER = [
@@ -374,9 +388,11 @@ function PostComposer({ sport, sports, onPost, onClose }: { sport: Sport; sports
   )
 }
 
-export function SportFeed({ sport, sports, onNavigate, onMessage, onExplore, onMatch, initialFollowing = [], blocked = [], onFollowingChange }: CommunityProps & {
+export function SportFeed({ sport, sports, onNavigate, onMessage, onExplore, onMatch, initialFollowing = [], blocked = [], onFollowingChange, showOverview = true, feedTitle = 'Feed' }: CommunityProps & {
   sports?: Sport[]
   onMatch?: (sport: Sport) => void
+  showOverview?: boolean
+  feedTitle?: string
 }) {
   const [posts, setPosts] = useLocal<Post[]>('sporty:community-posts-v1', [])
   const [likes, setLikes] = useLocal<string[]>('sporty:community-likes-v1', [])
@@ -433,7 +449,7 @@ export function SportFeed({ sport, sports, onNavigate, onMessage, onExplore, onM
 
   return (
     <div className="community">
-      {!sports && isFeaturedSport(sport) && <section className="community-overview" aria-label="Sportwelt im Überblick">
+      {showOverview && !sports && isFeaturedSport(sport) && <section className="community-overview" aria-label="Sportwelt im Überblick">
         <div className="community-destinations">
           {destinations.map(({ icon: Icon, label, detail, action }) => (
             <button key={label} type="button" className="community-destination" onClick={action}>
@@ -447,7 +463,7 @@ export function SportFeed({ sport, sports, onNavigate, onMessage, onExplore, onM
 
       <section className="community-timeline" aria-labelledby={'community-timeline-' + sport}>
         <div className="community-section-heading">
-          <h2 id={'community-timeline-' + sport}>Feed</h2>
+          <h2 id={'community-timeline-' + sport}>{feedTitle}</h2>
           <button className="community-secondary" type="button" onClick={() => setComposer(true)}><Plus size={16} /> Beitrag</button>
         </div>
         <div className="community-segments" aria-label="Community-Filter">
@@ -711,10 +727,13 @@ function MatchCard({
   )
 }
 
-export function Matches({ sport, onMessage, blocked = [] }: CommunityProps) {
+export function Matches({ sport, onMessage, blocked = [], matchTitle, matchDescription }: CommunityProps & {
+  matchTitle?: string
+  matchDescription?: string
+}) {
   const [state, setState] = useState(() => readLocal(MATCH_KEY, initialMatches()))
   const [mode, setMode] = useState<'discover' | 'own'>('discover')
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(sport === 'tennis')
   const [distance, setDistance] = useState('')
   const [level, setLevel] = useState('')
   const [time, setTime] = useState('')
@@ -773,12 +792,13 @@ export function Matches({ sport, onMessage, blocked = [] }: CommunityProps) {
     })
   }
 
-  const title = sport === 'tennis' ? 'Matches' : 'Trainings'
+  const title = matchTitle ?? (sport === 'tennis' ? 'Matches' : sport === 'bjj' ? 'Open Mats' : 'Termine')
+  const description = matchDescription ?? (sport === 'tennis' ? 'Einzel oder Doppel, mit einem Partner auf deinem Niveau.' : sport === 'bjj' ? 'Finde deine nächste Runde auf der Matte.' : `Verabrede dich für ${describeSport(sport).label}.`)
 
   return (
     <section className="community community-matches" aria-labelledby={'community-matches-' + sport}>
       <div className="community-section-heading community-match-page-heading">
-        <div><h2 id={'community-matches-' + sport}>{title}</h2><p>{sport === 'tennis' ? 'Finde jemanden für dein nächstes Spiel.' : 'Finde deine nächste Runde auf der Matte.'}</p></div>
+        <div><h2 id={'community-matches-' + sport}>{title}</h2><p>{description}</p></div>
         <button type="button" className="community-primary" onClick={() => setComposer(true)}><Plus size={18} /> Erstellen</button>
       </div>
       <div className="community-match-controls">
@@ -791,7 +811,7 @@ export function Matches({ sport, onMessage, blocked = [] }: CommunityProps) {
       {mode === 'discover' && filtersOpen && (
         <div className="community-filters" id="community-match-filters">
           <label className="community-field">Entfernung<select value={distance} onChange={event => setDistance(event.target.value)}><option value="">Überall</option><option value="5">Bis 5 km</option><option value="10">Bis 10 km</option><option value="25">Bis 25 km</option></select></label>
-          <label className="community-field">Level<select value={level} onChange={event => setLevel(event.target.value)}><option value="">Alle Level</option>{config.levels.slice(1).map(name => <option key={name}>{name}</option>)}</select></label>
+          <label className="community-field">{sport === 'tennis' ? 'Spielniveau oder LK' : sport === 'bjj' ? 'Gürtel oder Niveau' : 'Niveau'}<select value={level} onChange={event => setLevel(event.target.value)}><option value="">Alle Level</option>{config.levels.slice(1).map(name => <option key={name}>{name}</option>)}</select></label>
           <label className="community-field">Zeit<select value={time} onChange={event => setTime(event.target.value)}><option value="">Jederzeit</option><option value="today">Heute</option><option value="week">Nächste 7 Tage</option><option value="evening">Abends</option></select></label>
           <label className="community-field">Format<select value={format} onChange={event => setFormat(event.target.value)}><option value="">Alle Formate</option>{config.formats.map(name => <option key={name}>{name}</option>)}</select></label>
         </div>

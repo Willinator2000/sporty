@@ -1,16 +1,19 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import {
-  Apple, ArrowLeft, CalendarDays, Check, CircleDot, CircleHelp,
-  ChevronRight, Clapperboard, Compass, Crosshair, Dumbbell, Flag, Globe, House, Layers, MapPin, MessageCircle,
-  Plus, Send, Shield, ShoppingBag, Swords, Trophy, UserRound, Users, X,
+  Apple, ArrowLeft, CalendarDays, Check, CircleHelp,
+  Clapperboard, Compass, Flag, Globe, House, Layers, MapPin, MessageCircle,
+  Plus, Send, Shield, ShoppingBag, Trophy, UserRound, Users, X,
 } from 'lucide-react'
 import { SportyMark, sportyIconUrl } from './Brand'
 import { Matches, resetCommunityAttachments, SportFeed, SportReminders } from './Community'
 import { Discover, type ExploreSection } from './Discover'
 import { AdminTerminal, Profile, baseLab, type LabSettings } from './Profile'
+import { SharedMatch, hasConnection as sharedMatchAvailable } from './SharedMatch'
 import { SportCatalog } from './SportCatalog'
-import { Training, trainingOverview } from './Training'
+import { SportWorld } from './SportWorld'
+import { Training } from './Training'
+import { getSportWorld, type WorldAction } from './sportWorlds'
 import { describeSport, isFeaturedSport, type Sport } from './sports'
 import './styles.css'
 
@@ -26,9 +29,9 @@ const people = [
   { name: 'Noah Vidal', place: 'Tennis · Barcelona', initials: 'NV', sport: 'tennis' },
 ]
 const tour = [
-  { label: 'Trainingsplan und Logbuch', text: 'Plane deine Woche und halte fest, was du trainiert hast.', Icon: CalendarDays },
-  { label: 'Finde deine Leute', text: 'Schau im Feed vorbei, folge Spielern und finde ein Match auf deinem Niveau.', Icon: Users },
-  { label: 'Spiel in deiner Nähe', text: 'Entdecke Plätze, Trainer, Vereine und BJJ-Gyms rund um die Stadt.', Icon: MapPin },
+  { label: 'Öffne deine Sportwelt', text: 'Wähle in der Navigation deinen Sport und finde die Aktionen, die zu ihm passen.', Icon: Layers },
+  { label: 'Finde deine Leute', text: 'Schau im Feed vorbei, folge Spielern und finde eine Runde auf deinem Niveau.', Icon: Users },
+  { label: 'Plane, was als Nächstes ansteht', text: 'Entdecke Orte und Veranstaltungen oder halte eine Einheit im Kalender fest.', Icon: CalendarDays },
 ]
 const destinations = [
   { label: 'Orte & Buchung', section: 'bookings', Icon: MapPin },
@@ -73,12 +76,6 @@ function readState(): SportyState {
   } catch {
     return initial
   }
-}
-
-function KindIcon({ sport, size = 18 }: { sport: Sport; size?: number }) {
-  if (sport === 'tennis') return <CircleDot size={size} />
-  if (describeSport(sport).category === 'Kampfsport') return <Swords size={size} />
-  return <Dumbbell size={size} />
 }
 
 function Wordmark({ size = 34 }: { size?: number }) {
@@ -287,40 +284,15 @@ function Overview({ state, onTraining, onMatches, onExplore }: {
   onMatches: () => void
   onExplore: (section: ExploreSection) => void
 }) {
-  const { upcoming } = trainingOverview(state.sports.map(describeSport))
-  const trainingDate = upcoming && new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(upcoming.date + 'T12:00:00'))
   return <section className="daily-overview">
     <div className="overview-lead">
       <div><p className="location-label"><MapPin size={15} /> {state.city}</p><h1>Deine Sportwelt</h1></div>
     </div>
-    <button className="next-training" onClick={onTraining}>
-      <span className="next-training-icon"><CalendarDays size={24} /></span>
-      <span>
-        <small>{upcoming ? 'Nächstes Training' : 'Training'}</small>
-        <strong>{upcoming ? upcoming.title : 'Deinen Trainingsplan öffnen'}</strong>
-        {upcoming && <span>{trainingDate} · {upcoming.time} Uhr · {describeSport(upcoming.sport).label}</span>}
-      </span>
-      <ChevronRight size={18} />
-    </button>
     <div className="daily-actions">
       <button onClick={onMatches}><Users size={17} /> Mitspielen</button>
       <button onClick={() => onExplore('bookings')}><MapPin size={17} /> Orte & Plätze</button>
       <button onClick={() => onExplore('events')}><Clapperboard size={17} /> Sportevents</button>
-    </div>
-  </section>
-}
-
-function SportHero({ sport, city, onMatch, onExplore, onTraining }: { sport: Sport; city: string; onMatch: () => void; onExplore: () => void; onTraining: () => void }) {
-  const featured = isFeaturedSport(sport)
-  return <section className={featured ? `sport-hero photo-${sport}` : 'sport-hero sport-hero-generic'}>
-    <div className="sport-hero-content">
-      <span className="hero-label"><KindIcon sport={sport} size={18} />{city} · {describeSport(sport).category}</span>
-      <h1>{describeSport(sport).label}</h1>
-      <div className="sport-hero-actions">
-        <button className={`btn ${featured ? 'hero-ghost' : 'secondary'}`} onClick={onMatch}>{sport === 'tennis' ? 'Match finden' : 'Mittrainieren'}</button>
-        <button className={`btn ${featured ? 'hero-ghost' : 'secondary'}`} onClick={onTraining}>Trainingsplan</button>
-        {featured && <button className="btn primary" onClick={onExplore}>{sport === 'tennis' ? 'Freie Plätze' : 'Gyms entdecken'}</button>}
-      </div>
+      <button onClick={onTraining}><CalendarDays size={17} /> Trainingsplan</button>
     </div>
   </section>
 }
@@ -391,6 +363,7 @@ function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [section, setSection] = useState<ExploreSection>('bookings')
   const [exploreCity, setExploreCity] = useState<string | null>(null)
+  const [clubFilter, setClubFilter] = useState(false)
   const [modal, setModal] = useState<Modal>(() => state.complete && new URLSearchParams(location.search).get('admin') === '1' ? 'admin' : null)
   const [target, setTarget] = useState('')
   const [nudgeReady, setNudgeReady] = useState(false)
@@ -436,8 +409,9 @@ function App() {
     navigate('home')
   }
 
-  function explore(next: ExploreSection, city?: string) {
+  function explore(next: ExploreSection, city?: string, clubs = false) {
     setExploreCity(city ?? null)
+    setClubFilter(clubs)
     setSection(next)
     navigate('discover')
   }
@@ -477,30 +451,59 @@ function App() {
     window.scrollTo(0, 0)
   }
 
-  if (!state.complete) return <Onboarding state={state} onChange={patch} onComplete={() => { patch({ complete: true }); window.scrollTo(0, 0) }} />
+  if (!state.complete) return <Onboarding state={state} onChange={patch} onComplete={() => {
+    patch({ complete: true })
+    switchSport(state.sports.length === 1 ? state.sports[0] : null)
+  }} />
 
   const selectedSports = state.primary && state.sports.includes(state.primary)
     ? [state.primary, ...state.sports.filter((item) => item !== state.primary)] : state.sports
   const active = sport ?? selectedSports[0] ?? 'tennis'
   const featured = isFeaturedSport(sport) ? sport : null
+  const world = sport ? getSportWorld(sport) : null
 
   function showMatches(selected: Sport) {
     if (selected !== active) setSport(selected)
     navigate('matches')
   }
+  function worldAction(action: WorldAction) {
+    switch (action) {
+      case 'matches':
+        showMatches(active)
+        return
+      case 'feed':
+        if (tab !== 'home') navigate('home')
+        window.requestAnimationFrame(() => document.getElementById('world-feed')?.scrollIntoView({ block: 'start' }))
+        return
+      case 'clubs':
+        explore('bookings', undefined, true)
+        return
+      case 'training':
+      case 'profile':
+        navigate(action)
+        return
+      default:
+        explore(action)
+    }
+  }
+
   const showNudge = sport && nudgeReady && !state.defaultSport && !state.dismissed.includes(sport) && (state.interactions[sport] ?? 0) >= 3
   const links = [
-    { label: 'Home', Icon: House, value: 'home' },
-    { label: 'Training', Icon: CalendarDays, value: 'training' },
+    { label: world?.nav.home ?? 'Home', Icon: House, value: 'home' },
+    { label: world?.nav.matches ?? 'Mitspielen', Icon: Users, value: 'matches' },
     { label: 'Sport wechseln', Icon: Layers, value: 'sport' },
-    { label: 'Entdecken', Icon: Compass, value: 'discover' },
-    { label: 'Profil', Icon: UserRound, value: 'profile' },
+    { label: world?.nav.discover ?? 'Entdecken', Icon: Compass, value: 'discover' },
+    { label: world?.nav.profile ?? 'Profil', Icon: UserRound, value: 'profile' },
   ] as const
 
-  return <div className="app" data-sport={sport ?? 'all'}>
+  return <div className="app" data-sport={sport ?? 'all'} data-world-tone={world?.tone} data-world-layout={world?.layout}>
     <header className="topbar">
       <div className="topbar-inner">
-        <button className="brand-button" aria-label="Sporty-Übersicht öffnen" onClick={() => switchSport(null)}><Wordmark /></button>
+        <button className="brand-button" aria-label={world ? `${world.title} Startseite` : 'Sporty-Übersicht öffnen'} onClick={() => navigate('home')}>
+          {world ? <span className="world-masthead">
+            <SportyMark sport={featured ?? 'sporty'} size={32} /><strong>{world.title}</strong>
+          </span> : <Wordmark />}
+        </button>
         <div className="topbar-actions">
           <button className="icon-button inbox-trigger" aria-label="Nachrichten öffnen" onClick={() => message('')}><MessageCircle size={22} /></button>
         </div>
@@ -510,7 +513,11 @@ function App() {
       <nav className="navigation" aria-label="Hauptnavigation">
         {links.map(({ value, label, Icon }) => <button key={value} className="nav-link" aria-current={tab === value ? 'page' : undefined}
           aria-haspopup={value === 'sport' ? 'dialog' : undefined} aria-expanded={value === 'sport' ? modal === 'sports' : undefined}
-          onClick={() => value === 'sport' ? setModal('sports') : navigate(value)}>
+          onClick={() => {
+            if (value === 'sport') setModal('sports')
+            else if (value === 'discover' && world) worldAction('bookings')
+            else navigate(value)
+          }}>
           <Icon size={22} strokeWidth={tab === value ? 2.35 : 1.8} /><span>{label}</span>
         </button>)}
         <div className="desktop-nav-tail">
@@ -521,30 +528,37 @@ function App() {
 
       <main className="main-column" id="main" onClickCapture={markInteraction}>
         {tab === 'home' && <>
-          {sport ? <>
-            <SportHero sport={sport} city={state.city} onMatch={() => showMatches(sport)} onExplore={() => explore('bookings')} onTraining={() => navigate('training')} />
+          {sport && world ? <>
+            <SportWorld world={world} city={state.city} level={state.levels[sport]} onAction={worldAction}
+              onLevel={() => { setWaitingLevel(sport); setModal('level') }} />
             {showNudge && <div className="inline-prompt">
               <span className="prompt-icon"><House size={21} /></span>
               <div><strong>{describeSport(sport).label} direkt beim Start?</strong><p>Öffne beim nächsten Besuch gleich diese Sportwelt.</p></div>
               <div className="prompt-actions"><button className="btn primary compact" onClick={() => patch({ defaultSport: sport })}>Festlegen</button>
                 <button className="btn plain compact" onClick={() => patch({ dismissed: [...state.dismissed, sport] })}>Nicht jetzt</button></div>
             </div>}
-            {!state.levels[sport] && <button className="level-banner" onClick={() => { setWaitingLevel(sport); setModal('level') }}><Crosshair size={18} /><span>{sport === 'tennis' ? 'Spielniveau oder LK ergänzen' : sport === 'bjj' ? 'Niveau oder Gürtel ergänzen' : 'Niveau ergänzen'}</span><Plus size={18} /></button>}
           </> : <Overview state={state} onTraining={() => navigate('training')} onMatches={() => showMatches(active)} onExplore={explore} />}
-          <SportFeed key={sport ?? 'all'} sport={active} sports={sport ? undefined : selectedSports} onNavigate={navigate} onMessage={message}
-            onExplore={explore} onMatch={showMatches} initialFollowing={state.contacts} blocked={state.blocked} />
+          <div id="world-feed">
+            <SportFeed key={sport ?? 'all'} sport={active} sports={sport ? undefined : selectedSports} onNavigate={navigate} onMessage={message}
+              onMatch={showMatches} initialFollowing={state.contacts} blocked={state.blocked}
+              showOverview={false} feedTitle={world ? `${world.nav.home} im Feed` : 'Feed'} />
+          </div>
         </>}
         {tab === 'training' && <Training sports={selectedSports.map(describeSport)} initialSport={sport} />}
-        {tab === 'matches' && <Matches key={active} sport={active} onNavigate={navigate} onMessage={message} blocked={state.blocked} />}
+        {tab === 'matches' && <>
+          <Matches key={active} sport={active} onNavigate={navigate} onMessage={message} blocked={state.blocked}
+            matchTitle={world?.nav.matches} matchDescription={world?.primary.action === 'matches' ? world.primary.detail : undefined} />
+          {active === 'tennis' && sharedMatchAvailable && <a className="btn secondary compact shared-match-entry" href="?shared-match=1">Privates Testmatch mit Chat</a>}
+        </>}
         {tab === 'discover' && (sport && !featured ? <section className="generic-discover">
-          <h1>{describeSport(sport).label} entdecken</h1>
-          <p>Für diese Sportwelt sind noch keine lokalen Orte und Events hinterlegt.</p>
+          <h1>{section === 'events' ? 'Veranstaltungen' : section === 'rankings' ? 'Bestenlisten' : section === 'market' ? 'Ausrüstung' : world?.nav.discover ?? 'Orte'} · {describeSport(sport).label}</h1>
+          <p>Für {describeSport(sport).label} sind hier noch keine Einträge hinterlegt.</p>
           <div className="daily-actions">
-            <button onClick={() => navigate('matches')}><Users size={17} /> Mittrainieren</button>
-            <button onClick={() => navigate('training')}><CalendarDays size={17} /> Trainingsplan</button>
+            <button onClick={() => navigate('matches')}><Users size={17} /> {world?.nav.matches ?? 'Mitspielen'}</button>
+            <button onClick={() => worldAction('feed')}><MessageCircle size={17} /> Beiträge ansehen</button>
           </div>
-        </section> : <Discover key={`${featured ?? 'all'}:${exploreCity ?? state.city}`} sport={featured} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />)}
-        {tab === 'profile' && <Profile sports={state.sports} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
+        </section> : <Discover key={`${featured ?? 'all'}:${exploreCity ?? state.city}:${clubFilter}`} sport={featured} initialPlaceFilter={clubFilter ? 'club' : undefined} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />)}
+        {tab === 'profile' && <Profile sports={state.sports} focusSport={sport} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
           onChooseSports={() => setModal('catalog')} onPrimary={(primary) => patch({ primary })} onDefault={(defaultSport) => patch({ defaultSport })}
           onLevel={(item, level) => patch({ levels: { ...state.levels, [item]: level } })} onSettings={(lab) => patch({ lab })}
           onAdmin={() => setModal('admin')} onGuide={() => setModal('guide')} onMessage={() => message('')} onReset={() => setModal('reset')} />}
@@ -553,15 +567,17 @@ function App() {
 
       <aside className="right-column">
         <div className="rail-card">
-          <div className="rail-heading"><MapPin size={18} /><h2>Deine Region</h2></div>
-          <strong>{state.city}</strong><p>Mitspieler, Orte und Trainings in der Nähe.</p>
-          <button className="btn secondary compact" onClick={() => explore('bookings')}>Karte öffnen</button>
+          <div className="rail-heading"><MapPin size={18} /><h2>{world?.nav.discover ?? 'Deine Region'}</h2></div>
+          <strong>{state.city}</strong><p>{world?.primary.detail ?? 'Mitspieler, Orte und Veranstaltungen in der Nähe.'}</p>
+          <button className="btn secondary compact" onClick={() => world ? worldAction(world.primary.action) : explore('bookings')}>
+            {world?.primary.label ?? 'Orte ansehen'}
+          </button>
         </div>
-        <div className="rail-card">
+        {!world && <div className="rail-card">
           <div className="rail-heading"><Globe size={18} /><h2>Außerhalb deiner Stadt</h2></div>
           <div className="rail-cities"><span>Barcelona</span><span>São Paulo</span><span>London</span></div>
           <p>Beispielinhalte aus weiteren Regionen.</p>
-        </div>
+        </div>}
       </aside>
     </div>
 
@@ -586,4 +602,13 @@ function App() {
 }
 
 const element = document.getElementById('root')
-if (element) createRoot(element).render(<App />)
+if (element) {
+  const entry = new URL(window.location.href)
+  if (entry.searchParams.get('shared-match') === '1') {
+    entry.searchParams.delete('shared-match')
+    entry.hash = ''
+    createRoot(element).render(<main className="shared-match-page"><SharedMatch onClose={() => window.location.assign(entry)} /></main>)
+  } else {
+    createRoot(element).render(<App />)
+  }
+}

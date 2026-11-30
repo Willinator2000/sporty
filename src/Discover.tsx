@@ -12,7 +12,20 @@ type Sport = 'tennis' | 'bjj'
 type City = 'Berlin' | 'London' | 'Paris' | 'Barcelona' | 'New York' | 'São Paulo' | 'Tokyo'
 type PlaceKind = 'facility' | 'club' | 'coach'
 type PlaceFilter = PlaceKind | 'all' | 'courts'
-type CourtRental = { beginnerFriendly: boolean; gear: boolean; weekday: string[]; weekend: string[] }
+const surfaceLabels = {
+  clay: 'Sand',
+  hard: 'Hartplatz',
+  carpet: 'Teppich',
+} as const
+type Surface = keyof typeof surfaceLabels
+type CourtRental = {
+  beginnerFriendly: boolean
+  gear: boolean
+  surface: Surface
+  covered: boolean
+  weekday: string[]
+  weekend: string[]
+}
 type Place = {
   id: string
   name: string
@@ -46,7 +59,7 @@ const cityZone: Record<City, string> = {
 }
 const standardTimes = ['10:00', '12:30', '15:00', '17:30', '19:00']
 const courtA: CourtRental = {
-  beginnerFriendly: true, gear: true, weekday: ['10:00', '15:00', '17:30'], weekend: ['10:00', '12:30', '19:00'],
+  beginnerFriendly: true, gear: true, surface: 'clay', covered: false, weekday: ['10:00', '15:00', '17:30'], weekend: ['10:00', '12:30', '19:00'],
 }
 const cityAreas: Record<City, [string, string, string]> = {
   Berlin: ['PRENZLAUER BERG', 'MITTE', 'NEUKÖLLN'],
@@ -89,9 +102,9 @@ const placeNames: Record<City, Record<Sport, [string, string, string]>> = {
 }
 const berlinCourts: Place[] = [
   { id: 'Berlin-tennis-rental-rixdorf', name: 'Rixdorf Racket Hall', sport: 'tennis', city: 'Berlin', district: 'Neukölln', kind: 'facility', about: 'Halle · Hartplatz', price: 28, stars: '4,8', x: 74, y: 74,
-    rental: { beginnerFriendly: false, gear: true, weekday: ['12:30', '17:30', '19:00'], weekend: ['15:00', '17:30', '19:00'] } },
+    rental: { beginnerFriendly: false, gear: true, surface: 'hard', covered: true, weekday: ['12:30', '17:30', '19:00'], weekend: ['15:00', '17:30', '19:00'] } },
   { id: 'Berlin-tennis-rental-linie', name: 'Linie 3 Courts', sport: 'tennis', city: 'Berlin', district: 'Mitte', kind: 'facility', about: 'Halle · Teppich', price: 22, stars: '4,7', x: 53, y: 48,
-    rental: { beginnerFriendly: true, gear: false, weekday: ['10:00', '12:30', '15:00'], weekend: ['10:00', '15:00'] } },
+    rental: { beginnerFriendly: true, gear: false, surface: 'carpet', covered: true, weekday: ['10:00', '12:30', '15:00'], weekend: ['10:00', '15:00'] } },
 ]
 const places: Place[] = [...cities.flatMap((city) => (['tennis', 'bjj'] as const).flatMap((sport) => {
   const kinds: PlaceKind[] = ['facility', 'club', 'coach']
@@ -289,15 +302,17 @@ function BookingDrawer({ selection, bookings, onBook, onClose }: {
   </Drawer>
 }
 
-function Bookings({ sport, initialCity }: { sport: Sport | null; initialCity: City }) {
+function Bookings({ sport, initialCity, initialKind }: { sport: Sport | null; initialCity: City; initialKind?: PlaceFilter }) {
   const [city, setCity] = useState<City>(initialCity)
-  const [kind, setKind] = useState<PlaceFilter>(sport === 'tennis' ? 'courts' : 'all')
+  const [kind, setKind] = useState<PlaceFilter>(initialKind ?? (sport === 'tennis' ? 'courts' : 'all'))
   const [active, setActive] = useState<string | null>(null)
   const [selected, setSelected] = useState<BookingSelection | null>(null)
   const [day, setDay] = useState(() => nextDay(cityClock(initialCity).day))
   const [startTime, setStartTime] = useState('')
   const [beginner, setBeginner] = useState(false)
   const [gear, setGear] = useState(false)
+  const [surface, setSurface] = useState<Surface | ''>('')
+  const [covered, setCovered] = useState<'outdoor' | 'indoor' | ''>('')
   const [showMap, setShowMap] = useState(false)
   const [bookings, setBookings] = useSaved<Booking[]>('sporty.discover.bookings', [])
   const now = cityClock(city)
@@ -306,6 +321,7 @@ function Bookings({ sport, initialCity }: { sport: Sport | null; initialCity: Ci
     .filter((place) => place.city === city && (!sport || place.sport === sport))
     .filter((place) => courtSearch
       ? place.rental && (!beginner || place.rental.beginnerFriendly) && (!gear || place.rental.gear)
+        && (!surface || place.rental.surface === surface) && (!covered || place.rental.covered === (covered === 'indoor'))
       : kind === 'all' || place.kind === kind)
     .map((place) => {
       const times = courtSearch ? availableTimes(place, day, bookings, now).filter((time) => !startTime || time === startTime) : []
@@ -344,6 +360,23 @@ function Bookings({ sport, initialCity }: { sport: Sport | null; initialCity: Ci
           </select>
         </label>
       </div>
+      <div className="spx-court-datetime">
+        <label className="spx-filter-field">
+          <span>Untergrund</span>
+          <select value={surface} onChange={(event) => { setSurface(event.target.value as Surface | ''); setActive(null) }}>
+            <option value="">Alle Beläge</option>
+            {Object.entries(surfaceLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="spx-filter-field">
+          <span>Platztyp</span>
+          <select value={covered} onChange={(event) => { setCovered(event.target.value as 'outdoor' | 'indoor' | ''); setActive(null) }}>
+            <option value="">Halle & draußen</option>
+            <option value="indoor">Halle</option>
+            <option value="outdoor">Draußen</option>
+          </select>
+        </label>
+      </div>
       <div className="spx-filters" role="group" aria-label="Platzmerkmale">
         <button type="button" aria-pressed={beginner} onClick={() => { setBeginner(!beginner); setActive(null) }}>{beginner && <Check size={14} />} Anfängerfreundlich</button>
         <button type="button" aria-pressed={gear} onClick={() => { setGear(!gear); setActive(null) }}>{gear && <Check size={14} />} Schläger vor Ort</button>
@@ -366,7 +399,7 @@ function Bookings({ sport, initialCity }: { sport: Sport | null; initialCity: Ci
     )}
     {!courtSearch && <div className="spx-list-header"><h3>{focused ? 'Ausgewählter Ort' : `${results.length} Angebote`}</h3><span>Beispieldaten</span></div>}
     {courtSearch && !results.length && <div className="spx-empty spx-court-empty"><CalendarDays size={23} /><p>{day ? 'Für deine Auswahl ist kein Platz frei.' : 'Wähle ein Datum, um freie Zeiten zu sehen.'}</p>
-      <button className="spx-compact" type="button" onClick={() => { setDay(nextDay(now.day)); setStartTime(''); setBeginner(false); setGear(false); setActive(null) }}>Suche zurücksetzen</button>
+      <button className="spx-compact" type="button" onClick={() => { setDay(nextDay(now.day)); setStartTime(''); setBeginner(false); setGear(false); setSurface(''); setCovered(''); setActive(null) }}>Suche zurücksetzen</button>
     </div>}
     <div className="spx-place-list">
       {(focused && !courtSearch ? [focused] : results).map(({ place, times }) => (
@@ -729,8 +762,9 @@ function Rankings({ sport, initialCity }: { sport: Sport | null; initialCity: Ci
   </>
 }
 
-export function Discover({ sport, city, section, onSection, onMessage }: {
+export function Discover({ sport, city, section, onSection, onMessage, initialPlaceFilter }: {
   sport: Sport | null
+  initialPlaceFilter?: PlaceFilter
   city?: string
   section: ExploreSection
   onSection: (section: ExploreSection) => void
@@ -742,7 +776,7 @@ export function Discover({ sport, city, section, onSection, onMessage }: {
       {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section} onClick={() => onSection(id)}><Icon size={17} /><span>{label}</span></button>)}
     </div>
     <div className="spx-section-content">
-      {section === 'bookings' && <Bookings sport={sport} initialCity={initialCity} />}
+      {section === 'bookings' && <Bookings sport={sport} initialCity={initialCity} initialKind={initialPlaceFilter} />}
       {section === 'market' && <Market sport={sport} city={initialCity} onMessage={onMessage} />}
       {section === 'events' && <Events sport={sport} city={initialCity} />}
       {section === 'rankings' && <Rankings sport={sport} initialCity={initialCity} />}
