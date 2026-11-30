@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowDownUp, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronRight,
-  CircleDot, Clock3, CreditCard, ExternalLink, Globe2, Heart, MapPin, Medal,
+  CircleDot, Clock3, CreditCard, ExternalLink, Footprints, Grip, Heart, MapPin, Medal, Shirt,
   Pause, Play, Plus, Radio, ShoppingBag, Star, Trophy, X,
 } from 'lucide-react'
+import { cities, equipment, sourceCheckDate, type City } from './discoveryData'
+import { OfficialRankings } from './OfficialRankings'
+import { describeSport, isFeaturedSport, type Sport as SportId } from './sports'
+import { CitySelect, VerifiedPlaces } from './VerifiedPlaces'
 import './discover.css'
 
 export type ExploreSection = 'bookings' | 'market' | 'events' | 'rankings'
 type Sport = 'tennis' | 'bjj'
-type City = 'Berlin' | 'London' | 'Paris' | 'Barcelona' | 'New York' | 'São Paulo' | 'Tokyo'
 type PlaceKind = 'facility' | 'club' | 'coach'
 type PlaceFilter = PlaceKind | 'all' | 'courts'
 const surfaceLabels = {
@@ -36,8 +39,6 @@ type Place = {
   about: string
   price: number
   stars: string
-  x: number
-  y: number
   rental?: CourtRental
 }
 type Booking = { placeId: string; day: string; time: string; code: string }
@@ -50,7 +51,6 @@ const sections = [
   { id: 'rankings', label: 'Bestenlisten', icon: Trophy },
 ] as const
 
-const cities: City[] = ['Berlin', 'London', 'Paris', 'Barcelona', 'New York', 'São Paulo', 'Tokyo']
 const supportedCity = (name?: string) => cities.find((city) => city === name) ?? 'Berlin'
 const sportName = { tennis: 'Tennis', bjj: 'BJJ' }
 const cityZone: Record<City, string> = {
@@ -101,9 +101,9 @@ const placeNames: Record<City, Record<Sport, [string, string, string]>> = {
   },
 }
 const berlinCourts: Place[] = [
-  { id: 'Berlin-tennis-rental-rixdorf', name: 'Rixdorf Racket Hall', sport: 'tennis', city: 'Berlin', district: 'Neukölln', kind: 'facility', about: 'Halle · Hartplatz', price: 28, stars: '4,8', x: 74, y: 74,
+  { id: 'Berlin-tennis-rental-rixdorf', name: 'Rixdorf Racket Hall', sport: 'tennis', city: 'Berlin', district: 'Neukölln', kind: 'facility', about: 'Halle · Hartplatz', price: 28, stars: '4,8',
     rental: { beginnerFriendly: false, gear: true, surface: 'hard', covered: true, weekday: ['12:30', '17:30', '19:00'], weekend: ['15:00', '17:30', '19:00'] } },
-  { id: 'Berlin-tennis-rental-linie', name: 'Linie 3 Courts', sport: 'tennis', city: 'Berlin', district: 'Mitte', kind: 'facility', about: 'Halle · Teppich', price: 22, stars: '4,7', x: 53, y: 48,
+  { id: 'Berlin-tennis-rental-linie', name: 'Linie 3 Courts', sport: 'tennis', city: 'Berlin', district: 'Mitte', kind: 'facility', about: 'Halle · Teppich', price: 22, stars: '4,7',
     rental: { beginnerFriendly: true, gear: false, surface: 'carpet', covered: true, weekday: ['10:00', '12:30', '15:00'], weekend: ['10:00', '15:00'] } },
 ]
 const places: Place[] = [...cities.flatMap((city) => (['tennis', 'bjj'] as const).flatMap((sport) => {
@@ -111,7 +111,6 @@ const places: Place[] = [...cities.flatMap((city) => (['tennis', 'bjj'] as const
   const descriptions = sport === 'tennis'
     ? ['Outdoor · Sandplatz', 'Vereinstraining · Einzel & Doppel', 'Einzeltraining · alle Spielniveaus']
     : ['Open Mat · Gi & No-Gi', 'Gruppentraining · alle Gürtel', 'Privatstunde · Technik & Sparring']
-  const positions = sport === 'tennis' ? [[29, 30], [67, 49], [39, 72]] : [[44, 23], [73, 63], [24, 58]]
   return placeNames[city][sport].map((name, index) => ({
     id: `${city}-${sport}-${index}`,
     name, sport, city,
@@ -120,7 +119,6 @@ const places: Place[] = [...cities.flatMap((city) => (['tennis', 'bjj'] as const
     about: descriptions[index],
     price: (sport === 'tennis' ? [24, 18, 42] : [12, 16, 38])[index],
     stars: ['4,9', '4,8', '5,0'][index],
-    x: positions[index][0], y: positions[index][1],
     rental: sport === 'tennis' && index === 0 ? courtA : undefined,
   }))
 })), ...berlinCourts]
@@ -199,17 +197,6 @@ function Drawer({ title, children, onClose }: { title: string; children: ReactNo
 
 function DemoLabel({ children = 'DEMO' }: { children?: ReactNode }) {
   return <span className="spx-demo">{children}</span>
-}
-
-function CitySelect({ city, onChange }: { city: City; onChange: (city: City) => void }) {
-  return (
-    <label className="spx-city">
-      <Globe2 size={15} />
-      <select aria-label="Stadt" value={city} onChange={(event) => onChange(event.target.value as City)}>
-        {cities.map((name) => <option key={name}>{name}</option>)}
-      </select>
-    </label>
-  )
 }
 
 function FilterRow<T extends string>({ options, selected, onSelect, label }: {
@@ -302,18 +289,20 @@ function BookingDrawer({ selection, bookings, onBook, onClose }: {
   </Drawer>
 }
 
-function Bookings({ sport, initialCity, initialKind }: { sport: Sport | null; initialCity: City; initialKind?: PlaceFilter }) {
-  const [city, setCity] = useState<City>(initialCity)
+function DemoBookings({ sport, city, onCityChange, initialKind }: {
+  sport: Sport | null
+  city: City
+  onCityChange: (city: City) => void
+  initialKind?: PlaceFilter
+}) {
   const [kind, setKind] = useState<PlaceFilter>(initialKind ?? (sport === 'tennis' ? 'courts' : 'all'))
-  const [active, setActive] = useState<string | null>(null)
   const [selected, setSelected] = useState<BookingSelection | null>(null)
-  const [day, setDay] = useState(() => nextDay(cityClock(initialCity).day))
+  const [day, setDay] = useState(() => nextDay(cityClock(city).day))
   const [startTime, setStartTime] = useState('')
   const [beginner, setBeginner] = useState(false)
   const [gear, setGear] = useState(false)
   const [surface, setSurface] = useState<Surface | ''>('')
   const [covered, setCovered] = useState<'outdoor' | 'indoor' | ''>('')
-  const [showMap, setShowMap] = useState(false)
   const [bookings, setBookings] = useSaved<Booking[]>('sporty.discover.bookings', [])
   const now = cityClock(city)
   const courtSearch = kind === 'courts'
@@ -328,7 +317,6 @@ function Bookings({ sport, initialCity, initialKind }: { sport: Sport | null; in
       return { place, times }
     })
     .filter(({ times }) => !courtSearch || times.length > 0)
-  const focused = results.find(({ place }) => place.id === active)
   const filters: { id: PlaceFilter; label: string }[] = [
     ...(sport === 'tennis' ? [{ id: 'courts', label: 'Tennisplätze' } as const] : []),
     { id: 'all', label: 'Alle Orte' },
@@ -339,22 +327,21 @@ function Bookings({ sport, initialCity, initialKind }: { sport: Sport | null; in
   ]
 
   return <>
-    <div className="spx-section-heading"><h2>{courtSearch ? 'Tennisplatz mieten' : 'Orte entdecken'}</h2><CitySelect city={city} onChange={(value) => {
-      setCity(value)
-      setActive(null)
+    <div className="spx-section-heading"><h2>Buchungsdemo</h2><CitySelect city={city} onChange={(value) => {
+      onCityChange(value)
       const newDay = cityClock(value).day
       if (day < newDay) setDay(nextDay(newDay))
     }} /></div>
-    <FilterRow options={filters} selected={kind} onSelect={(value) => { setKind(value); setActive(null) }} label="Ort filtern" />
+    <FilterRow options={filters} selected={kind} onSelect={(value) => { setKind(value) }} label="Ort filtern" />
     {courtSearch && <div className="spx-court-filters">
       <div className="spx-court-datetime">
         <label className="spx-filter-field">
           <span><CalendarDays size={15} /> Datum</span>
-          <input type="date" min={now.day} value={day} onChange={(event) => { setDay(event.target.value); setActive(null) }} />
+          <input type="date" min={now.day} value={day} onChange={(event) => { setDay(event.target.value) }} />
         </label>
         <label className="spx-filter-field">
           <span><Clock3 size={15} /> Startzeit</span>
-          <select value={startTime} onChange={(event) => { setStartTime(event.target.value); setActive(null) }}>
+          <select value={startTime} onChange={(event) => { setStartTime(event.target.value) }}>
             <option value="">Alle Uhrzeiten</option>
             {standardTimes.map((time) => <option value={time} key={time}>{time} Uhr</option>)}
           </select>
@@ -363,14 +350,14 @@ function Bookings({ sport, initialCity, initialKind }: { sport: Sport | null; in
       <div className="spx-court-datetime">
         <label className="spx-filter-field">
           <span>Untergrund</span>
-          <select value={surface} onChange={(event) => { setSurface(event.target.value as Surface | ''); setActive(null) }}>
+          <select value={surface} onChange={(event) => { setSurface(event.target.value as Surface | '') }}>
             <option value="">Alle Beläge</option>
             {Object.entries(surfaceLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
           </select>
         </label>
         <label className="spx-filter-field">
           <span>Platztyp</span>
-          <select value={covered} onChange={(event) => { setCovered(event.target.value as 'outdoor' | 'indoor' | ''); setActive(null) }}>
+          <select value={covered} onChange={(event) => { setCovered(event.target.value as 'outdoor' | 'indoor' | '') }}>
             <option value="">Halle & draußen</option>
             <option value="indoor">Halle</option>
             <option value="outdoor">Draußen</option>
@@ -378,32 +365,20 @@ function Bookings({ sport, initialCity, initialKind }: { sport: Sport | null; in
         </label>
       </div>
       <div className="spx-filters" role="group" aria-label="Platzmerkmale">
-        <button type="button" aria-pressed={beginner} onClick={() => { setBeginner(!beginner); setActive(null) }}>{beginner && <Check size={14} />} Anfängerfreundlich</button>
-        <button type="button" aria-pressed={gear} onClick={() => { setGear(!gear); setActive(null) }}>{gear && <Check size={14} />} Schläger vor Ort</button>
+        <button type="button" aria-pressed={beginner} onClick={() => { setBeginner(!beginner) }}>{beginner && <Check size={14} />} Anfängerfreundlich</button>
+        <button type="button" aria-pressed={gear} onClick={() => { setGear(!gear) }}>{gear && <Check size={14} />} Schläger vor Ort</button>
       </div>
     </div>}
     {courtSearch && <div className="spx-list-header spx-court-results">
       <div aria-live="polite"><h3>{results.length === 1 ? '1 freier Platz' : `${results.length} freie Plätze`}</h3><span>Demo-Verfügbarkeit · 60 Min.</span></div>
-      <button type="button" className="spx-compact" aria-expanded={showMap} onClick={() => { setShowMap(!showMap); setActive(null) }}><MapPin size={15} />{showMap ? 'Karte ausblenden' : 'Karte anzeigen'}</button>
     </div>}
-    {(!courtSearch || showMap) && (
-    <div className={`spx-map spx-map--${cities.indexOf(city) % 4}`} role="group" aria-label={`Schematische Sportkarte für ${city}`}>
-      <div className="spx-map-water" aria-hidden="true" /><div className="spx-map-park spx-map-park-a" aria-hidden="true" /><div className="spx-map-park spx-map-park-b" aria-hidden="true" />
-      {cityAreas[city].map((area, index) => <span aria-hidden="true" key={area} className={`spx-map-area spx-map-area-${index}`}>{area}</span>)}
-      {results.map(({ place }) => <button key={place.id} type="button" className={`spx-pin spx-pin--${place.sport}`} style={{ left: `${place.x}%`, top: `${place.y}%` }} aria-label={place.name} aria-pressed={place.id === active} onClick={() => setActive(active === place.id ? null : place.id)}>
-        {place.sport === 'tennis' ? <CircleDot size={15} /> : <Medal size={15} />}
-      </button>)}
-      <div className="spx-map-caption"><MapPin size={14} /> {city} <DemoLabel>SCHEMATISCHE KARTE</DemoLabel></div>
-      {focused && <button type="button" className="spx-map-selection" onClick={() => setSelected({ place: focused.place, day: courtSearch ? day : undefined, time: courtSearch && startTime ? startTime : undefined })}>{focused.place.name} <ChevronRight size={15} /></button>}
-    </div>
-    )}
-    {!courtSearch && <div className="spx-list-header"><h3>{focused ? 'Ausgewählter Ort' : `${results.length} Angebote`}</h3><span>Beispieldaten</span></div>}
-    {courtSearch && !results.length && <div className="spx-empty spx-court-empty"><CalendarDays size={23} /><p>{day ? 'Für deine Auswahl ist kein Platz frei.' : 'Wähle ein Datum, um freie Zeiten zu sehen.'}</p>
-      <button className="spx-compact" type="button" onClick={() => { setDay(nextDay(now.day)); setStartTime(''); setBeginner(false); setGear(false); setSurface(''); setCovered(''); setActive(null) }}>Suche zurücksetzen</button>
+    {!courtSearch && <div className="spx-list-header"><h3>{results.length} Demo-Angebote</h3><span>Beispieldaten</span></div>}
+    {courtSearch && !results.length && <div className="spx-empty spx-court-empty"><CalendarDays size={23} /><p>{day ? 'Für diese Auswahl gibt es keinen Demo-Platz.' : 'Wähle ein Datum, um Demo-Zeiten zu sehen.'}</p>
+      <button className="spx-compact" type="button" onClick={() => { setDay(nextDay(now.day)); setStartTime(''); setBeginner(false); setGear(false); setSurface(''); setCovered('') }}>Suche zurücksetzen</button>
     </div>}
     <div className="spx-place-list">
-      {(focused && !courtSearch ? [focused] : results).map(({ place, times }) => (
-        <article className={`spx-place${courtSearch ? ' spx-court-card' : ''}`} key={place.id} data-focused={focused?.place.id === place.id}>
+      {results.map(({ place, times }) => (
+        <article className={`spx-place${courtSearch ? ' spx-court-card' : ''}`} key={place.id}>
           <div className={`spx-place-icon spx-place-icon--${place.sport}`}>{place.kind === 'coach' ? <Medal size={21} /> : <MapPin size={21} />}</div>
           <div className="spx-place-copy">
             <h4>{place.name}</h4>
@@ -450,23 +425,16 @@ type Listing = {
   detail: string
   price: number
   seller: string
-  kind: 'used' | 'new'
+  kind: 'used'
   item: 'racket' | 'bag' | 'gi' | 'belt'
   rating?: string
   reviews?: number
-  href?: string
-}
-const shopLinks = {
-  tennis: 'https://www.babolat.com/de/tennis/tennisschlager.html',
-  bjj: 'https://www.tatamifightwear.com/collections/bjj-gi',
 }
 const inventory: Listing[] = [
   { id: 'm-1', sport: 'tennis', title: 'Graphit-Schläger 300 g', detail: 'Sehr gut · Berlin', price: 85, seller: 'Nora E.', kind: 'used', item: 'racket', rating: '4,9', reviews: 18 },
   { id: 'm-2', sport: 'tennis', title: 'Tennistasche für 6 Schläger', detail: 'Gut · Berlin', price: 32, seller: 'Ben T.', kind: 'used', item: 'bag', rating: '4,8', reviews: 8 },
   { id: 'm-3', sport: 'bjj', title: 'BJJ-Gi · A2', detail: 'Wie neu · Berlin', price: 55, seller: 'Kaya M.', kind: 'used', item: 'gi', rating: '5,0', reviews: 12 },
   { id: 'm-4', sport: 'bjj', title: 'BJJ-Gürtel · Blau · A1', detail: 'Gut · London', price: 14, seller: 'Salma R.', kind: 'used', item: 'belt', rating: '4,9', reviews: 7 },
-  { id: 'm-5', sport: 'tennis', title: 'Tennisschläger für Erwachsene', detail: 'Neu · Babolat', price: 110, seller: 'Babolat', kind: 'new', item: 'racket', href: shopLinks.tennis, rating: '4,8', reviews: 36 },
-  { id: 'm-6', sport: 'bjj', title: 'BJJ-Gi für Training & Wettkampf', detail: 'Neu · Tatami Fightwear', price: 89, seller: 'Tatami Fightwear', kind: 'new', item: 'gi', href: shopLinks.bjj, rating: '4,7', reviews: 29 },
 ]
 
 function ItemArt({ item }: { item: Listing['item'] }) {
@@ -506,32 +474,51 @@ function NewListing({ sport, city, onAdd, onClose }: { sport: Sport | null; city
   </Drawer>
 }
 
+const productIcons = { racket: CircleDot, ball: CircleDot, shoe: Footprints, grip: Grip, gi: Shirt, shirt: Shirt, shorts: ShoppingBag }
+
 function Market({ sport, city, onMessage }: { sport: Sport | null; city: City; onMessage: (name: string) => void }) {
-  const [filter, setFilter] = useState<'used' | 'new' | 'saved'>('used')
+  const [filter, setFilter] = useState<'used' | 'new' | 'saved'>('new')
   const [order, setOrder] = useState<'default' | 'price'>('default')
   const [saved, setSaved] = useSaved<string[]>('sporty.discover.market.saved', [])
   const [newListings, setNewListings] = useSaved<Listing[]>('sporty.discover.market.items', [])
   const [creating, setCreating] = useState(false)
   const [selected, setSelected] = useState<Listing | null>(null)
-  const listing = [...newListings, ...inventory].filter((item) =>
-    (!sport || item.sport === sport) && (filter === 'saved' ? saved.includes(item.id) : item.kind === filter),
+  const products = filter === 'used' ? [] : equipment.filter((item) =>
+    (!sport || item.sport === sport) && (filter !== 'saved' || saved.includes(item.id)),
   )
-  if (order === 'price') listing.sort((a, b) => a.price - b.price)
+  const listings = filter === 'new' ? [] : [...newListings, ...inventory].filter((item) =>
+    (!sport || item.sport === sport) && (filter !== 'saved' || saved.includes(item.id)),
+  )
+  if (order === 'price') listings.sort((a, b) => a.price - b.price)
 
   function toggleSave(id: string) {
     setSaved((items) => items.includes(id) ? items.filter((item) => item !== id) : [...items, id])
   }
 
   return <>
-    <div className="spx-section-heading"><h2>Marktplatz</h2><button className="spx-compact" type="button" onClick={() => setCreating(true)}><Plus size={17} /> Anzeige</button></div>
+    <div className="spx-section-heading"><h2>Ausrüstung</h2>{filter === 'used' && <button className="spx-compact" type="button" onClick={() => setCreating(true)}><Plus size={17} /> Anzeige</button>}</div>
     <div className="spx-market-toolbar">
-      <FilterRow options={[{ id: 'used', label: 'Gebraucht' }, { id: 'new', label: 'Neu' }, { id: 'saved', label: 'Gespeichert' }]} selected={filter} onSelect={setFilter} label="Marktplatz filtern" />
-      <button className="spx-icon" type="button" aria-label="Nach Preis sortieren" aria-pressed={order === 'price'} onClick={() => setOrder(order === 'default' ? 'price' : 'default')}><ArrowDownUp size={17} /></button>
+      <FilterRow options={[{ id: 'new', label: 'Neu' }, { id: 'used', label: 'Gebraucht · Demo' }, { id: 'saved', label: 'Gespeichert' }]} selected={filter} onSelect={setFilter} label="Marktplatz filtern" />
+      {filter === 'used' && <button className="spx-icon" type="button" aria-label="Nach Preis sortieren" aria-pressed={order === 'price'} onClick={() => setOrder(order === 'default' ? 'price' : 'default')}><ArrowDownUp size={17} /></button>}
     </div>
-    {filter === 'new' && <p className="spx-market-note">Beispielpreise und -bewertungen. Partnerplatzierungen sind als Demo markiert.</p>}
-    {listing.length === 0 && <div className="spx-empty"><Heart size={23} /><span>Hier erscheinen deine gespeicherten Artikel.</span></div>}
+    {filter === 'new' && <p className="spx-source-note">Produktlinks geprüft am {sourceCheckDate}. Preis, Größen und Lagerbestand stehen beim Anbieter.</p>}
+    {filter === 'used' && <p className="spx-source-note">Die Gebrauchtangebote und Bewertungen sind Beispiele. Deine Demo-Anzeigen werden auf diesem Gerät gespeichert.</p>}
+    {products.length === 0 && listings.length === 0 && <div className="spx-empty"><Heart size={23} /><span>Hier erscheinen deine gespeicherten Artikel.</span></div>}
     <div className="spx-market-grid">
-      {listing.map((item) => <article key={item.id} className="spx-listing">
+      {products.map((item) => {
+        const Icon = productIcons[item.type]
+        return <article key={item.id} className="spx-listing spx-verified-equipment">
+          <div className={`spx-listing-visual spx-listing-visual--${item.sport}`}>
+            <span className="spx-product-icon" aria-hidden="true"><Icon size={36} strokeWidth={1.4} /></span>
+            <button type="button" className="spx-favorite" aria-label={`${item.name} speichern`} aria-pressed={saved.includes(item.id)} onClick={() => toggleSave(item.id)}>
+              <Heart size={17} fill={saved.includes(item.id) ? 'currentColor' : 'none'} />
+            </button>
+          </div>
+          <div className="spx-listing-copy"><span>{sportName[item.sport]} · {item.label}</span><strong>{item.name}</strong><small>{item.description}</small></div>
+          <a className="spx-source-link" href={item.href} target="_blank" rel="noopener noreferrer">{item.vendor} <ExternalLink size={14} /></a>
+        </article>
+      })}
+      {listings.map((item) => <article key={item.id} className="spx-listing">
         <div className={`spx-listing-visual spx-listing-visual--${item.sport}`}>
           <ItemArt item={item.item} />
           <button type="button" className="spx-favorite" aria-label={`${item.title} speichern`} aria-pressed={saved.includes(item.id)} onClick={() => toggleSave(item.id)}>
@@ -539,10 +526,7 @@ function Market({ sport, city, onMessage }: { sport: Sport | null; city: City; o
           </button>
         </div>
         <button className="spx-listing-copy" type="button" onClick={() => setSelected(item)}>
-          <span>{item.kind === 'new' ? 'PARTNERLINK · DEMO' : sportName[item.sport]}</span>
-          <strong>{item.title}</strong>
-          <small>{item.detail}</small>
-          <b>{euro.format(item.price)}</b>
+          <span>{sportName[item.sport]} · Demo</span><strong>{item.title}</strong><small>{item.detail}</small><b>{euro.format(item.price)}</b>
           {item.rating && <small><Star fill="currentColor" size={12} /> {item.rating} ({item.reviews})</small>}
         </button>
       </article>)}
@@ -557,11 +541,9 @@ function Market({ sport, city, onMessage }: { sport: Sport | null; city: City; o
         <p>{selected.detail}</p>
         {selected.rating && <div className="spx-review">
           <p className="spx-rating"><Star size={16} fill="currentColor" /> {selected.rating} · {selected.reviews} Beispielbewertungen</p>
-          <blockquote>{selected.kind === 'used' ? 'Schnelle Rückmeldung und unkomplizierte Übergabe.' : 'Entspricht der Beschreibung und eignet sich gut fürs Training.'}</blockquote>
+          <blockquote>Schnelle Rückmeldung und unkomplizierte Übergabe.</blockquote>
         </div>}
-        {selected.href
-          ? <a className="spx-primary" href={selected.href} target="_blank" rel="noopener noreferrer">Beim Händler ansehen <ExternalLink size={17} /></a>
-          : selected.seller !== 'Mein Profil' && <button type="button" className="spx-primary" onClick={() => { onMessage(selected.seller); setSelected(null) }}>Nachricht an {selected.seller} <ArrowRight size={17} /></button>}
+        {selected.seller !== 'Mein Profil' && <button type="button" className="spx-primary" onClick={() => { onMessage(selected.seller); setSelected(null) }}>Nachricht an {selected.seller} <ArrowRight size={17} /></button>}
       </div>
     </Drawer>}
   </>
@@ -702,68 +684,25 @@ function Events({ sport, city }: { sport: Sport | null; city: City }) {
   </>
 }
 
-const rankedNames: Record<Sport, Record<City, string[]>> = {
-  tennis: {
-    Berlin: ['Nora Engel', 'Mila Roth', 'Ben Tal', 'Ada Köhler', 'Elif Huber'],
-    London: ['Isla Green', 'Mae Park', 'Ari King', 'Niamh Wood', 'Zoe Bird'],
-    Paris: ['Camille Laurent', 'Eden Monnier', 'Noé Simon', 'Zélie Dumas', 'Lila Brun'],
-    Barcelona: ['Laia Puig', 'Aina Martí', 'Pau Serrat', 'Nora Vilà', 'Marta Costa'],
-    'New York': ['Jules Ford', 'Sam Nguyen', 'Hana Kim', 'Lexi Brown', 'Alex Woods'],
-    'São Paulo': ['Lia Moreira', 'Ana Pires', 'Leo Castro', 'João Cruz', 'Nina Freitas'],
-    Tokyo: ['Aoi Tanaka', 'Haru Sato', 'Kiko Ito', 'Mayu Miura', 'Ren Ogawa'],
-  },
-  bjj: {
-    Berlin: ['Kaya Mertens', 'Mika Aydin', 'Kian Said', 'Aylin Aksoy', 'Lea Yilmaz'],
-    London: ['Salma Rashid', 'Rafi Khan', 'Zara Flint', 'Max King', 'Theo Moss'],
-    Paris: ['Noé Simon', 'Sacha Perrot', 'Lila Brun', 'Eden Monnier', 'Jade Meunier'],
-    Barcelona: ['Iker Vidal', 'Biel Roca', 'Nora Vilà', 'Marta Costa', 'Aina Martí'],
-    'New York': ['Jules Han', 'Sam Davis', 'Mina Gray', 'Isa Ruiz', 'Nia Clarke'],
-    'São Paulo': ['Lia Santos', 'Ana Duarte', 'Caio Costa', 'Rui Lima', 'Eva Souza'],
-    Tokyo: ['Ren Ogawa', 'Rei Mori', 'Haru Sato', 'Mayu Miura', 'Kiko Ito'],
-  },
-}
-
-function Rankings({ sport, initialCity }: { sport: Sport | null; initialCity: City }) {
-  const [localSport, setLocalSport] = useState<Sport>('tennis')
-  const [scope, setScope] = useState<'local' | 'league' | 'pro'>('local')
-  const [city, setCity] = useState<City>(initialCity)
-  const [period, setPeriod] = useState('2026')
-  const [formatIndex, setFormatIndex] = useState(0)
-  const selectedSport = sport || localSport
-  const formats = selectedSport === 'tennis' ? ['Einzel', 'Doppel'] : ['Gi', 'No-Gi']
-  const names = scope === 'pro'
-    ? cities.map((item, index) => rankedNames[selectedSport][item][index % rankedNames[selectedSport][item].length])
-    : rankedNames[selectedSport][city]
-  const offset = (formatIndex + (scope === 'league' ? 1 : 0) + (period === '2025' ? 1 : 0)) % names.length
-  const orderedNames = [...names.slice(offset), ...names.slice(0, offset)]
-  const title = scope === 'pro' ? 'Weltrangliste' : scope === 'league' ? 'Liga-Rangliste' : `Stadtrangliste ${city}`
-
+function Places({ sport, initialCity, initialFilter }: { sport: SportId | null; initialCity: City; initialFilter?: PlaceFilter }) {
+  const [showDemo, setShowDemo] = useState(false)
+  const [city, setCity] = useState(initialCity)
+  const demoSport = isFeaturedSport(sport) ? sport : null
   return <>
-    <div className="spx-section-heading"><h2>Bestenlisten</h2><DemoLabel>DEMODATEN</DemoLabel></div>
-    <FilterRow options={[{ id: 'local', label: 'Lokal' }, { id: 'league', label: 'Liga' }, { id: 'pro', label: 'Profi' }]} selected={scope} onSelect={setScope} label="Rangliste wählen" />
-    <div className="spx-rank-tools">
-      {scope !== 'pro' && <CitySelect city={city} onChange={setCity} />}
-      {!sport && <label className="spx-city"><select value={localSport} onChange={(event) => setLocalSport(event.target.value as Sport)} aria-label="Rangliste Sport"><option value="tennis">Tennis</option><option value="bjj">BJJ</option></select></label>}
-      <label className="spx-city"><select value={formatIndex} onChange={(event) => setFormatIndex(Number(event.target.value))} aria-label="Disziplin">{formats.map((format, index) => <option key={format} value={index}>{format}</option>)}</select></label>
-      <label className="spx-city"><select value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Saison"><option>2026</option><option>2025</option></select></label>
-    </div>
-    <div className="spx-ranking-card">
-      <div className="spx-rank-title"><div><h3>{title}</h3><span>{sportName[selectedSport]} · {formats[formatIndex]} · {period}</span></div><Trophy size={26} /></div>
-      <table>
-        <thead><tr><th scope="col">Rang</th><th scope="col">Name</th><th scope="col">Punkte</th></tr></thead>
-        <tbody>{orderedNames.map((name, index) => <tr key={name}>
-          <td><span className={index === 0 ? 'spx-rank-first' : ''}>{index + 1}</span></td>
-          <th scope="row">{name}</th>
-          <td>{new Intl.NumberFormat('de-DE').format(1480 - index * 110 - (period === '2025' ? 67 : 0) - formatIndex * 32)}</td>
-        </tr>)}</tbody>
-      </table>
-      <p>Quelle: fiktive Sporty-Demodaten</p>
-    </div>
+    {showDemo
+      ? <DemoBookings sport={demoSport} city={city} onCityChange={setCity} initialKind={initialFilter} />
+      : <VerifiedPlaces sport={sport} city={city} onCityChange={setCity} initialClub={initialFilter === 'club'} />}
+    {(!sport || demoSport) && <div className="spx-demo-booking-switch">
+      <button className="spx-compact" type="button" onClick={() => {
+        setShowDemo(!showDemo)
+        window.scrollTo(0, 0)
+      }}>{showDemo ? 'Geprüfte Sportstätten anzeigen' : 'Buchung als Demo ausprobieren'}</button>
+    </div>}
   </>
 }
 
 export function Discover({ sport, city, section, onSection, onMessage, initialPlaceFilter }: {
-  sport: Sport | null
+  sport: SportId | null
   initialPlaceFilter?: PlaceFilter
   city?: string
   section: ExploreSection
@@ -771,15 +710,21 @@ export function Discover({ sport, city, section, onSection, onMessage, initialPl
   onMessage: (name: string) => void
 }) {
   const initialCity = supportedCity(city)
+  const featuredSport = isFeaturedSport(sport) ? sport : null
+  const unsupportedCatalog = sport && !featuredSport
   return <section className="spx" aria-label="Entdecken">
     <div className="spx-section-nav" role="group" aria-label="Entdecken-Bereich">
       {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section} onClick={() => onSection(id)}><Icon size={17} /><span>{label}</span></button>)}
     </div>
     <div className="spx-section-content">
-      {section === 'bookings' && <Bookings sport={sport} initialCity={initialCity} initialKind={initialPlaceFilter} />}
-      {section === 'market' && <Market sport={sport} city={initialCity} onMessage={onMessage} />}
-      {section === 'events' && <Events sport={sport} city={initialCity} />}
-      {section === 'rankings' && <Rankings sport={sport} initialCity={initialCity} />}
+      {section === 'bookings' && <Places sport={sport} initialCity={initialCity} initialFilter={initialPlaceFilter} />}
+      {section === 'market' && (unsupportedCatalog
+        ? <div className="spx-empty"><ShoppingBag size={23} /> Für {describeSport(sport).label} ist noch keine Ausrüstung hinterlegt.</div>
+        : <Market sport={featuredSport} city={initialCity} onMessage={onMessage} />)}
+      {section === 'events' && (unsupportedCatalog
+        ? <div className="spx-empty"><Radio size={23} /> Für {describeSport(sport).label} sind noch keine Turniere hinterlegt.</div>
+        : <Events sport={featuredSport} city={initialCity} />)}
+      {section === 'rankings' && <OfficialRankings sport={sport} />}
     </div>
   </section>
 }

@@ -29,15 +29,15 @@ function link(action: WorldAction, label: string, detail: string): WorldLink {
 const featured: Record<'tennis' | 'bjj', WorldDraft> = {
   tennis: {
     eyebrow: 'Einzel, Doppel & Verein',
-    tagline: 'Finde Platzzeiten, ein Match auf deinem Niveau und Ergebnisse aus deiner Tennis-Community.',
+    tagline: 'Finde Tennisplätze, ein Match auf deinem Niveau und Ergebnisse aus deiner Tennis-Community.',
     tone: 'clay',
     photo: '/images/tennis-hero.webp',
     layout: 'club',
-    primary: link('bookings', 'Freie Plätze', 'Sand, Hartplatz oder Halle · Termin und Platz direkt wählen'),
+    primary: link('bookings', 'Tennisplatz finden', 'Hallen- und Außenplätze · Buchung beim Anbieter'),
     links: [
       link('matches', 'Einzel & Doppel', 'Spielpartner nach Format und Leistungsklasse finden'),
       link('clubs', 'Verein & Mannschaft', 'Vereine und Mannschaftstraining in deiner Nähe entdecken'),
-      link('rankings', 'Bestenlisten', 'Stadt, Liga und Profi-Ranglisten als Demo'),
+      link('rankings', 'Bestenlisten', 'ATP, WTA und Berlin-Brandenburg'),
       link('market', 'Schläger & Ausrüstung', 'Gebrauchte Ausrüstung und Händler entdecken'),
       link('training', 'Tennistraining planen', 'Aufschlag, Return und Matchtermine festhalten'),
     ],
@@ -58,6 +58,7 @@ const featured: Record<'tennis' | 'bjj', WorldDraft> = {
       link('clubs', 'Gyms & Academies', 'Finde Gyms mit Gruppentraining für verschiedene Gürtelgrade'),
       link('feed', 'Von der Matte', 'Technikfragen, Clips und Einladungen aus der BJJ-Community'),
       link('market', 'Gi & Ausrüstung', 'Gis, Gürtel und Gesuche im Marktplatz'),
+      link('rankings', 'Bestenlisten', 'IBJJF-Ranglisten für Gi und No-Gi'),
       link('training', 'Runden festhalten', 'Techniktraining, Sparring und Wettkämpfe eintragen'),
     ],
     spotlight: {

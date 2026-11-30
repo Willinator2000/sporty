@@ -550,14 +550,8 @@ function App() {
             matchTitle={world?.nav.matches} matchDescription={world?.primary.action === 'matches' ? world.primary.detail : undefined} />
           {active === 'tennis' && sharedMatchAvailable && <a className="btn secondary compact shared-match-entry" href="?shared-match=1">Privates Testmatch mit Chat</a>}
         </>}
-        {tab === 'discover' && (sport && !featured ? <section className="generic-discover">
-          <h1>{section === 'events' ? 'Veranstaltungen' : section === 'rankings' ? 'Bestenlisten' : section === 'market' ? 'Ausrüstung' : world?.nav.discover ?? 'Orte'} · {describeSport(sport).label}</h1>
-          <p>Für {describeSport(sport).label} sind hier noch keine Einträge hinterlegt.</p>
-          <div className="daily-actions">
-            <button onClick={() => navigate('matches')}><Users size={17} /> {world?.nav.matches ?? 'Mitspielen'}</button>
-            <button onClick={() => worldAction('feed')}><MessageCircle size={17} /> Beiträge ansehen</button>
-          </div>
-        </section> : <Discover key={`${featured ?? 'all'}:${exploreCity ?? state.city}:${clubFilter}`} sport={featured} initialPlaceFilter={clubFilter ? 'club' : undefined} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />)}
+        {tab === 'discover' && <Discover key={`${sport ?? 'all'}:${exploreCity ?? state.city}:${clubFilter}`} sport={sport}
+          initialPlaceFilter={clubFilter ? 'club' : undefined} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />}
         {tab === 'profile' && <Profile sports={state.sports} focusSport={sport} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
           onChooseSports={() => setModal('catalog')} onPrimary={(primary) => patch({ primary })} onDefault={(defaultSport) => patch({ defaultSport })}
           onLevel={(item, level) => patch({ levels: { ...state.levels, [item]: level } })} onSettings={(lab) => patch({ lab })}
