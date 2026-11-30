@@ -1,0 +1,119 @@
+.spx-venue-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.spx .spx-venue-search input[type=search] {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.spx-venue-search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.spx .spx-venue-search input:focus-visible { outline: none; }
+.spx-venue-filters { margin-top: 9px; }
+.spx :is(.spx-venue-filters, .spx-rank-context) button[aria-pressed=true] {
+  border-color: var(--spx-accent);
+  background: color-mix(in srgb, var(--spx-accent) 12%, var(--surface));
+}
+
+.spx-map-area { scroll-margin-top: 78px; }
+.spx-map-loading { display: grid; place-items: center; margin: 14px 0 12px; color: #26352b; }
+.spx-real-map-panel { margin: 14px 0 12px; }
+.spx-real-map {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: clamp(248px, 44vw, 385px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--spx-radius);
+  background: #e6ebdf;
+}
+.spx-real-map .leaflet-control-zoom a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  color: #191d1a;
+}
+.spx-real-map .leaflet-control-attribution { color: #26352b; }
+.spx-real-map .leaflet-control-attribution a { color: #18566d; text-decoration: underline; }
+.spx-real-pin span {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 5px;
+  transform: rotate(-45deg);
+  background: var(--spx-accent, #813a30);
+  box-shadow: 0 2px 7px #17201768;
+}
+.spx-real-pin span::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.spx-real-pin--active span { background: #192c3e; outline: 2px solid #192c3e; }
+.spx-map-actions, .spx-venue-actions, .spx-venue-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+.spx-map-actions { margin-top: 8px; }
+.spx-venue-header { margin-top: 16px; }
+.spx-verified-venue, .spx-active-venue {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--spx-radius);
+  background: var(--surface);
+}
+.spx-active-venue, .spx-verified-venue[data-focused=true] { border-color: var(--spx-accent); }
+.spx-active-venue-title, .spx-verified-venue-head { display: flex; align-items: center; gap: 8px; }
+.spx-verified-venue-head { justify-content: space-between; }
+.spx-verified-venue-head h4 { font-size: 1rem; overflow-wrap: anywhere; }
+.spx-verified-venue-head p, .spx-venue-details address { color: var(--muted); font-size: .84rem; }
+.spx-venue-details { display: grid; gap: 7px; margin-top: 5px; font-size: .87rem; }
+.spx-venue-details address { font-style: normal; }
+.spx-venue-tags span {
+  border-radius: 999px;
+  background: var(--subtle);
+  padding: 3px 8px;
+  color: var(--muted);
+  font-size: .74rem;
+}
+.spx-venue-actions a, .spx-source-link { text-decoration: none; }
+.spx-source-link {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 40px;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: .82rem;
+}
+.spx-source-link:hover { text-decoration: underline; }
+.spx-source-note { padding-block: 9px; color: var(--muted); font-size: .8rem; }
+.spx-source-note a { color: inherit; text-decoration: underline; }
+.spx-venue-empty { min-height: 90px; }
+.spx-venue-empty .spx-compact { margin-top: 6px; }
+.spx-verified-equipment .spx-listing-copy { height: auto; align-content: start; }
+.spx-product-icon { position: absolute; inset: 0; display: grid; place-items: center; color: #354337; }
+.spx-listing-visual--bjj .spx-product-icon { color: #554366; }
+.spx-verified-equipment .spx-source-link { margin-inline: 10px; }
+.spx-ranking-card > .spx-source-link { margin-top: 4px; }
+.spx-ranking-card th[scope=row] { overflow-wrap: anywhere; }
+.spx-ranking-card td:last-child { white-space: nowrap; }
+.spx-ranking-club { display: block; color: var(--muted); font-size: .74rem; font-weight: 500; }
+.spx-rank-context { margin-bottom: 8px; }
+.spx-demo-booking-switch { display: flex; justify-content: flex-end; margin: 12px 0; }

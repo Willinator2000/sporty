@@ -274,8 +274,6 @@ select {
 }
 .daily-actions button:hover { background: var(--subtle); }
 .daily-actions svg { color: var(--green); flex: none; }
-.generic-discover { display: grid; gap: .65rem; }
-.generic-discover p { color: var(--muted); line-height: 1.5; }
 .sport-catalog { display: grid; gap: .62rem; }
 .catalog-controls { display: grid; grid-template-columns: 1.65fr 1fr; gap: .46rem; }
 .catalog-controls > select { width: 100%; }
