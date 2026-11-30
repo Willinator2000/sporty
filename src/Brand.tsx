@@ -1,15 +1,11 @@
 import './brand.css'
 
-export type SportyIcon = 'sporty' | 'tennis' | 'bjj'
-
-const iconPaths: Record<SportyIcon, string> = {
-  sporty: '/images/sporty-icon.png?v=2',
-  tennis: '/images/sporty-icon-tennis.png',
-  bjj: '/images/sporty-icon-bjj.png',
-}
+export type SportyIcon = string
 
 export function sportyIconUrl(icon: SportyIcon): string {
-  return iconPaths[icon]
+  if (icon === 'tennis') return '/images/sporty-icon-tennis.png?v=3'
+  if (icon === 'bjj') return '/images/sporty-icon-bjj.png?v=3'
+  return '/images/sporty-icon.png?v=3'
 }
 
 export function SportyMark({ sport = 'sporty', size = 46 }: { sport?: SportyIcon; size?: number }) {

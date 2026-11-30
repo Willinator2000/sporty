@@ -1,0 +1,377 @@
+.training-screen {
+  display: grid;
+  gap: 1.2rem;
+  min-width: 0;
+}
+
+.training-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .8rem 1.4rem;
+}
+
+.training-header h1 {
+  font-size: clamp(2.25rem, 8.5vw, 3.5rem);
+  line-height: .98;
+}
+
+.training-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .44rem;
+}
+
+.training-header-actions .btn { font-size: .86rem; }
+.training-header-actions .btn svg { flex: none; }
+
+.training-calendar {
+  display: grid;
+  gap: .85rem;
+  padding: clamp(.72rem, 3.2vw, 1.15rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.training-calendar-head,
+.training-calendar-title,
+.training-week-controls,
+.training-calendar-foot {
+  display: flex;
+  align-items: center;
+}
+
+.training-calendar-head {
+  justify-content: space-between;
+  gap: .42rem;
+}
+
+.training-calendar-title {
+  gap: .46rem;
+  min-width: 0;
+}
+
+.training-calendar-title svg { flex: none; color: var(--muted); }
+
+.training-calendar-title h2 {
+  font-size: clamp(.95rem, 4vw, 1.22rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+}
+
+.training-week-controls {
+  flex: none;
+  gap: .12rem;
+}
+
+.training-week-today,
+.training-icon-button,
+.training-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  min-height: 42px;
+  padding: .36rem .52rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 690;
+  line-height: 1.2;
+}
+
+.training-icon-button { flex: none; width: 42px; padding-inline: 0; }
+
+.training-week-today:hover,
+.training-icon-button:hover,
+.training-action:hover { background: var(--subtle); color: var(--ink); }
+
+.training-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(2px, 1vw, 8px);
+}
+
+.training-day {
+  display: grid;
+  justify-items: center;
+  gap: .2rem;
+  min-height: 74px;
+  padding: .45rem .05rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .74rem;
+  line-height: 1.15;
+}
+
+.training-day:hover { background: var(--subtle); }
+.training-day[aria-current='date'] { border-color: var(--line); }
+.training-day[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.training-day strong { color: var(--ink); font-size: 1.07rem; font-variant-numeric: tabular-nums; }
+.training-day[aria-pressed='true'] strong { color: inherit; }
+
+.training-day-dot { width: 5px; height: 5px; border-radius: 50%; }
+.training-day-dot[data-has-training='true'] { background: var(--green); }
+.training-day[aria-pressed='true'] .training-day-dot[data-has-training='true'] { background: var(--accent-ink); }
+
+.training-calendar-foot {
+  gap: .4rem 1.05rem;
+  flex-wrap: wrap;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 640;
+}
+
+.training-calendar-foot span,
+.training-entry-detail {
+  display: flex;
+  align-items: center;
+  gap: .34rem;
+}
+
+.training-agenda { display: grid; gap: .62rem; }
+
+.training-agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+}
+
+.training-agenda-head > div { min-width: 0; }
+.training-agenda-head h2 { font-size: 1.4rem; line-height: 1.07; }
+
+.training-agenda-head select {
+  min-height: 42px;
+  width: min(48%, 13rem);
+  padding-block: .46rem;
+  font-size: .81rem;
+  text-overflow: ellipsis;
+}
+
+.training-text-button {
+  min-height: 40px;
+  padding: .12rem .04rem;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--green);
+  font-size: .82rem;
+  font-weight: 710;
+  text-align: left;
+}
+
+.training-text-button:hover { text-decoration: underline; }
+
+.training-entries {
+  display: grid;
+  gap: .54rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.training-entry,
+.training-empty,
+.training-notice {
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.training-entry {
+  display: grid;
+  gap: .55rem;
+}
+
+.training-entry-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .65rem;
+}
+
+.training-entry-icon {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--subtle);
+  color: var(--muted);
+}
+
+.training-entry-icon[data-completed='true'] { color: var(--green); }
+.training-entry-info { min-width: 0; }
+.training-entry-info h3 { font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
+
+.training-entry-kicker,
+.training-entry-info time,
+.training-entry-detail,
+.training-entry-notes {
+  color: var(--muted);
+  font-size: .79rem;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+
+.training-entry-kicker { margin-bottom: .14rem; font-size: .72rem; font-weight: 670; }
+.training-entry-info time { display: inline-block; margin-top: .17rem; font-variant-numeric: tabular-nums; }
+.training-entry-detail { flex-wrap: wrap; }
+.training-entry-detail small { padding-inline: .2rem; font-size: .67rem; }
+.training-entry-notes { white-space: pre-wrap; }
+
+.training-status {
+  margin-top: .11rem;
+  padding: .28rem .46rem;
+  border-radius: 99px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: .68rem;
+  font-weight: 740;
+  white-space: nowrap;
+}
+
+.training-status[data-completed='true'] { color: var(--green); }
+
+.training-entry-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .22rem;
+  border-top: 1px solid var(--line);
+  padding-top: .29rem;
+}
+
+.training-action svg { flex: none; }
+.training-action-complete { color: var(--green); }
+.training-delete { margin-left: auto; }
+
+.training-empty {
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  min-height: 70px;
+  color: var(--muted);
+  font-size: .88rem;
+}
+
+.training-empty svg { flex: none; }
+
+.training-notice {
+  display: flex;
+  align-items: center;
+  gap: .58rem;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.training-notice button:last-child { margin-left: auto; }
+
+.training-form,
+.training-form-details,
+.training-metric-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .64rem .6rem;
+}
+
+.training-form-wide { grid-column: 1 / -1; }
+
+.training-form label {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: .25rem;
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 690;
+}
+
+.training-form input,
+.training-form select,
+.training-form textarea {
+  width: 100%;
+  min-height: 42px;
+  font-weight: 450;
+  font-size: 1rem;
+}
+
+.training-form textarea { resize: vertical; }
+
+.training-form-details {
+  min-width: 0;
+  margin: .15rem 0 0;
+  padding: .56rem;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+.training-form-details legend {
+  padding-inline: .25rem;
+  color: var(--ink);
+  font-size: .81rem;
+  font-weight: 740;
+}
+
+.training-measurements {
+  padding: .08rem .54rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.training-measurements summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding: .7rem .1rem;
+  color: var(--ink);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.training-measurements summary svg {
+  margin: 0 .25rem -.18rem;
+  color: var(--muted);
+}
+
+.training-measurements summary span {
+  margin-left: .3rem;
+  color: var(--muted);
+  font-size: .74rem;
+  font-weight: 560;
+}
+
+.training-metric-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-bottom: .6rem;
+}
+
+.training-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .36rem;
+  margin-top: .12rem;
+}
+
+@media (max-width: 710px) {
+  .training-header { display: grid; align-items: start; }
+  .training-header-actions .btn { flex: 1 1 auto; }
+}
+
+@media (max-width: 380px) {
+  .training-calendar-title svg { display: none; }
+  .training-week-controls { gap: 0; }
+  .training-entry-head { gap: .45rem; }
+  .training-entry-icon { width: 32px; height: 32px; }
+  .training-metric-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

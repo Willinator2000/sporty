@@ -295,7 +295,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: linear-gradient(147deg, #496341, #bf9464);
+  background: linear-gradient(147deg, #3b2c25, #b4866b);
   position: relative;
 }
 
@@ -774,4 +774,20 @@
   .community-destination-arrow {
     display: none;
   }
+}
+
+.community-timeline .community-post-grid { grid-template-columns: minmax(0, 1fr); }
+.community-timeline .community-post { border-radius: 15px; }
+.community-timeline .community-post-grid.community-clips {
+  max-height: min(66dvh, 600px);
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  overscroll-behavior-y: contain;
+}
+.community-clips .community-post { scroll-snap-align: start; }
+.community-clips .community-post-media { aspect-ratio: 3 / 4; max-height: min(48dvh, 470px); background: #191817; }
+.community-clips .community-post-media video { object-fit: contain; }
+@media (max-width: 710px) {
+  .community-timeline .community-post-grid { gap: .62rem; }
+  .community-timeline .community-post-header { min-height: 46px; }
 }
