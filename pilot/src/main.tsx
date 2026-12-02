@@ -1,0 +1,410 @@
+import { createRoot } from 'react-dom/client'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  CalendarDays, Check, Clock3, Copy, Download, MapPin, Smartphone, Users, X,
+} from 'lucide-react'
+import {
+  api, berlinInput, costLabel, dateLabel, downloadCalendar, errorMessage, googleCalendar,
+  groupHref, isUpcoming, parseBerlinInput, requestLabel, roundHref, shortDate, sportName,
+  timeLabel, useResource,
+  type Dashboard, type Group, type GroupView, type Participation, type Round, type RoundView, type Sport,
+} from './data'
+import './styles.css'
+
+type InstallEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+function InstallHelp() {
+  const [standalone, setStandalone] = useState(() => matchMedia('(display-mode: standalone)').matches)
+  const [request, setRequest] = useState<InstallEvent>()
+  const [open, setOpen] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => {
+    setOpen(false)
+    trigger.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    const accept = (event: Event) => { event.preventDefault(); setRequest(event as InstallEvent) }
+    const done = () => { setStandalone(true); setOpen(false) }
+    window.addEventListener('beforeinstallprompt', accept)
+    window.addEventListener('appinstalled', done)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', accept)
+      window.removeEventListener('appinstalled', done)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    panel.current?.focus()
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [open, close])
+
+  if (standalone) return null
+  return <div className="install-wrap">
+    <button ref={trigger} className="install-button" type="button" aria-expanded={open} aria-controls={open ? 'install-help' : undefined}
+      onClick={async () => {
+        if (!request) { setOpen(!open); return }
+        try {
+          await request.prompt()
+          if ((await request.userChoice).outcome === 'accepted') setStandalone(true)
+        } catch { setOpen(true) }
+        finally { setRequest(undefined) }
+      }}><Smartphone size={17} aria-hidden="true" /><span>App installieren</span></button>
+    {open && <div className="install-panel" id="install-help" ref={panel} tabIndex={-1}>
+      <button className="icon-button install-close" type="button" aria-label="Installationshilfe schließen" onClick={close}><X size={18} /></button>
+      <h2>Sporty auf deinem Handy</h2>
+      <p><strong>iPhone</strong> Öffne Sporty in Safari, tippe auf Teilen und wähle „Zum Home-Bildschirm“.</p>
+      <p><strong>Android</strong> Öffne das Browsermenü und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p>
+    </div>}
+  </div>
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return <div className="site">
+    <a className="skip-link" href="#hauptinhalt">Zum Inhalt</a>
+    <header className="masthead">
+      <div className="wrap header-inner">
+        <a className="brand" href="/" aria-label="Sporty Startseite"><img src="/app-icon-192.png" width="36" height="36" alt="" /><span>Sporty<span className="brand-dot">.</span></span></a>
+        <nav className="header-links" aria-label="Hauptnavigation">
+          <a className="header-dashboard" href="/mitspielen#meine-runden">Meine Runden</a>
+          <InstallHelp />
+        </nav>
+      </div>
+    </header>
+    <main id="hauptinhalt" className="wrap">{children}</main>
+    <footer className="site-footer"><div className="wrap footer-inner"><a className="text-link" href="/">Feed & Sportwelten</a><span><MapPin size={15} aria-hidden="true" /> Pilot in Berlin</span></div></footer>
+  </div>
+}
+
+function Alert({ children }: { children: ReactNode }) {
+  return <p className="alert" role="alert">{children}</p>
+}
+
+function LoadFailure({ message, retry }: { message: string; retry: () => void }) {
+  return <div className="card load-card"><Alert>{message}</Alert><button className="button secondary" onClick={retry}>Erneut versuchen</button></div>
+}
+
+function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return <a className="back-link" href={href}>{children}</a>
+}
+
+function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'positive' | 'waiting' | 'negative' }) {
+  return <span className={'badge ' + tone}>{children}</span>
+}
+
+function RequestBadge({ status, cancelled = false }: { status: Participation['status']; cancelled?: boolean }) {
+  const tone = cancelled || status === 'declined' ? 'negative'
+    : status === 'accepted' ? 'positive' : status === 'pending' ? 'waiting' : 'neutral'
+  return <Badge tone={tone}>{cancelled ? 'Runde abgesagt' : requestLabel[status]}</Badge>
+}
+
+function RoundForm({ group, previous, initialSport = 'tennis' }: { group?: Group; previous?: Round; initialSport?: Sport }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = new FormData(event.currentTarget)
+    const value = (name: string) => String(form.get(name) ?? '').trim()
+    setBusy(true)
+    setError('')
+    try {
+      const round = {
+        venue: value('venue'), address: value('address'), level: value('level'),
+        startsAt: parseBerlinInput(value('startsAt')), durationMinutes: Number(value('durationMinutes')),
+        capacity: Number(value('capacity')), costCents: Math.round(Number(value('cost')) * 100),
+      }
+      const data = group ? round : { ...round, title: value('title'), hostName: value('hostName'), sport: value('sport') }
+      const result = await api<{ roundId: string }>(group ? '/groups/' + encodeURIComponent(group.id) + '/rounds' : '/groups', { method: 'POST', data })
+      window.location.assign(roundHref(result.roundId))
+    } catch (reason) {
+      setError(errorMessage(reason))
+      setBusy(false)
+    }
+  }
+
+  return <form className="round-form" onSubmit={submit}>
+    <fieldset disabled={busy}>
+      {!group && <>
+        <label>Titel der Runde<input name="title" type="text" required minLength={3} maxLength={80} placeholder="Feierabend-Doppel" /></label>
+        <div className="form-grid">
+          <label>Dein Anzeigename<input name="hostName" type="text" required minLength={2} maxLength={40} autoComplete="nickname" /></label>
+          <label>Sportart<select name="sport" defaultValue={initialSport}><option value="tennis">Tennis</option><option value="bjj">Brazilian Jiu-Jitsu</option></select></label>
+        </div>
+      </>}
+      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} placeholder="Name des Vereins, Platzes oder Gyms" defaultValue={previous?.venue} /></label>
+      <label>Adresse der Sportstätte<input name="address" type="text" required minLength={3} maxLength={160} placeholder="Straße, Hausnummer, Berlin" defaultValue={previous?.address} /></label>
+      <label>Spielniveau oder Gürtel<input name="level" type="text" required minLength={2} maxLength={60} placeholder="Anfänger, LK 14–20 oder Weißgurt" defaultValue={previous?.level} /></label>
+      <div className="form-grid time-grid">
+        <label>Start in Berliner Zeit<input name="startsAt" type="datetime-local" required min={berlinInput(new Date())}
+          max={berlinInput(new Date(Date.now() + 366 * 86_400_000))} /></label>
+        <label>Dauer in Minuten<input name="durationMinutes" type="number" min={15} max={360} step={1} required defaultValue={previous?.durationMinutes ?? 90} /></label>
+        <label>Freie Plätze<input name="capacity" type="number" min={1} max={40} step={1} required defaultValue={previous?.capacity ?? 2} /></label>
+        <label>Kosten pro Person in €<input name="cost" type="number" min={0} max={1000} step="0.01" inputMode="decimal" required defaultValue={previous ? previous.costCents / 100 : 0} /></label>
+      </div>
+    </fieldset>
+    {error && <Alert>{error}</Alert>}
+    <button type="submit" className="button primary" disabled={busy}>{busy ? 'Wird gespeichert …' : group ? 'Termin einstellen' : 'Runde erstellen'}</button>
+    <p className="fine-print">Wer deinen Einladungslink hat, sieht den Termin und deinen Anzeigenamen. Verwalte die Runde in diesem Browser.</p>
+  </form>
+}
+
+function MyRounds() {
+  const { data, error, loading, refresh } = useResource<Dashboard>('/me', 15_000)
+  return <section className="card dashboard" id="meine-runden" aria-labelledby="meine-runden-titel">
+    <div className="section-icon"><CalendarDays size={23} aria-hidden="true" /></div>
+    <h2 id="meine-runden-titel">Meine Runden</h2>
+    {loading && <p className="muted" role="status">Runden werden geladen …</p>}
+    {error && <><Alert>{error}</Alert><button className="button secondary" onClick={() => void refresh()}>Erneut versuchen</button></>}
+    {data && !data.groups.length && !data.requests.length && <p className="muted empty-copy">Hier erscheinen deine erstellten Runden und deine Anfragen. Starte eine eigene Runde oder öffne einen Einladungslink.</p>}
+    {Boolean(data?.groups.length) && <div className="dashboard-list">
+      {data?.groups.map(group => <a className="list-link" key={group.id} href={groupHref(group.id)}>
+        <div><strong>{group.title}</strong><span>{sportName[group.sport]} · Gastgeber</span></div>
+      </a>)}
+    </div>}
+    {Boolean(data?.requests.length) && <div className="dashboard-list">
+      {data?.requests.map(request => <a className="list-link request-link" key={request.id} href={roundHref(request.roundId)}>
+        <div><strong>{request.groupTitle}</strong><span>{shortDate(request.startsAt)} · {timeLabel(request.startsAt)}</span></div>
+        <RequestBadge status={request.status} cancelled={request.roundState === 'cancelled'} />
+      </a>)}
+    </div>}
+  </section>
+}
+
+function Home() {
+  const isBjj = new URLSearchParams(window.location.search).get('sport') === 'bjj'
+  useEffect(() => {
+    if (window.location.hash === '#meine-runden') document.getElementById('meine-runden')?.scrollIntoView()
+  }, [])
+  return <>
+    <section className="hero">
+      <div className="hero-copy">
+        <p className="location"><MapPin size={16} aria-hidden="true" /> Berlin</p>
+        <h1>Deine nächste<br className="hero-break" /> Sportrunde.</h1>
+        <p className="hero-text">Verabrede ein Tennis-Doppel oder eine Open Mat. Teile den Termin und sieh, wer mitspielt.</p>
+        <a className="button primary" href="#runde-erstellen">Runde erstellen</a>
+        <p><a className="text-link" href="/">Feed & Sportwelten entdecken</a></p>
+      </div>
+      <div className="hero-image"><img src={isBjj ? '/sporty-bjj.webp' : '/sporty-tennis.webp'} alt="" fetchPriority="high" /></div>
+    </section>
+    <div className="home-grid">
+      <section className="card create-card" id="runde-erstellen" aria-labelledby="runde-erstellen-titel">
+        <div className="section-icon"><Users size={23} aria-hidden="true" /></div>
+        <h2 id="runde-erstellen-titel">Runde anlegen</h2>
+        <p className="muted">Trag einen vereinbarten Ort und Termin ein. Danach bekommst du den Link für deine Gruppe.</p>
+        <RoundForm initialSport={isBjj ? 'bjj' : 'tennis'} />
+      </section>
+      <MyRounds />
+    </div>
+  </>
+}
+
+function RoundListItem({ round, previous = false }: { round: Round; previous?: boolean }) {
+  return <a className="round-list-item" href={roundHref(round.id)}>
+    <span className="date-chip" aria-hidden="true"><CalendarDays size={21} /></span>
+    <div className="round-list-text"><strong>{dateLabel(round.startsAt)}</strong><span>{timeLabel(round.startsAt)} · {round.venue}</span></div>
+    {round.state === 'cancelled' ? <Badge tone="negative">Abgesagt</Badge>
+      : previous ? <Badge>Vergangen</Badge>
+      : <Badge tone={round.openSpots ? 'positive' : 'neutral'}>{round.openSpots ? `${round.openSpots} frei` : 'Voll'}</Badge>}
+  </a>
+}
+
+function GroupPage({ id }: { id: string }) {
+  const { data, error, loading, refresh } = useResource<GroupView>('/groups/' + encodeURIComponent(id), 10_000)
+  const scrollOnLoad = Boolean(data?.isHost)
+  useEffect(() => {
+    if (scrollOnLoad && window.location.hash === '#neuer-termin') document.getElementById('neuer-termin')?.scrollIntoView()
+  }, [scrollOnLoad])
+  if (loading) return <p className="load-card" role="status">Gruppe wird geladen …</p>
+  if (!data) return <><BackLink href="/mitspielen">Zu den Spielrunden</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
+  const { group, isHost, rounds } = data
+  const upcoming = rounds.filter(isUpcoming).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+  const previous = rounds.filter(round => !isUpcoming(round)).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
+  const latest = [...rounds].sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))[0]
+  return <div className="internal">
+    <BackLink href="/mitspielen#meine-runden">Meine Runden</BackLink>
+    <header className="page-intro"><p className="location">{sportName[group.sport]} · Berlin</p><h1>{group.title}</h1><p>Organisiert von {group.hostName}</p></header>
+    {error && <Alert>{error}</Alert>}
+    <div className="detail-grid">
+      <section className="card">
+        <h2>Nächste Runden</h2>
+        {upcoming.length ? <div className="dashboard-list">{upcoming.map(round => <RoundListItem round={round} key={round.id} />)}</div>
+          : <p className="muted empty-copy">Derzeit ist kein weiterer Termin geplant. Neue Termine erscheinen hier, sobald der Gastgeber sie einstellt.</p>}
+        {previous.length > 0 && <div className="past-rounds">
+          <h3>Vergangene und abgesagte Termine</h3>
+          <div className="dashboard-list">{previous.map(round => <RoundListItem round={round} key={round.id} previous />)}</div>
+        </div>}
+      </section>
+      {isHost && <section id="neuer-termin" className="card" aria-labelledby="neuer-termin-titel">
+        <div className="section-icon"><CalendarDays size={23} aria-hidden="true" /></div>
+        <h2 id="neuer-termin-titel">Nächsten Termin planen</h2>
+        <p className="muted">Der Termin erscheint unter derselben Gruppe. Für die neue Runde gibt es einen eigenen Einladungslink.</p>
+        <RoundForm group={group} previous={latest} />
+      </section>}
+    </div>
+  </div>
+}
+
+function ShareLink({ id }: { id: string }) {
+  const field = useRef<HTMLInputElement>(null)
+  const [status, setStatus] = useState('')
+  const link = new URL(roundHref(id), window.location.origin).href
+  return <div className="share-box">
+    <label htmlFor="round-link">Einladungslink</label>
+    <div className="share-row">
+      <input id="round-link" ref={field} readOnly value={link} onClick={(event) => event.currentTarget.select()} />
+      <button className="button secondary" type="button" onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(link)
+          setStatus('Link kopiert.')
+        } catch {
+          field.current?.focus()
+          field.current?.select()
+          setStatus('Der Link ist markiert und bereit zum Kopieren.')
+        }
+      }}><Copy size={17} aria-hidden="true" /> Link kopieren</button>
+    </div>
+    {status && <p className="fine-print" role="status">{status}</p>}
+  </div>
+}
+
+function RoundDetails({ group, round }: { group: Group; round: Round }) {
+  const maps = 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: round.address })
+  return <div className="round-facts">
+    <div><CalendarDays size={22} aria-hidden="true" /><div><span>Termin</span><strong>{dateLabel(round.startsAt)}</strong><small>{timeLabel(round.startsAt)} · {round.durationMinutes} Minuten</small></div></div>
+    <div><MapPin size={22} aria-hidden="true" /><div><span>Treffpunkt</span><strong>{round.venue}</strong><small>{round.address}</small><a className="text-link" href={maps} target="_blank" rel="noreferrer">In Karte öffnen</a></div></div>
+    <div><Users size={22} aria-hidden="true" /><div><span>{group.sport === 'bjj' ? 'Gürtel oder Niveau' : 'Spielniveau'}</span><strong>{round.level}</strong><small>{round.openSpots} von {round.capacity} {round.capacity === 1 ? 'Platz' : 'Plätzen'} frei</small></div></div>
+    <div><span className="euro" aria-hidden="true">€</span><div><span>Pro Person</span><strong>{costLabel(round.costCents)}</strong></div></div>
+  </div>
+}
+
+function CalendarLinks({ group, round }: { group: Group; round: Round }) {
+  return <div className="calendar-actions" aria-label="Kalender">
+    <button type="button" className="button secondary small" onClick={() => downloadCalendar(group, round)}><Download size={17} aria-hidden="true" /> Kalenderdatei (.ics)</button>
+    <a className="button secondary small" href={googleCalendar(group, round)} target="_blank" rel="noreferrer">Google Kalender</a>
+  </div>
+}
+
+function RoundPage({ id }: { id: string }) {
+  const key = encodeURIComponent(id)
+  const { data, error, loading, refresh } = useResource<RoundView>('/rounds/' + key, 7000)
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const [confirmCancel, setConfirmCancel] = useState(false)
+
+  async function action(path: string, method: 'POST' | 'PATCH', payload: unknown) {
+    if (busy) return
+    setActionError('')
+    setBusy(true)
+    try {
+      await api('/rounds/' + key + path, { method, data: payload })
+      setConfirmCancel(false)
+      await refresh()
+    } catch (reason) {
+      setActionError(errorMessage(reason))
+    } finally { setBusy(false) }
+  }
+
+  if (loading) return <p className="load-card" role="status">Runde wird geladen …</p>
+  if (!data) return <><BackLink href="/mitspielen">Zu den Spielrunden</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
+  const { group, round, isHost, myRequest, requests, nextRound } = data
+  const cancelled = round.state === 'cancelled'
+  const upcoming = isUpcoming(round)
+  const pending = requests.filter(request => request.status === 'pending')
+  const otherRequests = requests.filter(request => request.status !== 'pending')
+
+  const requestAction = (requestId: string, decision: 'accept' | 'decline' | 'withdraw') =>
+    action('/requests/' + encodeURIComponent(requestId), 'PATCH', { action: decision })
+
+  return <div className="internal">
+    <BackLink href={groupHref(group.id)}>Zur Gruppe</BackLink>
+    <header className="page-intro">
+      <p className="location">{sportName[group.sport]} · Berlin</p>
+      <h1>{group.title}</h1>
+      <div className="intro-meta"><span>Organisiert von {group.hostName}</span>
+        {cancelled ? <Badge tone="negative">Runde abgesagt</Badge>
+          : upcoming ? <Badge tone={round.openSpots > 0 ? 'positive' : 'neutral'}>{round.openSpots === 1 ? '1 Platz frei' : round.openSpots ? `${round.openSpots} Plätze frei` : 'Ausgebucht'}</Badge>
+          : <Badge>Termin vergangen</Badge>}
+      </div>
+    </header>
+    {error && <Alert>{error}</Alert>}
+    <div className="detail-grid">
+      <section className="card appointment">
+        <h2>Zur Runde</h2>
+        <RoundDetails group={group} round={round} />
+        {isHost && <><ShareLink id={round.id} />{upcoming && <CalendarLinks group={group} round={round} />}</>}
+      </section>
+      <section className="card participation">
+        <h2>{isHost ? 'Anfragen verwalten' : 'Deine Teilnahme'}</h2>
+        {actionError && <Alert>{actionError}</Alert>}
+        {isHost ? <>
+          <p className="muted">{pending.length === 1 ? '1 offene Anfrage' : pending.length ? `${pending.length} offene Anfragen` : 'Hier erscheinen die Anfragen über deinen Einladungslink.'}</p>
+          {requests.length > 0 && <div className="participants">
+            {[...pending, ...otherRequests].map(request => <div key={request.id} className="participant">
+              <div className="participant-name"><strong>{request.name}</strong><RequestBadge status={request.status} cancelled={cancelled} /></div>
+              {upcoming && request.status === 'pending' && <div className="row-actions">
+                <button className="button primary small" disabled={busy || round.openSpots === 0} type="button" onClick={() => void requestAction(request.id, 'accept')}><Check size={17} aria-hidden="true" /> Zusagen</button>
+                <button className="button secondary small" disabled={busy} type="button" onClick={() => void requestAction(request.id, 'decline')}>Ablehnen</button>
+              </div>}
+            </div>)}
+          </div>}
+          <a className="button secondary" href={groupHref(group.id) + '#neuer-termin'}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
+          {upcoming && <div className="cancel-row">
+            {confirmCancel ? <><p className="muted">Sagst du die Runde ab, sehen alle Teilnehmer den aktualisierten Status.</p>
+              <div className="row-actions">
+                <button className="button danger small" type="button" disabled={busy} onClick={() => void action('/cancel', 'POST', {})}>Absage bestätigen</button>
+                <button className="button secondary small" type="button" disabled={busy} onClick={() => setConfirmCancel(false)}>Zurück</button>
+              </div></> : <button className="text-button" type="button" disabled={busy} onClick={() => setConfirmCancel(true)}>Runde absagen</button>}
+          </div>}
+        </> : <>
+          {myRequest && <div className="request-state" role="status">
+            <RequestBadge status={myRequest.status} cancelled={cancelled} />
+            {upcoming && myRequest.status === 'pending' && <p>Der Gastgeber sieht deine Anfrage und kann dir hier zusagen.</p>}
+            {upcoming && myRequest.status === 'accepted' && <p>Dein Platz ist bestätigt. Wir sehen uns beim Sport.</p>}
+            {upcoming && myRequest.status === 'declined' && <p>Der Gastgeber hat deine Anfrage abgelehnt.</p>}
+            {upcoming && myRequest.status === 'withdrawn' && <p>Du hast deine Teilnahme zurückgezogen.</p>}
+          </div>}
+          {!myRequest && !upcoming && <p className="muted">{cancelled ? 'Der Gastgeber hat den Termin abgesagt.' : 'Dieser Termin ist bereits vorbei.'}</p>}
+          {upcoming && (!myRequest || myRequest.status === 'withdrawn') && (round.openSpots > 0 ? <form className="guest-form" onSubmit={event => {
+            event.preventDefault()
+            const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
+            void action('/requests', 'POST', { name })
+          }}>
+            <label>Dein Anzeigename<input name="name" minLength={2} maxLength={40} autoComplete="nickname" required defaultValue={myRequest?.name} /></label>
+            <button type="submit" className="button primary" disabled={busy}>{busy ? 'Wird gesendet …' : 'Platz anfragen'}</button>
+            <p className="fine-print">Den Namen sieht der Gastgeber. Öffne diesen Link später im selben Browser, um die Antwort zu sehen.</p>
+          </form> : <p className="muted">Diese Runde ist voll.</p>)}
+          {upcoming && myRequest?.status === 'accepted' && <CalendarLinks group={group} round={round} />}
+          {upcoming && myRequest && (myRequest.status === 'pending' || myRequest.status === 'accepted') && <button className="text-button" type="button" disabled={busy} onClick={() => void requestAction(myRequest.id, 'withdraw')}>Teilnahme zurückziehen</button>}
+        </>}
+      </section>
+    </div>
+    <section className="card next-card">
+      <div className="section-icon"><Clock3 size={22} aria-hidden="true" /></div>
+      <div><h2>Beim nächsten Mal</h2><p className="muted">{nextRound ? 'Spiel mit derselben Gruppe weiter.' : 'Neue Termine findest du auf der Gruppenseite.'}</p>
+        {nextRound ? <RoundListItem round={nextRound} /> : <a className="text-link" href={groupHref(group.id)}>Gruppe ansehen</a>}</div>
+    </section>
+  </div>
+}
+
+function App() {
+  const path = window.location.pathname
+  const route = path.match(/^\/(r|g)\/([A-Za-z0-9_-]+)\/?$/)
+  if (route?.[1] === 'r') return <Shell><RoundPage id={route[2]} /></Shell>
+  if (route?.[1] === 'g') return <Shell><GroupPage id={route[2]} /></Shell>
+  if (/^\/mitspielen\/?$/.test(path) || path === '/') return <Shell><Home /></Shell>
+  return <Shell><div className="load-card card"><h1>Seite nicht gefunden</h1><p className="muted">Prüfe deinen Einladungslink oder öffne die Startseite.</p><BackLink href="/">Zur Startseite</BackLink></div></Shell>
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => undefined) })
+}
