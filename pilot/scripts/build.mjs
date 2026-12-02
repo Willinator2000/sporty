@@ -1,4 +1,4 @@
-import { readdir, readFile, mkdir, copyFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile, mkdir, copyFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build as buildWorker } from 'esbuild'
@@ -8,9 +8,31 @@ const pilot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const project = path.dirname(pilot)
 const dist = process.argv.includes('--sites') ? path.join(project, 'dist') : path.join(pilot, 'dist')
 const client = path.join(dist, 'client')
+const community = path.join(dist, 'community')
 const server = path.join(dist, 'server')
 
-await buildClient({ root: pilot, configFile: false, build: { outDir: client, emptyOutDir: true } })
+await buildClient({ root: pilot, configFile: false, envDir: false, build: { outDir: client, emptyOutDir: true } })
+await buildClient({
+  root: project,
+  configFile: false,
+  envDir: false,
+  base: '/community/',
+  define: {
+    'import.meta.env.VITE_SPORTY_ROUNDS_PATH': JSON.stringify('/mitspielen'),
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(''),
+    'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(''),
+  },
+  build: { outDir: community, emptyOutDir: true },
+})
+const appIndex = path.join(community, 'index.html')
+const appHtml = await readFile(appIndex, 'utf8')
+await writeFile(appIndex, appHtml.replace('</head>', [
+  '<link rel="manifest" href="/manifest.webmanifest" />',
+  '<link rel="apple-touch-icon" href="/app-icon-192.png" />',
+  '<meta name="apple-mobile-web-app-capable" content="yes" />',
+  '<meta name="robots" content="noindex, nofollow" />',
+  '</head>',
+].join('\n    ')))
 await Promise.all([
   copyFile(path.join(project, 'public/images/sporty-icon.png'), path.join(client, 'app-icon-512.png')),
   copyFile(path.join(project, 'public/images/tennis-hero.webp'), path.join(client, 'sporty-tennis.webp')),
@@ -23,17 +45,21 @@ const mimeTypes = {
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
   '.svg': 'image/svg+xml',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 }
 
 const assets = {}
-for (const name of (await readdir(client, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())) {
-  const absolute = path.join(name.parentPath, name.name)
-  const relative = '/' + path.relative(client, absolute).split(path.sep).join('/')
-  const type = mimeTypes[path.extname(name.name)]
-  if (!type) throw new Error(`Unsupported Sporty asset type for ${relative}`)
-  assets[relative] = { type, body: (await readFile(absolute)).toString('base64') }
+for (const [directory, prefix] of [[client, ''], [community, '/community']]) {
+  for (const entry of (await readdir(directory, { recursive: true, withFileTypes: true })).filter((file) => file.isFile())) {
+    const absolute = path.join(entry.parentPath, entry.name)
+    const relative = prefix + '/' + path.relative(directory, absolute).split(path.sep).join('/')
+    const type = mimeTypes[path.extname(entry.name)]
+    if (!type) throw new Error(`Unsupported Sporty asset type for ${relative}`)
+    const content = await readFile(absolute)
+    assets[relative] = { type, size: content.length, body: content.toString('base64') }
+  }
 }
 
 await mkdir(server, { recursive: true })

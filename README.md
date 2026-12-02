@@ -26,7 +26,7 @@ Der Zwei-Personen-Test nutzt das separate Supabase-Projekt und die Migration unt
 
 ## Öffentlicher Spielrunden-Pilot
 
-Der Pilot in `pilot/` veröffentlicht echte, per Link geteilte Runden für Tennis und BJJ. Eine separate Datenbank speichert Gruppen, Termine und Anfragen. Die Verwaltung ist an die Browsersitzung gebunden. Aus derselben Adresse lässt sich die Web-App zum Startbildschirm hinzufügen.
+Der öffentliche Web-Build startet unter `/` mit den Sportwelten, dem Demo-Feed und dem persönlichen Profil. Eigene Beiträge und Reaktionen liegen in der jeweiligen Browsersitzung. Unter `/mitspielen` verwaltet der Pilot echte, per Link geteilte Runden für Tennis und BJJ. Die gemeinsame Datenbank speichert Gruppen, Termine und Anfragen. Diese Verwaltung ist an die Browsersitzung gebunden. Die Web-App lässt sich zum Startbildschirm hinzufügen.
 
 Die lokale Prüfung benötigt Node.js 22.13 oder neuer.
 

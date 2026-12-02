@@ -319,6 +319,25 @@ select {
 .app[data-world-tone] .topbar-actions .icon-button { color: var(--accent); }
 .shared-match-page { width: min(100%, 540px); margin: 0 auto; padding: 1rem; }
 .shared-match-entry { justify-self: start; }
+.public-feed-note {
+  margin: 0 0 .65rem;
+  color: var(--muted);
+  font-size: .82rem;
+}
+.public-round-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .9rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.public-round-entry h2 { margin: 0; font-size: 1.15rem; }
+.public-round-entry p { margin: .25rem 0 0; color: var(--muted); font-size: .86rem; }
 #world-feed { scroll-margin-top: 84px; }
 @media (max-width: 710px) {
   .nav-link span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

@@ -23,6 +23,7 @@ type Provider = 'guest' | 'apple' | 'google'
 type Modal = 'sports' | 'catalog' | 'inbox' | 'guide' | 'admin' | 'reset' | 'level' | null
 
 const STORAGE_KEY = 'sporty.app.v1'
+const publicRoundsPath = import.meta.env.VITE_SPORTY_ROUNDS_PATH as string | undefined
 const people = [
   { name: 'Mila Hart', place: 'Tennis · Berlin', initials: 'MH', sport: 'tennis' },
   { name: 'Samir Lopes', place: 'BJJ · Berlin', initials: 'SL', sport: 'bjj' },
@@ -114,7 +115,8 @@ function Welcome({ choose }: { choose: (provider: Provider) => void }) {
         <button className="btn secondary provider" onClick={() => choose('apple')}><Apple size={19} /> Mit Apple fortfahren</button>
         <button className="btn secondary provider" onClick={() => choose('google')}><span className="google-mark" aria-hidden="true">G</span> Mit Google fortfahren</button>
       </div>
-      <p className="welcome-demo"><Shield size={15} /> Private Demo · Apple und Google werden simuliert.</p>
+      <p className="welcome-demo"><Shield size={15} /> {publicRoundsPath ? 'Sporty-Prototyp' : 'Private Demo'} · Apple und Google werden simuliert.</p>
+      {publicRoundsPath && <a className="btn plain compact shared-match-entry" href={publicRoundsPath}>Zu den echten Spielrunden</a>}
     </div>
   </div>
 }
@@ -539,6 +541,7 @@ function App() {
             </div>}
           </> : <Overview state={state} onTraining={() => navigate('training')} onMatches={() => showMatches(active)} onExplore={explore} />}
           <div id="world-feed">
+            {publicRoundsPath && <p className="public-feed-note">Demo-Feed. Eigene Beiträge und Reaktionen werden in diesem Browser gespeichert.</p>}
             <SportFeed key={sport ?? 'all'} sport={active} sports={sport ? undefined : selectedSports} onNavigate={navigate} onMessage={message}
               onMatch={showMatches} initialFollowing={state.contacts} blocked={state.blocked}
               showOverview={false} feedTitle={world ? `${world.nav.home} im Feed` : 'Feed'} />
@@ -546,6 +549,10 @@ function App() {
         </>}
         {tab === 'training' && <Training sports={selectedSports.map(describeSport)} initialSport={sport} />}
         {tab === 'matches' && <>
+          {publicRoundsPath && (!sport || isFeaturedSport(sport)) && <section className="public-round-entry" aria-label="Echte Spielrunden">
+            <div><h2>Echte Spielrunden</h2><p>Verabrede ein Tennis-Match oder eine BJJ-Runde und teile den Termin.</p></div>
+            <a className="btn primary compact" href={active === 'bjj' ? `${publicRoundsPath}?sport=bjj` : publicRoundsPath}><CalendarDays size={17} /> Spielrunden öffnen</a>
+          </section>}
           <Matches key={active} sport={active} onNavigate={navigate} onMessage={message} blocked={state.blocked}
             matchTitle={world?.nav.matches} matchDescription={world?.primary.action === 'matches' ? world.primary.detail : undefined} />
           {active === 'tennis' && sharedMatchAvailable && <a className="btn secondary compact shared-match-entry" href="?shared-match=1">Privates Testmatch mit Chat</a>}
@@ -596,9 +603,14 @@ function App() {
 }
 
 const element = document.getElementById('root')
+if (publicRoundsPath && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => undefined) })
+}
 if (element) {
   const entry = new URL(window.location.href)
-  if (entry.searchParams.get('shared-match') === '1') {
+  if (publicRoundsPath && entry.hash === '#meine-runden') {
+    window.location.replace(`${publicRoundsPath}${entry.search}${entry.hash}`)
+  } else if (!publicRoundsPath && entry.searchParams.get('shared-match') === '1') {
     entry.searchParams.delete('shared-match')
     entry.hash = ''
     createRoot(element).render(<main className="shared-match-page"><SharedMatch onClose={() => window.location.assign(entry)} /></main>)

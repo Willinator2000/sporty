@@ -7,7 +7,7 @@ import {
   api, berlinInput, costLabel, dateLabel, downloadCalendar, errorMessage, googleCalendar,
   groupHref, isUpcoming, parseBerlinInput, requestLabel, roundHref, shortDate, sportName,
   timeLabel, useResource,
-  type Dashboard, type Group, type GroupView, type Participation, type Round, type RoundView,
+  type Dashboard, type Group, type GroupView, type Participation, type Round, type RoundView, type Sport,
 } from './data'
 import './styles.css'
 
@@ -73,13 +73,13 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="wrap header-inner">
         <a className="brand" href="/" aria-label="Sporty Startseite"><img src="/app-icon-192.png" width="36" height="36" alt="" /><span>Sporty<span className="brand-dot">.</span></span></a>
         <nav className="header-links" aria-label="Hauptnavigation">
-          <a className="header-dashboard" href="/#meine-runden">Meine Runden</a>
+          <a className="header-dashboard" href="/mitspielen#meine-runden">Meine Runden</a>
           <InstallHelp />
         </nav>
       </div>
     </header>
     <main id="hauptinhalt" className="wrap">{children}</main>
-    <footer className="site-footer"><div className="wrap footer-inner"><span>Sporty</span><span><MapPin size={15} aria-hidden="true" /> Pilot in Berlin</span></div></footer>
+    <footer className="site-footer"><div className="wrap footer-inner"><a className="text-link" href="/">Feed & Sportwelten</a><span><MapPin size={15} aria-hidden="true" /> Pilot in Berlin</span></div></footer>
   </div>
 }
 
@@ -105,7 +105,7 @@ function RequestBadge({ status, cancelled = false }: { status: Participation['st
   return <Badge tone={tone}>{cancelled ? 'Runde abgesagt' : requestLabel[status]}</Badge>
 }
 
-function RoundForm({ group, previous }: { group?: Group; previous?: Round }) {
+function RoundForm({ group, previous, initialSport = 'tennis' }: { group?: Group; previous?: Round; initialSport?: Sport }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -137,7 +137,7 @@ function RoundForm({ group, previous }: { group?: Group; previous?: Round }) {
         <label>Titel der Runde<input name="title" type="text" required minLength={3} maxLength={80} placeholder="Feierabend-Doppel" /></label>
         <div className="form-grid">
           <label>Dein Anzeigename<input name="hostName" type="text" required minLength={2} maxLength={40} autoComplete="nickname" /></label>
-          <label>Sportart<select name="sport" defaultValue="tennis"><option value="tennis">Tennis</option><option value="bjj">Brazilian Jiu-Jitsu</option></select></label>
+          <label>Sportart<select name="sport" defaultValue={initialSport}><option value="tennis">Tennis</option><option value="bjj">Brazilian Jiu-Jitsu</option></select></label>
         </div>
       </>}
       <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} placeholder="Name des Vereins, Platzes oder Gyms" defaultValue={previous?.venue} /></label>
@@ -180,6 +180,7 @@ function MyRounds() {
 }
 
 function Home() {
+  const isBjj = new URLSearchParams(window.location.search).get('sport') === 'bjj'
   useEffect(() => {
     if (window.location.hash === '#meine-runden') document.getElementById('meine-runden')?.scrollIntoView()
   }, [])
@@ -190,15 +191,16 @@ function Home() {
         <h1>Deine nächste<br className="hero-break" /> Sportrunde.</h1>
         <p className="hero-text">Verabrede ein Tennis-Doppel oder eine Open Mat. Teile den Termin und sieh, wer mitspielt.</p>
         <a className="button primary" href="#runde-erstellen">Runde erstellen</a>
+        <p><a className="text-link" href="/">Feed & Sportwelten entdecken</a></p>
       </div>
-      <div className="hero-image"><img src="/sporty-tennis.webp" alt="" fetchPriority="high" /></div>
+      <div className="hero-image"><img src={isBjj ? '/sporty-bjj.webp' : '/sporty-tennis.webp'} alt="" fetchPriority="high" /></div>
     </section>
     <div className="home-grid">
       <section className="card create-card" id="runde-erstellen" aria-labelledby="runde-erstellen-titel">
         <div className="section-icon"><Users size={23} aria-hidden="true" /></div>
         <h2 id="runde-erstellen-titel">Runde anlegen</h2>
         <p className="muted">Trag einen vereinbarten Ort und Termin ein. Danach bekommst du den Link für deine Gruppe.</p>
-        <RoundForm />
+        <RoundForm initialSport={isBjj ? 'bjj' : 'tennis'} />
       </section>
       <MyRounds />
     </div>
@@ -222,13 +224,13 @@ function GroupPage({ id }: { id: string }) {
     if (scrollOnLoad && window.location.hash === '#neuer-termin') document.getElementById('neuer-termin')?.scrollIntoView()
   }, [scrollOnLoad])
   if (loading) return <p className="load-card" role="status">Gruppe wird geladen …</p>
-  if (!data) return <><BackLink href="/">Zur Startseite</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
+  if (!data) return <><BackLink href="/mitspielen">Zu den Spielrunden</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
   const { group, isHost, rounds } = data
   const upcoming = rounds.filter(isUpcoming).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
   const previous = rounds.filter(round => !isUpcoming(round)).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
   const latest = [...rounds].sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))[0]
   return <div className="internal">
-    <BackLink href="/#meine-runden">Meine Runden</BackLink>
+    <BackLink href="/mitspielen#meine-runden">Meine Runden</BackLink>
     <header className="page-intro"><p className="location">{sportName[group.sport]} · Berlin</p><h1>{group.title}</h1><p>Organisiert von {group.hostName}</p></header>
     {error && <Alert>{error}</Alert>}
     <div className="detail-grid">
@@ -312,7 +314,7 @@ function RoundPage({ id }: { id: string }) {
   }
 
   if (loading) return <p className="load-card" role="status">Runde wird geladen …</p>
-  if (!data) return <><BackLink href="/">Zur Startseite</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
+  if (!data) return <><BackLink href="/mitspielen">Zu den Spielrunden</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
   const { group, round, isHost, myRequest, requests, nextRound } = data
   const cancelled = round.state === 'cancelled'
   const upcoming = isUpcoming(round)
@@ -398,7 +400,7 @@ function App() {
   const route = path.match(/^\/(r|g)\/([A-Za-z0-9_-]+)\/?$/)
   if (route?.[1] === 'r') return <Shell><RoundPage id={route[2]} /></Shell>
   if (route?.[1] === 'g') return <Shell><GroupPage id={route[2]} /></Shell>
-  if (path === '/') return <Shell><Home /></Shell>
+  if (/^\/mitspielen\/?$/.test(path) || path === '/') return <Shell><Home /></Shell>
   return <Shell><div className="load-card card"><h1>Seite nicht gefunden</h1><p className="muted">Prüfe deinen Einladungslink oder öffne die Startseite.</p><BackLink href="/">Zur Startseite</BackLink></div></Shell>
 }
 
