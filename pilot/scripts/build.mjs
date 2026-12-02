@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile, mkdir, copyFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile, mkdir, copyFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build as buildWorker } from 'esbuild'
@@ -6,7 +6,8 @@ import { build as buildClient } from 'vite'
 
 const pilot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const project = path.dirname(pilot)
-const dist = process.argv.includes('--sites') ? path.join(project, 'dist') : path.join(pilot, 'dist')
+const forSites = process.argv.includes('--sites')
+const dist = forSites ? path.join(project, 'dist') : path.join(pilot, 'dist')
 const client = path.join(dist, 'client')
 const community = path.join(dist, 'community')
 const server = path.join(dist, 'server')
@@ -75,4 +76,11 @@ await buildWorker({
   minify: true,
   outfile: path.join(server, 'index.js'),
 })
+
+if (forSites) {
+  // Sites serves dist/client/index.html ahead of the Worker at the root URL.
+  // The Worker already contains both frontends and controls their routes.
+  await Promise.all([client, community].map((directory) => rm(directory, { recursive: true, force: true })))
+}
+
 console.log('Sporty worker ready with ' + Object.keys(assets).length + ' browser assets.')
