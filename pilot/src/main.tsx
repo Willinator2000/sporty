@@ -164,7 +164,7 @@ function MyRounds() {
     <h2 id="meine-runden-titel">Meine Runden</h2>
     {loading && <p className="muted" role="status">Runden werden geladen …</p>}
     {error && <><Alert>{error}</Alert><button className="button secondary" onClick={() => void refresh()}>Erneut versuchen</button></>}
-    {data && !data.groups.length && !data.requests.length && <p className="muted empty-copy">Hier erscheinen deine Einladungen und Anfragen. Starte eine eigene Runde oder öffne einen Einladungslink.</p>}
+    {data && !data.groups.length && !data.requests.length && <p className="muted empty-copy">Hier erscheinen deine erstellten Runden und deine Anfragen. Starte eine eigene Runde oder öffne einen Einladungslink.</p>}
     {Boolean(data?.groups.length) && <div className="dashboard-list">
       {data?.groups.map(group => <a className="list-link" key={group.id} href={groupHref(group.id)}>
         <div><strong>{group.title}</strong><span>{sportName[group.sport]} · Gastgeber</span></div>
@@ -279,8 +279,15 @@ function RoundDetails({ group, round }: { group: Group; round: Round }) {
   return <div className="round-facts">
     <div><CalendarDays size={22} aria-hidden="true" /><div><span>Termin</span><strong>{dateLabel(round.startsAt)}</strong><small>{timeLabel(round.startsAt)} · {round.durationMinutes} Minuten</small></div></div>
     <div><MapPin size={22} aria-hidden="true" /><div><span>Treffpunkt</span><strong>{round.venue}</strong><small>{round.address}</small><a className="text-link" href={maps} target="_blank" rel="noreferrer">In Karte öffnen</a></div></div>
-    <div><Users size={22} aria-hidden="true" /><div><span>{group.sport === 'bjj' ? 'Gürtel oder Niveau' : 'Spielniveau'}</span><strong>{round.level}</strong><small>{round.openSpots} von {round.capacity} Plätzen frei</small></div></div>
+    <div><Users size={22} aria-hidden="true" /><div><span>{group.sport === 'bjj' ? 'Gürtel oder Niveau' : 'Spielniveau'}</span><strong>{round.level}</strong><small>{round.openSpots} von {round.capacity} {round.capacity === 1 ? 'Platz' : 'Plätzen'} frei</small></div></div>
     <div><span className="euro" aria-hidden="true">€</span><div><span>Pro Person</span><strong>{costLabel(round.costCents)}</strong></div></div>
+  </div>
+}
+
+function CalendarLinks({ group, round }: { group: Group; round: Round }) {
+  return <div className="calendar-actions" aria-label="Kalender">
+    <button type="button" className="button secondary small" onClick={() => downloadCalendar(group, round)}><Download size={17} aria-hidden="true" /> Kalenderdatei (.ics)</button>
+    <a className="button secondary small" href={googleCalendar(group, round)} target="_blank" rel="noreferrer">Google Kalender</a>
   </div>
 }
 
@@ -322,7 +329,7 @@ function RoundPage({ id }: { id: string }) {
       <h1>{group.title}</h1>
       <div className="intro-meta"><span>Organisiert von {group.hostName}</span>
         {cancelled ? <Badge tone="negative">Runde abgesagt</Badge>
-          : upcoming ? <Badge tone={round.openSpots > 0 ? 'positive' : 'neutral'}>{round.openSpots > 0 ? `${round.openSpots} Plätze frei` : 'Ausgebucht'}</Badge>
+          : upcoming ? <Badge tone={round.openSpots > 0 ? 'positive' : 'neutral'}>{round.openSpots === 1 ? '1 Platz frei' : round.openSpots ? `${round.openSpots} Plätze frei` : 'Ausgebucht'}</Badge>
           : <Badge>Termin vergangen</Badge>}
       </div>
     </header>
@@ -331,13 +338,13 @@ function RoundPage({ id }: { id: string }) {
       <section className="card appointment">
         <h2>Zur Runde</h2>
         <RoundDetails group={group} round={round} />
-        {isHost && <ShareLink id={round.id} />}
+        {isHost && <><ShareLink id={round.id} />{upcoming && <CalendarLinks group={group} round={round} />}</>}
       </section>
       <section className="card participation">
         <h2>{isHost ? 'Anfragen verwalten' : 'Deine Teilnahme'}</h2>
         {actionError && <Alert>{actionError}</Alert>}
         {isHost ? <>
-          <p className="muted">{pending.length ? `${pending.length} offen${pending.length === 1 ? 'e Anfrage' : 'e Anfragen'}` : 'Hier erscheinen die Anfragen über deinen Einladungslink.'}</p>
+          <p className="muted">{pending.length === 1 ? '1 offene Anfrage' : pending.length ? `${pending.length} offene Anfragen` : 'Hier erscheinen die Anfragen über deinen Einladungslink.'}</p>
           {requests.length > 0 && <div className="participants">
             {[...pending, ...otherRequests].map(request => <div key={request.id} className="participant">
               <div className="participant-name"><strong>{request.name}</strong><RequestBadge status={request.status} cancelled={cancelled} /></div>
@@ -373,10 +380,7 @@ function RoundPage({ id }: { id: string }) {
             <button type="submit" className="button primary" disabled={busy}>{busy ? 'Wird gesendet …' : 'Platz anfragen'}</button>
             <p className="fine-print">Den Namen sieht der Gastgeber. Öffne diesen Link später im selben Browser, um die Antwort zu sehen.</p>
           </form> : <p className="muted">Diese Runde ist voll.</p>)}
-          {upcoming && myRequest?.status === 'accepted' && <div className="calendar-actions" aria-label="Kalender">
-            <button type="button" className="button secondary small" onClick={() => downloadCalendar(group, round)}><Download size={17} aria-hidden="true" /> Kalenderdatei (.ics)</button>
-            <a className="button secondary small" href={googleCalendar(group, round)} target="_blank" rel="noreferrer">Google Kalender</a>
-          </div>}
+          {upcoming && myRequest?.status === 'accepted' && <CalendarLinks group={group} round={round} />}
           {upcoming && myRequest && (myRequest.status === 'pending' || myRequest.status === 'accepted') && <button className="text-button" type="button" disabled={busy} onClick={() => void requestAction(myRequest.id, 'withdraw')}>Teilnahme zurückziehen</button>}
         </>}
       </section>
