@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Sporty – Spielrunden",
+  "short_name": "Sporty",
+  "description": "Gemeinsam Tennis spielen und BJJ trainieren.",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f6f1",
+  "theme_color": "#172922",
+  "icons": [
+    { "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
