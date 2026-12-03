@@ -1,0 +1,33 @@
+.spx-lesson-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.spx-lesson-muted { color: var(--muted, #63685f); font-size: .82rem; line-height: 1.45; }
+.spx-lesson-muted svg { vertical-align: text-bottom; }
+.spx-lessons .spx-lesson-heading { margin: 20px 0 6px; font-size: 1.04rem; }
+.spx-lesson-card, .spx-lesson-alternatives {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--line, #e5dfd8);
+  border-radius: var(--spx-radius);
+  background: var(--surface, #fff);
+}
+.spx-lesson-card[data-match=true] { border-color: color-mix(in srgb, var(--spx-accent) 48%, var(--line, #e5dfd8)); }
+.spx-lesson-provider { font-size: .82rem; font-weight: 650; color: var(--muted, #63685f); }
+.spx-lesson-status {
+  justify-self: start;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--subtle, #efefe8);
+  color: var(--ink, #161b16);
+  font-size: .75rem;
+  font-weight: 700;
+}
+.spx-lesson-card dl, .spx-lesson-card dd { margin: 0; }
+.spx-lesson-card dl { display: grid; gap: 6px; }
+.spx-lesson-card dl div { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 6px; }
+.spx-lesson-card dt { color: var(--muted, #63685f); font-size: .8rem; }
+.spx-lesson-card .spx-compact { justify-self: start; }
+.spx-lesson-alternatives summary { cursor: pointer; font-weight: 700; }
+.spx-lesson-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.spx-lessons :is(a, summary):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
