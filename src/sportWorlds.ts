@@ -1,7 +1,7 @@
 import { describeSport, type Sport } from './sports'
 import { getSportSignal } from './sportSignals'
 
-export type WorldAction = 'feed' | 'matches' | 'training' | 'bookings' | 'clubs' | 'events' | 'rankings' | 'market' | 'profile'
+export type WorldAction = 'feed' | 'matches' | 'training' | 'bookings' | 'lessons' | 'clubs' | 'events' | 'rankings' | 'market' | 'profile'
 
 export type WorldLink = { label: string; detail: string; action: WorldAction }
 
@@ -35,6 +35,7 @@ const featured: Record<'tennis' | 'bjj', WorldDraft> = {
     layout: 'club',
     primary: link('bookings', 'Tennisplatz finden', 'Hallen- und Außenplätze · Buchung beim Anbieter'),
     links: [
+      link('lessons', 'Hallentraining finden', 'Tennis mit Trainer · Termine und Gästepreise in Berlin'),
       link('matches', 'Einzel & Doppel', 'Spielpartner nach Format und Leistungsklasse finden'),
       link('clubs', 'Verein & Mannschaft', 'Vereine und Mannschaftstraining in deiner Nähe entdecken'),
       link('rankings', 'Bestenlisten', 'ATP, WTA und Berlin-Brandenburg'),

@@ -12,6 +12,7 @@ const actionIcons: Record<WorldAction, LucideIcon> = {
   matches: UsersRound,
   training: CalendarDays,
   bookings: MapPin,
+  lessons: CalendarDays,
   clubs: Building2,
   events: Ticket,
   rankings: Trophy,
