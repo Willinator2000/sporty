@@ -6,12 +6,13 @@ import {
   Pause, Play, Plus, Radio, ShoppingBag, Star, Trophy, X,
 } from 'lucide-react'
 import { cities, equipment, sourceCheckDate, type City } from './discoveryData'
+import { IndoorTennis } from './IndoorTennis'
 import { OfficialRankings } from './OfficialRankings'
 import { describeSport, isFeaturedSport, type Sport as SportId } from './sports'
 import { CitySelect, VerifiedPlaces } from './VerifiedPlaces'
 import './discover.css'
 
-export type ExploreSection = 'bookings' | 'market' | 'events' | 'rankings'
+export type ExploreSection = 'bookings' | 'lessons' | 'market' | 'events' | 'rankings'
 type Sport = 'tennis' | 'bjj'
 type PlaceKind = 'facility' | 'club' | 'coach'
 type PlaceFilter = PlaceKind | 'all' | 'courts'
@@ -46,6 +47,7 @@ type BookingSelection = { place: Place; day?: string; time?: string }
 
 const sections = [
   { id: 'bookings', label: 'Orte & Buchung', icon: MapPin },
+  { id: 'lessons', label: 'Hallentraining', icon: CalendarDays },
   { id: 'market', label: 'Marktplatz', icon: ShoppingBag },
   { id: 'events', label: 'Turniere', icon: Radio },
   { id: 'rankings', label: 'Bestenlisten', icon: Trophy },
@@ -714,10 +716,11 @@ export function Discover({ sport, city, section, onSection, onMessage, initialPl
   const unsupportedCatalog = sport && !featuredSport
   return <section className="spx" aria-label="Entdecken">
     <div className="spx-section-nav" role="group" aria-label="Entdecken-Bereich">
-      {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section} onClick={() => onSection(id)}><Icon size={17} /><span>{label}</span></button>)}
+      {sections.filter(({ id }) => id !== 'lessons' || !sport || sport === 'tennis').map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section} onClick={() => onSection(id)}><Icon size={17} /><span>{label}</span></button>)}
     </div>
     <div className="spx-section-content">
       {section === 'bookings' && <Places sport={sport} initialCity={initialCity} initialFilter={initialPlaceFilter} />}
+      {section === 'lessons' && <IndoorTennis onCourts={() => onSection('bookings')} />}
       {section === 'market' && (unsupportedCatalog
         ? <div className="spx-empty"><ShoppingBag size={23} /> Für {describeSport(sport).label} ist noch keine Ausrüstung hinterlegt.</div>
         : <Market sport={featuredSport} city={initialCity} onMessage={onMessage} />)}
