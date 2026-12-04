@@ -1,4 +1,5 @@
 import { handleApi } from './api.js'
+import { handleAccount } from './accounts.js'
 
 const headers = {
   'Referrer-Policy': 'no-referrer',
@@ -46,6 +47,9 @@ export function createWorker(assets) {
   return {
     async fetch(request, env) {
       const { pathname } = new URL(request.url)
+      if (pathname === '/api/account' || pathname.startsWith('/api/account/')) {
+        return responseWithHeaders(await handleAccount(request, env))
+      }
       if (pathname.startsWith('/api/')) return responseWithHeaders(await handleApi(request, env))
 
       const isRead = request.method === 'GET' || request.method === 'HEAD'

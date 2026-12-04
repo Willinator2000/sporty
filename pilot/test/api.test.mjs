@@ -2,16 +2,19 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import { exportJWK, exportPKCS8, generateKeyPair, jwtVerify, SignJWT } from 'jose'
+import { handleAccount } from '../server/accounts.js'
 import { handleApi } from '../server/api.js'
 
 const origin = 'https://sporty.test'
-const migration = readFileSync(new URL('../drizzle/0000_pilot.sql', import.meta.url), 'utf8')
+const migrations = ['0000_pilot', '0001_sporty_accounts'].map((name) =>
+  readFileSync(new URL('../../drizzle/' + name + '.sql', import.meta.url), 'utf8'))
 
 function testDatabase(t) {
   const sqlite = new DatabaseSync(':memory:')
   t.after(() => sqlite.close())
   sqlite.exec('PRAGMA foreign_keys = ON')
-  sqlite.exec(migration)
+  for (const migration of migrations) sqlite.exec(migration)
 
   function prepare(sql, params = []) {
     const statement = sqlite.prepare(sql)
@@ -110,6 +113,135 @@ function requestPlace(guest, roundPath, name) {
 function updateRequest(actor, roundPath, requestId, action) {
   return actor(`${roundPath}/requests/${requestId}`, { method: 'PATCH', body: { action } })
 }
+
+test('real provider tokens establish isolated Sporty accounts and sign-out revokes the session', async (t) => {
+  const providerKeys = await generateKeyPair('RS256', { extractable: true })
+  const appleClient = await generateKeyPair('ES256', { extractable: true })
+  const jwk = { ...await exportJWK(providerKeys.publicKey), alg: 'RS256', kid: 'provider-key', use: 'sig' }
+  const env = {
+    DB: testDatabase(t),
+    SPORTY_AUTH_ORIGIN: origin,
+    GOOGLE_CLIENT_ID: 'sporty-google-client',
+    GOOGLE_CLIENT_SECRET: 'test-secret',
+    APPLE_SERVICES_ID: 'test.sporty.web',
+    APPLE_TEAM_ID: 'TESTTEAMID',
+    APPLE_KEY_ID: 'TESTKEY',
+    APPLE_PRIVATE_KEY: await exportPKCS8(appleClient.privateKey),
+  }
+  const path = '/api/account'
+  const requests = new Map()
+  const redeemed = new Set()
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(input)
+    if (url.pathname === '/oauth2/v3/certs' || url.pathname === '/auth/keys') return Response.json({ keys: [jwk] })
+    const fields = new URLSearchParams(options.body)
+    const code = fields.get('code')
+    const attempt = requests.get(code)
+    assert.ok(attempt)
+    assert.equal(redeemed.has(code), false)
+    redeemed.add(code)
+    const { provider, authorization, otherNonce } = attempt
+    const expectedRedirect = origin + path + '/' + provider + '/callback'
+    assert.equal(fields.get('redirect_uri'), expectedRedirect)
+    assert.equal(fields.get('client_id'), authorization.searchParams.get('client_id'))
+    let issuer
+    if (provider === 'google') {
+      assert.equal(url.href, 'https://oauth2.googleapis.com/token')
+      assert.equal(fields.get('client_secret'), env.GOOGLE_CLIENT_SECRET)
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fields.get('code_verifier')))
+      assert.equal(Buffer.from(digest).toString('base64url'), authorization.searchParams.get('code_challenge'))
+      issuer = 'https://accounts.google.com'
+    } else {
+      assert.equal(url.href, 'https://appleid.apple.com/auth/token')
+      await jwtVerify(fields.get('client_secret'), appleClient.publicKey, {
+        audience: 'https://appleid.apple.com', issuer: env.APPLE_TEAM_ID, subject: env.APPLE_SERVICES_ID,
+      })
+      assert.equal(fields.has('code_verifier'), false)
+      issuer = 'https://appleid.apple.com'
+    }
+
+    return Response.json({
+      token_type: 'Bearer',
+      access_token: 'fixture-access-token',
+      id_token: await new SignJWT({ nonce: otherNonce ? 'different-nonce' : authorization.searchParams.get('nonce') })
+        .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
+        .setAudience(authorization.searchParams.get('client_id'))
+        .setIssuer(issuer)
+        .setSubject('provider-user-123')
+        .setIssuedAt()
+        .setExpirationTime('5m')
+        .sign(providerKeys.privateKey),
+    })
+  })
+
+  function request(route, options = {}) {
+    const { method = 'GET', cookies = [], initiator = origin } = options
+    const headers = { Cookie: cookies.map((value) => value.split(';', 1)[0]).join('; ') }
+    if (method === 'POST') headers.Origin = initiator
+    return handleAccount(new Request(origin + path + route, { headers, method }), env)
+  }
+
+  async function begin(provider, otherNonce = false) {
+    const start = await request('/' + provider + '/start', { method: 'POST' })
+    assert.equal(start.status, 200)
+    const authorization = new URL((await start.json()).url)
+    const cookies = start.headers.getSetCookie()
+    assert.match(cookies[0], /^__Host-sporty_oauth=.*SameSite=Lax; Secure; HttpOnly$/)
+    assert.equal(authorization.searchParams.get('response_type'), 'code')
+    assert.equal(authorization.searchParams.get('response_mode'), 'query')
+    assert.equal(authorization.searchParams.get('scope'), provider === 'google' ? 'openid' : null)
+    assert.equal(authorization.origin, provider === 'google' ? 'https://accounts.google.com' : 'https://appleid.apple.com')
+    const code = crypto.randomUUID()
+    requests.set(code, { provider, authorization, otherNonce })
+    const callback = '/' + provider + '/callback?' + new URLSearchParams({ code, state: authorization.searchParams.get('state') })
+    return { callback, cookies }
+  }
+
+  async function complete(provider) {
+    const { callback, cookies } = await begin(provider)
+    const response = await request(callback, { cookies })
+    assert.equal(response.status, 303)
+    assert.equal(response.headers.get('Location'), '/?anmeldung=ok')
+    const accountCookies = response.headers.getSetCookie().filter((entry) => entry.startsWith('__Host-sporty_account='))
+    assert.equal(accountCookies.length, 1)
+    assert.match(accountCookies[0], /SameSite=Lax; Secure; HttpOnly$/)
+    const status = await request('', { cookies: accountCookies })
+    assert.match(status.headers.get('Cache-Control'), /no-store/)
+    const { account } = await status.json()
+    assert.equal(account.provider, provider)
+    return { id: account.id, cookies: accountCookies }
+  }
+
+  assert.deepEqual(await (await request('')).json(), { providers: { apple: true, google: true }, account: null })
+  assert.equal((await request('/google/start', { method: 'POST', initiator: 'https://other.test' })).status, 403)
+  const badNonce = await begin('google', true)
+  const noCookie = await request(badNonce.callback)
+  assert.equal(noCookie.headers.get('Location'), '/?anmeldung=expired')
+  const wrongNonce = await request(badNonce.callback, { cookies: badNonce.cookies })
+  assert.equal(wrongNonce.headers.get('Location'), '/?anmeldung=failed')
+  assert.equal(wrongNonce.headers.getSetCookie().some((entry) => entry.startsWith('__Host-sporty_account=')), false)
+
+  const firstGoogle = await complete('google')
+  const secondGoogle = await complete('google')
+  assert.equal(firstGoogle.id, secondGoogle.id)
+  assert.notEqual(firstGoogle.cookies[0], secondGoogle.cookies[0])
+  const apple = await complete('apple')
+  assert.notEqual(firstGoogle.id, apple.id)
+
+  assert.equal((await request('/sign-out', { method: 'POST', cookies: firstGoogle.cookies })).status, 200)
+  assert.equal((await (await request('', { cookies: firstGoogle.cookies })).json()).account, null)
+  assert.equal((await (await request('', { cookies: secondGoogle.cookies })).json()).account.id, secondGoogle.id)
+})
+
+test('the public Sporty site reports unavailable providers before registration', async (t) => {
+  const env = { DB: testDatabase(t), SPORTY_AUTH_ORIGIN: origin }
+  const base = origin + '/api/account'
+  const status = await handleAccount(new Request(base), env)
+  assert.deepEqual(await status.json(), { providers: { apple: false, google: false }, account: null })
+  const start = await handleAccount(new Request(base + '/apple/start', { method: 'POST', headers: { Origin: origin } }), env)
+  assert.equal(start.status, 503)
+  assert.deepEqual(start.headers.getSetCookie(), [])
+})
 
 test('public link previews the round and requests stay private across independent sessions', async (t) => {
   const { host, partner, secondPartner, outsider, groupPath, roundPath, created } = await setupRound(t)

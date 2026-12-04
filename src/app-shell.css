@@ -1,0 +1,266 @@
+.app.app--shared {
+  --canvas: #faf9f7;
+  --surface: #fff;
+  --ink: #171819;
+  --muted: #58595b;
+  --line: #deddd9;
+  --subtle: #f0efec;
+  --accent: #24292c;
+  --accent-ink: #fff;
+  --green: #25292c;
+  --radius: 14px;
+  background: var(--canvas);
+}
+
+:root[data-theme='dark'] .app.app--shared {
+  --canvas: #151617;
+  --surface: #1d1e20;
+  --ink: #f4f3ef;
+  --muted: #b6b5b0;
+  --line: #37393c;
+  --subtle: #27292b;
+  --accent: #f4f3ef;
+  --accent-ink: #171819;
+  --green: #f4f3ef;
+}
+
+.app--shared .topbar,
+.app--shared .navigation {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--canvas) 94%, transparent);
+}
+
+.app--shared .topbar-inner { min-height: 54px; }
+.app--shared .wordmark { font-size: 1.65rem; }
+.app--shared .wordmark-dot { color: currentColor; }
+.app--shared .topbar-actions .inbox-trigger { color: var(--ink); background: transparent; border: 0; }
+.app--shared .inbox-trigger:hover { background: var(--subtle); }
+.app.app--shared .navigation .nav-link[aria-current='page'] { color: var(--ink); background: var(--subtle); }
+.app--shared .nav-link[data-tab='sport'] { color: var(--ink); }
+.app--shared .nav-link[data-tab='sport'] svg { width: 23px; height: 23px; }
+.app--shared .nav-link[data-tab='sport'][aria-expanded='true'] { background: var(--subtle); }
+.app--shared .rail-card { border-radius: var(--radius); }
+.app--shared #world-feed { scroll-margin-top: 60px; }
+.community-empty-context { display: flex; flex-wrap: wrap; gap: .15rem 1rem; }
+.community-empty-context button { min-height: 44px; }
+
+.compact-sport {
+  --sport-text: var(--ink);
+  --sport-secondary: var(--muted);
+  --sport-fill: var(--subtle);
+  --sport-edge: var(--line);
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  color: var(--sport-text);
+  background: var(--sport-fill);
+  border: 1px solid var(--sport-edge);
+  border-radius: var(--radius);
+}
+
+.compact-sport[data-tone='clay'] {
+  --sport-fill: #f1e7de;
+  --sport-text: #372319;
+  --sport-secondary: #79472f;
+  --sport-edge: #d3b9a3;
+}
+
+:root[data-theme='dark'] .compact-sport[data-tone='clay'] {
+  --sport-fill: #31241f;
+  --sport-text: #f9eae1;
+  --sport-secondary: #e6bca7;
+  --sport-edge: #675044;
+}
+
+.compact-sport[data-tone='mat'] {
+  --sport-fill: #172433;
+  --sport-text: #f4f6f9;
+  --sport-secondary: #b7cde3;
+  --sport-edge: #40546b;
+}
+
+.compact-sport[data-tone='clay']::before,
+.compact-sport[data-tone='mat']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(52%, 20rem);
+  background: center / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 65%);
+  pointer-events: none;
+}
+
+.compact-sport[data-tone='clay']::before {
+  background-image: url('/images/tennis-hero.webp');
+  opacity: .24;
+}
+
+.compact-sport[data-tone='mat']::before {
+  background-image: url('/images/bjj-hero.webp');
+  opacity: .32;
+}
+
+.compact-sport-identity {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: .55rem;
+  padding: .8rem 1rem .5rem;
+}
+
+.compact-sport-identity p {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  color: var(--sport-secondary);
+  font-size: .82rem;
+  font-weight: 630;
+}
+
+.compact-sport-identity h1 {
+  color: var(--sport-text);
+  margin-top: .13rem;
+  font-size: clamp(1.65rem, 6vw, 2.45rem);
+  line-height: 1.03;
+  font-weight: 760;
+  overflow-wrap: anywhere;
+}
+
+.compact-sport-level,
+.compact-sport-actions button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  background: transparent;
+  color: var(--sport-text);
+  border: 0;
+  text-align: left;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.compact-sport-level {
+  flex: none;
+  color: var(--sport-secondary);
+  border-radius: 6px;
+  padding: 0 .45rem;
+}
+
+.compact-sport-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .9rem;
+  border-top: 1px solid var(--sport-edge);
+  padding: 0 1rem;
+}
+
+.compact-sport-actions button { padding: .15rem 0; }
+.compact-sport-actions button:hover { text-decoration: underline; text-underline-offset: .2em; }
+.compact-sport-actions svg, .compact-sport-level svg { flex: 0 0 auto; }
+.compact-sport :focus-visible { outline-color: var(--sport-secondary); }
+.app--shared .inline-prompt { border-radius: var(--radius); }
+
+.app--shared .public-round-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  padding: 1rem;
+  margin: 0;
+  gap: .7rem;
+}
+
+.app--shared .public-round-entry h1 { font-size: 1.65rem; }
+.app--shared .public-round-entry p { max-width: 36rem; font-size: 1rem; line-height: 1.45; }
+.app--shared .public-round-entry .btn { grid-column: 2; justify-self: start; }
+
+.shared-inbox { display: grid; gap: .75rem; min-width: 0; }
+.shared-inbox-peer { display: flex; align-items: center; gap: .65rem; }
+.shared-inbox-avatar {
+  flex: 0 0 2.35rem;
+  width: 2.35rem;
+  height: 2.35rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--subtle);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.shared-inbox-note { color: var(--muted); line-height: 1.45; }
+.shared-inbox-empty { display: grid; justify-items: start; gap: .45rem; padding: 1.25rem 0; }
+.shared-inbox-empty p { color: var(--muted); line-height: 1.45; }
+.shared-inbox-history { display: flex; flex-direction: column; gap: .5rem; max-height: 40dvh; min-height: 5rem; overflow: auto; }
+.shared-inbox-message {
+  align-self: flex-start;
+  max-width: 88%;
+  overflow-wrap: anywhere;
+  border-radius: 12px 12px 12px 4px;
+  padding: .55rem .7rem;
+  background: var(--subtle);
+}
+
+.shared-inbox-message[data-own='true'] {
+  align-self: flex-end;
+  border-radius: 12px 12px 4px 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.shared-inbox-message p { white-space: pre-wrap; line-height: 1.4; }
+.shared-inbox-message time { font-size: .73rem; opacity: .82; }
+.shared-inbox-name { display: grid; gap: .45rem; }
+.shared-inbox-list { padding: 0; margin: 0; list-style: none; }
+.shared-inbox-list li + li { border-top: 1px solid var(--line); }
+.shared-inbox-list button {
+  width: 100%;
+  padding: .6rem 0;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  background: transparent;
+  border: 0;
+  text-align: left;
+}
+
+.shared-inbox-list button > span:nth-child(2) { flex: 1; min-width: 0; }
+.shared-inbox-list strong, .shared-inbox-list small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shared-inbox-list small, .shared-inbox-list time { color: var(--muted); }
+.shared-inbox-list time { font-size: .73rem; white-space: nowrap; }
+.shared-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.shared-inbox-tools p { flex: 0 0 100%; color: var(--muted); line-height: 1.4; }
+.shared-inbox-block-toggle { justify-self: start; }
+.shared-inbox-blocks > div { display: flex; align-items: center; justify-content: space-between; gap: .7rem; border-top: 1px solid var(--line); padding-block: .4rem; }
+
+.official-event-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.official-event-links li + li { border-top: 1px solid var(--line); }
+.official-event-links a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+  padding: .8rem 0;
+  text-decoration: none;
+}
+
+.official-event-links a:hover strong { text-decoration: underline; }
+.official-event-links strong, .official-event-links small { display: block; }
+.official-event-links small { color: var(--muted); margin-top: .2rem; }
+
+@media (max-width: 710px) {
+  .app--shared .topbar-inner { min-height: 50px; padding: 0 1rem; }
+  .app--shared .inbox-trigger { width: 44px; height: 44px; }
+  .app--shared .app-layout { padding: .65rem 1rem calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+  .app--shared .main-column { gap: .64rem; }
+  .app--shared .navigation { padding: .15rem .3rem calc(.15rem + env(safe-area-inset-bottom, 0px)); gap: .1rem; }
+  .app--shared .nav-link { min-height: 52px; border-radius: 8px; font-size: .73rem; white-space: nowrap; }
+  .app--shared .nav-link span { display: block; overflow: hidden; text-overflow: ellipsis; }
+}

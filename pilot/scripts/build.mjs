@@ -12,6 +12,11 @@ const client = path.join(dist, 'client')
 const community = path.join(dist, 'community')
 const server = path.join(dist, 'server')
 
+if (forSites) {
+  // Keep the Worker-only archive independent of a prior standalone Vite build.
+  await rm(dist, { recursive: true, force: true })
+}
+
 await buildClient({ root: pilot, configFile: false, envDir: false, build: { outDir: client, emptyOutDir: true } })
 await buildClient({
   root: project,

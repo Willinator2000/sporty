@@ -787,6 +787,125 @@
 .community-clips .community-post { scroll-snap-align: start; }
 .community-clips .community-post-media { aspect-ratio: 3 / 4; max-height: min(48dvh, 470px); background: #191817; }
 .community-clips .community-post-media video { object-fit: contain; }
+
+.community-shared .community-timeline {
+  margin-top: 4px;
+}
+
+.community-shared-heading {
+  margin: 0 0 10px;
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+
+.community-shared .community-segments .community-shared-refresh {
+  margin-left: auto;
+  min-width: 44px;
+  justify-content: center;
+}
+
+.community-shared-composer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--community-line);
+  border-radius: 12px;
+  background: var(--community-surface);
+  color: var(--community-ink);
+  font: inherit;
+  font-size: .9375rem;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+
+.community-shared-composer:hover {
+  background: color-mix(in srgb, var(--community-tone) 10%, var(--community-surface));
+}
+
+.community-shared-composer > svg {
+  margin-left: auto;
+  color: var(--community-muted);
+}
+
+.community-shared .community-avatar {
+  width: 35px;
+  height: 35px;
+  font-size: .75rem;
+}
+
+.community-shared .community-post-grid {
+  gap: 0;
+  margin-top: 2px;
+}
+
+.community-shared .community-post {
+  scroll-margin-top: 78px;
+  border: 0;
+  border-top: 1px solid var(--community-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.community-shared .community-post:last-child {
+  border-bottom: 1px solid var(--community-line);
+}
+
+.community-shared .community-post-header {
+  gap: 10px;
+  padding: 14px 0 8px;
+}
+
+.community-shared .community-post-byline strong {
+  font-size: .9375rem;
+}
+
+.community-shared .community-post-byline span {
+  font-size: .8125rem;
+}
+
+.community-shared .community-post-copy {
+  padding: 4px 0 5px;
+  font-size: 1rem;
+}
+
+.community-shared .community-post-media {
+  aspect-ratio: auto;
+  border-radius: 8px;
+  background: var(--community-subtle, var(--community-canvas));
+}
+
+.community-shared .community-post-media img { height: auto; max-height: min(52dvh, 480px); object-fit: contain; }
+
+.community-shared .community-post-media + .community-post-copy {
+  padding-top: 10px;
+}
+
+.community-shared .community-post-actions {
+  padding: 2px 0 7px;
+  margin-left: -7px;
+}
+
+.community-shared-empty {
+  padding: 18px 0 12px;
+  margin-top: 6px;
+  border-top: 1px solid var(--community-line);
+}
+
+.community-shared-empty strong {
+  font-size: 1rem;
+}
+
+.community-shared-empty p {
+  margin: 4px 0 2px;
+  color: var(--community-muted);
+  font-size: .9375rem;
+  line-height: 1.45;
+}
 @media (max-width: 710px) {
   .community-timeline .community-post-grid { gap: .62rem; }
   .community-timeline .community-post-header { min-height: 46px; }

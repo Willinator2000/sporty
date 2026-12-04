@@ -22,7 +22,6 @@
 .sp-profile-sectionhead { display: flex; justify-content: space-between; align-items: center; min-width: 0; gap: 10px; }
 .sp-profile-sectionhead h2 { font-weight: 780; font-size: 19px; letter-spacing: -.035em; }
 .sp-profile-sectionhead h3 { font-weight: 760; font-size: 17px; letter-spacing: -.028em; }
-.sp-profile-count { color: var(--muted); font-size: 11px; font-weight: 700; }
 .sp-profile-status { display: flex; align-items: center; gap: 7px; padding: 0 7px; color: var(--muted); font-size: 13px; }
 .sp-profile-form { display: grid; gap: 12px; }
 .sp-profile-form label, .sp-profile-field-grid > label, .sp-profile-badge-filter { display: grid; gap: 6px; min-width: 0; color: var(--ink); font-weight: 670; font-size: 12px; }
@@ -41,19 +40,64 @@
 .sp-profile-primary:hover { filter: brightness(.93); }
 .sp-profile-secondary { min-height: 39px; background: var(--surface); color: var(--ink); border-color: var(--line); }
 .sp-profile-secondary:hover { background: var(--subtle); }
-.sp-profile-badge-filter { max-width: 280px; }
+.sp-profile-badge-filter { max-width: min(52%, 210px); }
+.sp-profile-badge-filter select { min-height: 36px; border-radius: 8px; padding-block: 4px; background: var(--surface); }
 .sp-profile-segment { display: flex; overflow: hidden; padding: 3px; gap: 3px; border-radius: 12px; background: var(--subtle); }
 .sp-profile-segment button { display: flex; justify-content: center; align-items: center; flex: 1; gap: 6px; min-height: 37px; padding: 5px 6px; border: 1px solid transparent; border-radius: 9px; color: var(--muted); background: transparent; font-size: 12px !important; font-weight: 700 !important; }
 .sp-profile-segment button[aria-pressed=true] { background: var(--surface); border-color: var(--line); color: var(--ink); box-shadow: 0 1px 1px #1111; }
-.sp-profile-badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-.sp-profile-badge { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 6px; min-height: 116px; min-width: 0; padding: 9px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); color: var(--ink); }
-.sp-profile-badge:hover { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
-.sp-profile-badge-icon { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--subtle); color: var(--ink); }
-.sp-profile-badge strong { font-size: 12px; line-height: 1.18; overflow-wrap: anywhere; }
-.sp-profile-badge small { font-size: 10px; line-height: 1.2; color: var(--muted); overflow-wrap: anywhere; }
-.sp-profile-verification { padding: 12px; border-radius: 13px; border: 1px solid var(--line); background: var(--canvas); }
-.sp-profile-verification p, .sp-profile-verification > small, .sp-profile-description { font-size: 12px; line-height: 1.45; color: var(--muted); }
-.sp-profile-verification .sp-profile-source { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.sp-profile-badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.sp-profile-badge { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; align-items: center; min-width: 0; min-height: 44px; padding: 0 0 10px; text-align: left; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); color: var(--ink); overflow: hidden; }
+.sp-profile-badge:hover { border-color: var(--muted); }
+.sp-profile-badge-preview { display: grid; place-items: center; grid-column: 1 / -1; aspect-ratio: 1.53; width: 100%; margin-bottom: 9px; background: radial-gradient(ellipse at 50% 57%, #42444a, #1d1e23 62%, #15161a); }
+.sp-profile-badge-preview img { width: auto; height: 100%; max-height: 119px; aspect-ratio: 1; object-fit: contain; }
+.sp-profile-badge-meta { display: grid; gap: 3px; align-content: center; min-width: 0; min-height: 37px; padding-inline-start: 10px; }
+.sp-profile-badge strong { font-size: 13px; line-height: 1.18; overflow-wrap: anywhere; }
+.sp-profile-badge small, .sp-profile-badge-arrow { font-size: 12px; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+.sp-profile-badge small { display: flex; align-items: flex-start; gap: 4px; }
+.sp-profile-badge small svg { flex: none; }
+.sp-profile-badge-arrow { margin-inline-end: 8px; }
+.sp-profile-description { font-size: 13px; line-height: 1.45; color: var(--muted); }
+
+.sp-trophy-dialog { box-sizing: border-box; width: min(100% - 24px, 480px); max-width: none; max-height: min(91dvh, 780px); padding: 0; overscroll-behavior: contain; overflow: auto; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 25px 100px #05060951; }
+.sp-trophy-dialog::backdrop { background: #07090c9e; }
+.sp-trophy-dialog :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.sp-trophy-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; background: var(--surface); padding: 16px 16px 12px; }
+.sp-trophy-header p { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.sp-trophy-header h2 { font-size: clamp(20px, 5.8vw, 29px); letter-spacing: -.04em; line-height: 1.1; }
+.sp-trophy-header .sp-profile-icon { width: 44px; height: 44px; }
+.sp-trophy-viewer { margin: 0; background: #1d1e22; color: #f2f3f5; }
+.sp-trophy-stage { position: relative; isolation: isolate; display: grid; place-items: center; min-height: 205px; height: min(42dvh, 360px); background: radial-gradient(ellipse at 50% 57%, #50525a, #24262d 58%, #131419 100%); }
+.sp-trophy-stage::after { position: absolute; z-index: -1; inset: auto 17% 8%; height: 10%; border-radius: 50%; background: radial-gradient(ellipse, #040508c0, transparent 70%); content: ""; }
+.sp-trophy-stage :is(canvas, .sp-trophy-still) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sp-trophy-still { display: grid; place-items: center; pointer-events: none; }
+.sp-trophy-still img { width: 100%; height: 100%; object-fit: contain; }
+.sp-trophy-stage canvas { opacity: 0; pointer-events: none; }
+.sp-trophy-stage[data-rendered=true] canvas { opacity: 1; pointer-events: auto; touch-action: none; cursor: grab; }
+.sp-trophy-stage[data-rendered=true] canvas:focus-visible { outline-offset: -5px; }
+.sp-trophy-stage[data-rendered=true] .sp-trophy-still { visibility: hidden; }
+.sp-trophy-stage[data-dragging=true] canvas { cursor: grabbing; }
+.sp-trophy-controls { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 12px; border-top: 1px solid #ffffff26; }
+.sp-trophy-controls p { font-size: 12px; line-height: 1.35; color: #dedfe4; }
+.sp-trophy-controls > div { display: flex; flex: none; gap: 3px; }
+.sp-trophy-controls button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #ffffff2b; border-radius: 8px; background: #ffffff0f; color: #f2f3f5; }
+.sp-trophy-controls button:hover { background: #ffffff24; }
+.sp-trophy-details { display: grid; gap: 15px; padding: 16px; }
+.sp-trophy-details section { display: grid; justify-items: start; gap: 6px; }
+.sp-trophy-details h3 { font-size: 14px; font-weight: 720; line-height: 1.25; }
+.sp-trophy-details p { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.sp-trophy-source, .sp-trophy-details a { display: inline-flex; gap: 6px; align-items: center; }
+.sp-trophy-details a { padding-block: 6px; min-height: 36px; color: var(--ink); text-underline-offset: .22em; font-size: 13px; font-weight: 700; }
+.sp-trophy-proof { border-top: 1px solid var(--line); padding-top: 14px; }
+.sp-trophy-proof form { width: 100%; }
+.sp-trophy-form-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.sp-trophy-refresh { justify-self: start; }
+.sp-trophy-details .sp-trophy-claim-state { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 680; color: var(--ink); }
+.sp-profile .sp-trophy-error { color: var(--ink); font-size: 13px; font-weight: 680; }
+.sp-trophy-submission { display: grid; justify-items: start; gap: 6px; padding-block-start: 12px; border-top: 1px solid var(--line); }
+.sp-trophy-submission h3 { font-size: 15px; }
+.sp-trophy-submission p { color: var(--muted); font-size: 13px; }
+.sp-trophy-submission a { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; font-size: 14px; color: var(--ink); }
+.sp-trophy-form-actions button { min-height: 44px; }
 .sp-profile-label { font-size: 13px; font-weight: 730; }
 .sp-profile-icon-label { display: flex; align-items: center; justify-content: space-between; margin-top: 3px; }
 .sp-profile-icon-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
@@ -85,4 +129,5 @@
   .sp-profile-hero, .sp-profile > .sp-profile-status, .sp-profile > .sp-profile-form, .sp-profile-achievements { grid-column: 1 / -1; }
   .sp-profile-hero { padding: 25px; }
   .sp-profile-avatar { width: 76px; }
+  .sp-profile-badges { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
 }

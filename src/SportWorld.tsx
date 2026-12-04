@@ -36,12 +36,13 @@ const heroPhotos: Record<string, string> = {
   bjj: '/images/bjj-hero.webp',
 }
 
-export function SportWorld({ world, city, level, onAction, onLevel }: {
+export function SportWorld({ world, city, level, onAction, onLevel, compact = false }: {
   world: SportWorldConfig
   city: string
   level?: string
   onAction: (action: WorldAction) => void
   onLevel: () => void
+  compact?: boolean
 }) {
   const heading = useId()
   const SportIcon = sportIcons[world.tone]
@@ -49,6 +50,27 @@ export function SportWorld({ world, city, level, onAction, onLevel }: {
   const SpotlightIcon = actionIcons[world.spotlight.action]
   const photo = heroPhotos[world.id] === world.photo ? world.photo : undefined
   const leadWithSpotlight = world.layout === 'academy' || world.layout === 'studio'
+
+  if (compact) {
+    const secondaryAction = world.id === 'tennis' ? 'rankings' : world.id === 'bjj' ? 'clubs' : 'training'
+    const secondary = world.links.find((link) => link.action === secondaryAction)
+    return <section className="compact-sport" data-tone={world.tone} aria-labelledby={heading}>
+      <div className="compact-sport-identity">
+        <div>
+          <p><MapPin size={14} aria-hidden="true" /> {city}</p>
+          <h1 id={heading}>{world.title}</h1>
+        </div>
+        <button type="button" className="compact-sport-level" onClick={onLevel} aria-label={level ? `${level} bearbeiten` : world.levelLabel}>
+          <Gauge size={17} aria-hidden="true" />
+          {level ?? (world.id === 'bjj' ? 'Gürtel' : world.id === 'tennis' ? 'LK' : 'Niveau')}
+        </button>
+      </div>
+      <div className="compact-sport-actions">
+        <button type="button" onClick={() => onAction(world.primary.action)}><PrimaryIcon size={17} aria-hidden="true" /> {world.primary.label}</button>
+        {secondary && <button type="button" onClick={() => onAction(secondary.action)}>{secondary.label}</button>}
+      </div>
+    </section>
+  }
 
   const spotlight = (
     <button className="sport-world-spotlight" type="button" onClick={() => onAction(world.spotlight.action)}>

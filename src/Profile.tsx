@@ -1,7 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { BadgeCheck, Camera, Check, ChevronRight, CircleHelp, Eye, EyeOff, Flag, MapPin, Medal, MessageCircle, Monitor, Moon, Settings2, Sun, Terminal, Trophy, UserRoundPen, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { BadgeCheck, Camera, Check, ChevronRight, CircleHelp, ExternalLink, Eye, EyeOff, MapPin, MessageCircle, Monitor, Moon, Settings2, Sun, Terminal, UserRoundPen, X } from 'lucide-react'
 import { SportyMark, type SportyIcon } from './Brand'
 import { describeSport, type Sport } from './sports'
+import { TrophyImage, TrophyViewer } from './TrophyViewer'
+import type { TrophyShape } from './trophyScene'
+import { api, errorMessage } from '../pilot/src/data'
+import { communityRequest, saveCommunityProfile, type CommunityViewer } from './communityApi'
 import './profile.css'
 
 export type { Sport } from './sports'
@@ -59,34 +63,234 @@ function writeLocal(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* The preview stays editable when browser storage is unavailable. */ }
 }
 
-type Badge = { id: string; title: string; sport: Sport; note: string; source: string; kind: 'sporty' | 'organizer' | 'official'; Icon: typeof Trophy }
+type Badge = {
+  id: string
+  title: string
+  sport: Sport
+  note: string
+  source: string
+  kind: 'sporty' | 'organizer' | 'official'
+  shape: TrophyShape
+  result?: { event: string; athlete: string; division: string; url: string }
+}
 
 const featuredBadges: Badge[] = [
-  { id: 'first-match', title: 'Erstes Match', sport: 'tennis', note: 'Ein über Sporty vereinbartes Match abschließen.', source: 'Sporty · bestätigte Teilnahme', kind: 'sporty', Icon: Medal },
-  { id: 'club-win', title: 'Vereinsmeisterschaft', sport: 'tennis', note: 'Eine Vereinsmeisterschaft im Einzel gewinnen.', source: 'Veranstalter · Ergebnisliste', kind: 'organizer', Icon: Trophy },
-  { id: 'tennis-ranking', title: 'Top 1.500 im Einzel', sport: 'tennis', note: 'Eine offizielle Platzierung mit Saison und Kategorie belegen.', source: 'Offizielle Quelle · Rangliste', kind: 'official', Icon: Flag },
-  { id: 'first-openmat', title: 'Erste Open Mat', sport: 'bjj', note: 'An einer über Sporty gefundenen Open Mat teilnehmen.', source: 'Sporty · bestätigte Teilnahme', kind: 'sporty', Icon: Medal },
-  { id: 'bjj-podium', title: 'Turnierpodium', sport: 'bjj', note: 'In einer Gi- oder No-Gi-Klasse aufs Podium kommen.', source: 'Veranstalter · Ergebnisliste', kind: 'organizer', Icon: Trophy },
-  { id: 'bjj-ranking', title: 'Top 10 der Division', sport: 'bjj', note: 'Eine offizielle Platzierung mit Division und Saison belegen.', source: 'Offizielle Quelle · Verbandsrangliste', kind: 'official', Icon: Flag },
+  {
+    id: 'atp-finals-2025', title: 'ATP Finals 2025', sport: 'tennis', kind: 'official', shape: 'cup', source: 'ATP Tour',
+    note: 'Titel im Herren-Einzel bei den Nitto ATP Finals 2025 in Turin.',
+    result: { event: 'Nitto ATP Finals 2025', athlete: 'Jannik Sinner', division: 'Herren-Einzel · Turin', url: 'https://www.atptour.com/en/news/nitto-atp-finals-2025-results' },
+  },
+  { id: 'tennis-ranking', title: 'Top 1.500 im Einzel', sport: 'tennis', note: 'Eine offizielle Platzierung mit Saison und Kategorie belegen.', source: 'Offizielle Rangliste', kind: 'official', shape: 'shield' },
+  { id: 'first-match', title: 'Erstes Match', sport: 'tennis', note: 'Ein über Sporty vereinbartes Match abschließen.', source: 'Bestätigte Sporty-Teilnahme', kind: 'sporty', shape: 'medal' },
+  { id: 'club-win', title: 'Vereinsmeisterschaft', sport: 'tennis', note: 'Eine Vereinsmeisterschaft im Einzel gewinnen.', source: 'Ergebnisliste des Veranstalters', kind: 'organizer', shape: 'cup' },
+  {
+    id: 'ibjjf-pans-gi-2026', title: 'IBJJF Pan 2026', sport: 'bjj', kind: 'official', shape: 'shield', source: 'IBJJF',
+    note: 'Pan IBJJF Jiu-Jitsu Championship 2026 im Gi. Die IBJJF veröffentlicht die Ergebnisse je Division.',
+    result: { event: 'Pan IBJJF Jiu-Jitsu Championship 2026', athlete: 'Nolan Patrick Braga Stuart', division: 'Gi · Erwachsene · Herren · Schwarzgurt · Superschwer', url: 'https://ibjjf.com/events/3061/results' },
+  },
+  { id: 'bjj-podium', title: 'Turnierpodium', sport: 'bjj', note: 'In einer Gi- oder No-Gi-Klasse aufs Podium kommen.', source: 'Ergebnisliste des Veranstalters', kind: 'organizer', shape: 'cup' },
+  { id: 'first-openmat', title: 'Erste Open Mat', sport: 'bjj', note: 'An einer über Sporty gefundenen Open Mat teilnehmen.', source: 'Bestätigte Sporty-Teilnahme', kind: 'sporty', shape: 'medal' },
+  { id: 'bjj-ranking', title: 'Top 10 der Division', sport: 'bjj', note: 'Eine offizielle Platzierung mit Division und Saison belegen.', source: 'Verbandsrangliste', kind: 'official', shape: 'shield' },
 ]
 
 function badgesForSport(sport: Sport): Badge[] {
   if (sport === 'tennis' || sport === 'bjj') return featuredBadges.filter(badge => badge.sport === sport)
 
   return [
-    { id: `${sport}:first-event`, title: 'Erster Termin', sport, note: 'An einem über Sporty vereinbarten Termin teilnehmen.', source: 'Sporty · bestätigte Teilnahme', kind: 'sporty', Icon: Medal },
-    { id: `${sport}:result`, title: 'Bestätigtes Ergebnis', sport, note: 'Ein Ergebnis durch einen Veranstalter bestätigen lassen.', source: 'Veranstalter · Ergebnisliste', kind: 'organizer', Icon: Trophy },
-    { id: `${sport}:ranking`, title: 'Offizielle Platzierung', sport, note: 'Eine offizielle Platzierung mit Kategorie und Datum belegen.', source: 'Offizielle Quelle · Rangliste', kind: 'official', Icon: Flag },
+    { id: `${sport}:first-event`, title: 'Erster Termin', sport, note: 'An einem über Sporty vereinbarten Termin teilnehmen.', source: 'Bestätigte Sporty-Teilnahme', kind: 'sporty', shape: 'medal' },
+    { id: `${sport}:result`, title: 'Bestätigtes Ergebnis', sport, note: 'Ein Ergebnis durch einen Veranstalter bestätigen lassen.', source: 'Ergebnisliste des Veranstalters', kind: 'organizer', shape: 'cup' },
+    { id: `${sport}:ranking`, title: 'Offizielle Platzierung', sport, note: 'Eine offizielle Platzierung mit Kategorie und Datum belegen.', source: 'Offizielle Rangliste', kind: 'official', shape: 'shield' },
   ]
 }
 
 const verificationLabels = {
-  sporty: 'Sporty-Prüfung',
-  organizer: 'Veranstalterbestätigung',
-  official: 'Offizieller Quellenbeleg',
+  sporty: 'Teilnahme',
+  organizer: 'Wettkampf',
+  official: 'Rangliste',
 }
 
 type VerificationRequest = { source: string; kind: Badge['kind'] }
+type ClaimStatus = 'pending' | 'approved' | 'rejected'
+type Claim = { id: string; badgeId: string; source: string; status: ClaimStatus; createdAt: string; displayName?: string }
+type Achievements = { claims: Claim[]; reviewer: boolean; submissions?: Claim[] }
+
+const claimLabels = {
+  pending: 'Nachweis in Prüfung',
+  approved: 'Persönliche Trophäe bestätigt',
+  rejected: 'Nachweis abgelehnt',
+} satisfies Record<ClaimStatus, string>
+
+function proofUrl(value: string) {
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href
+  } catch { /* An invalid URL cannot be used as evidence. */ }
+}
+
+function titleForClaim(badgeId: string) {
+  const featured = featuredBadges.find(badge => badge.id === badgeId)
+  if (featured) return `${featured.title} · ${describeSport(featured.sport).label}`
+  const sport = badgeId.slice(0, badgeId.lastIndexOf(':'))
+  const badge = badgesForSport(sport).find(entry => entry.id === badgeId)
+  return badge ? `${badge.title} · ${describeSport(badge.sport).label}` : badgeId
+}
+
+function TrophyDetails({ badge, draft, claim, mode, claimsPending, claimsError, onRefresh, onSave, onFindAccount, onClose }: {
+  badge: Badge
+  draft?: VerificationRequest
+  claim?: Claim
+  mode: 'local' | 'guest' | 'account'
+  claimsPending?: boolean
+  claimsError?: string
+  onRefresh: () => void
+  onSave: (source: string) => void | Promise<void>
+  onFindAccount: () => void
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const [editing, setEditing] = useState(false)
+  const [source, setSource] = useState(claim?.source ?? draft?.source ?? '')
+  const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const requiresUrl = badge.kind === 'official' || mode === 'account'
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    const opener = document.activeElement
+    element.showModal()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      element.close()
+      document.body.style.overflow = previousOverflow
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
+    }
+  }, [])
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const input = event.currentTarget.elements.namedItem('proof')
+    if (!(input instanceof HTMLInputElement) || !source.trim() || busy) return
+    if (requiresUrl && !proofUrl(source.trim())) {
+      input.setCustomValidity('Gib einen gültigen Link mit https:// ein.')
+      input.reportValidity()
+      return
+    }
+    setBusy(true)
+    setProblem('')
+    try {
+      await onSave(source.trim())
+      setEditing(false)
+      setSaved(true)
+    } catch (reason) {
+      setProblem(errorMessage(reason))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="sp-trophy-dialog"
+      aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose() }}
+      onClick={event => { if (event.target === event.currentTarget) onClose() }}
+    >
+      <header className="sp-trophy-header">
+        <div><p>{describeSport(badge.sport).label}</p><h2 id={titleId}>{badge.title}</h2></div>
+        <button type="button" className="sp-profile-icon" aria-label="Trophäe schließen" onClick={onClose} autoFocus><X size={20} /></button>
+      </header>
+      <TrophyViewer shape={badge.shape} title={badge.title} />
+      <div className="sp-trophy-details">
+        {badge.result ? <section className="sp-trophy-result" aria-label="Offizielles Ergebnis">
+          <div className="sp-trophy-source"><BadgeCheck size={18} /><h3>Offizielles Ergebnis</h3></div>
+          <strong>{badge.result.athlete}</strong>
+          <p>{badge.result.event} · {badge.result.division}</p>
+          <a href={badge.result.url} target="_blank" rel="noreferrer">Ergebnis bei {badge.source}<ExternalLink size={15} aria-hidden="true" /></a>
+        </section> : <section className="sp-trophy-result" aria-label="Voraussetzungen">
+          <h3>Voraussetzungen</h3><p>{badge.note}</p><p>{badge.source}</p>
+        </section>}
+        <section className="sp-trophy-proof" aria-label="Persönlicher Nachweis">
+          <h3>Persönlicher Nachweis</h3>
+          {claim && <p className="sp-trophy-claim-state" data-claim={claim.status}>
+            {claim.status === 'approved' && <BadgeCheck size={17} />}{claimLabels[claim.status]}
+          </p>}
+          {mode === 'guest' ? <>
+            <p>Melde dich an, um einen Nachweis zur Prüfung einzureichen.</p>
+            <button type="button" className="sp-profile-secondary" onClick={onFindAccount}>Zum Sporty-Konto</button>
+          </> : mode === 'account' && claimsPending ? <p role="status">Prüfstatus wird geladen …</p>
+            : mode === 'account' && claimsError ? <>
+            <p className="sp-trophy-error" role="alert">{claimsError}</p>
+            <button type="button" className="sp-profile-secondary" onClick={onRefresh}>Erneut versuchen</button>
+          </> : editing ? <form className="sp-profile-form" onSubmit={event => void save(event)}>
+            <label>{requiresUrl ? 'Link zum Nachweis' : badge.kind === 'organizer' ? 'Veranstalter oder Ergebnislink' : 'Termin oder Teilnahme'}
+              <input name="proof" required type={requiresUrl ? 'url' : 'text'} maxLength={mode === 'account' ? 1600 : 180}
+                value={source} onChange={event => { event.target.setCustomValidity(''); setSource(event.target.value) }} disabled={busy} />
+            </label>
+            <p>{mode === 'account' ? 'Gib eine Quelle an, in der dein Ergebnis oder deine Teilnahme nachvollziehbar ist.' : 'Der Entwurf bleibt auf diesem Gerät.'}</p>
+            {problem && <p className="sp-trophy-error" role="alert">{problem}</p>}
+            <div className="sp-trophy-form-actions">
+              <button type="submit" className="sp-profile-primary" disabled={busy}>{busy ? 'Wird gespeichert …' : mode === 'account' ? 'Nachweis einreichen' : 'Entwurf speichern'}</button>
+              <button type="button" className="sp-profile-secondary" disabled={busy} onClick={() => setEditing(false)}>Abbrechen</button>
+            </div>
+          </form> : mode === 'local' || !claim || claim.status === 'rejected' ? <>
+            {mode === 'local' && <p>{draft ? 'Entwurf auf diesem Gerät gespeichert.' : 'Eigene Belege kannst du als Entwurf speichern.'}</p>}
+            <button type="button" className="sp-profile-secondary" onClick={() => { setEditing(true); setSaved(false); setProblem('') }}>
+              {mode === 'account' ? claim ? 'Neuen Nachweis einreichen' : 'Nachweis einreichen' : draft ? 'Entwurf bearbeiten' : 'Nachweis vorbereiten'}
+            </button>
+          </> : null}
+          {saved && <span className="sr-only" role="status">{mode === 'account' ? 'Nachweis zur Prüfung eingereicht.' : 'Nachweisentwurf gespeichert.'}</span>}
+        </section>
+      </div>
+    </dialog>
+  )
+}
+
+function AchievementReview({ submissions, onDecision }: {
+  submissions: Claim[]
+  onDecision: (id: string, decision: 'approved' | 'rejected') => Promise<void>
+}) {
+  const [active, setActive] = useState<string>()
+  const [problem, setProblem] = useState('')
+  const [status, setStatus] = useState('')
+
+  async function decide(id: string, decision: 'approved' | 'rejected') {
+    if (active) return
+    setActive(id)
+    setProblem('')
+    setStatus('')
+    try {
+      await onDecision(id, decision)
+      setStatus(decision === 'approved' ? 'Nachweis bestätigt.' : 'Nachweis abgelehnt.')
+    } catch (reason) {
+      setProblem(errorMessage(reason))
+    } finally {
+      setActive(undefined)
+    }
+  }
+
+  return <section className="sp-profile-panel sp-profile-achievements" aria-label="Trophäennachweise prüfen">
+    <div className="sp-profile-sectionhead"><h2>Nachweise prüfen</h2></div>
+    {!submissions.length && <p className="sp-profile-description">Aktuell sind keine Nachweise offen.</p>}
+    {submissions.map(claim => {
+      const link = proofUrl(claim.source)
+      return <article className="sp-trophy-submission" key={claim.id}>
+        <div><h3>{titleForClaim(claim.badgeId)}</h3><p>{claim.displayName ?? 'Sporty-Konto'}</p></div>
+        {link && <a href={link} target="_blank" rel="noreferrer">Beleg ansehen <ExternalLink size={15} aria-hidden="true" /></a>}
+        <div className="sp-trophy-form-actions">
+          <button type="button" className="sp-profile-primary" disabled={Boolean(active)} onClick={() => void decide(claim.id, 'approved')}>Bestätigen</button>
+          <button type="button" className="sp-profile-secondary" disabled={Boolean(active)} onClick={() => void decide(claim.id, 'rejected')}>Ablehnen</button>
+        </div>
+      </article>
+    })}
+    {problem && <p className="sp-trophy-error" role="alert">{problem}</p>}
+    {status && <p className="sp-profile-status" role="status">{status}</p>}
+  </section>
+}
 
 const coreLevels = ['Anfänger', 'Intermediate', 'Fortgeschritten']
 const levelsBySport: Partial<Record<Sport, string[]>> = {
@@ -95,6 +299,9 @@ const levelsBySport: Partial<Record<Sport, string[]>> = {
 }
 
 type ProfileProps = {
+  accountPanel?: ReactNode
+  shared?: boolean
+  accountId?: string
   sports: Sport[]
   focusSport?: Sport | null
   city?: string
@@ -120,7 +327,7 @@ const visibilityOptions = [
   ['showBadges', 'Erfolge'],
 ] as const
 
-export function Profile({ sports, focusSport, city, primary, defaultSport, settings, levels, onSettings, onChooseSports, onPrimary, onDefault, onLevel, onAdmin, onGuide, onMessage, onReset }: ProfileProps) {
+export function Profile({ sports, focusSport, city, primary, defaultSport, settings, levels, onSettings, onChooseSports, onPrimary, onDefault, onLevel, onAdmin, onGuide, onMessage, onReset, accountPanel, shared = false, accountId }: ProfileProps) {
   const [profile, setProfile] = useState(() => {
     const fallback = { ...initialProfile, city: city ?? initialProfile.city }
     return { ...fallback, ...readLocal(profileKey, fallback) }
@@ -128,27 +335,112 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
   const [draft, setDraft] = useState<PublicProfile | null>(null)
   const [imageStatus, setImageStatus] = useState('')
   const [savedStatus, setSavedStatus] = useState('')
+  const [profileProblem, setProfileProblem] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
   const [visibility, setVisibility] = useState(false)
   const [badgeSport, setBadgeSport] = useState<Sport | null>(() => primary ?? sports[0] ?? null)
   const [requests, setRequests] = useState(() => readLocal<Record<string, VerificationRequest>>(badgesKey, {}))
   const [verification, setVerification] = useState<Badge | null>(null)
-  const [source, setSource] = useState('')
+  const [remoteAchievements, setRemoteAchievements] = useState<{ owner: string; data?: Achievements; problem?: string }>()
+  const [refreshClaims, setRefreshClaims] = useState(0)
+  const [communityProfile, setCommunityProfile] = useState<{ scope: string; viewer?: CommunityViewer | null; problem?: string }>()
+  const [refreshProfile, setRefreshProfile] = useState(0)
+  const profileScope = accountId ?? 'guest'
+  const achievements = shared && accountId && remoteAchievements?.owner === accountId ? remoteAchievements : undefined
+  const publicProfile = shared && communityProfile?.scope === profileScope ? communityProfile : undefined
+  const displayName = shared ? publicProfile?.viewer?.name ?? 'Dein Profil' : profile.name
   useEffect(() => { writeLocal(profileKey, profile) }, [profile])
   useEffect(() => { writeLocal(badgesKey, requests) }, [requests])
+
+  useEffect(() => {
+    if (!shared || !accountId) return
+    const request = new AbortController()
+    void api<Achievements>('/achievements', { signal: request.signal }).then(data => {
+      if (!request.signal.aborted) setRemoteAchievements({ owner: accountId, data })
+    }).catch(reason => {
+      if (!request.signal.aborted) setRemoteAchievements({ owner: accountId, problem: errorMessage(reason) })
+    })
+    return () => request.abort()
+  }, [shared, accountId, refreshClaims])
+
+  useEffect(() => {
+    if (!shared) return
+    const request = new AbortController()
+    void communityRequest<{ viewer: CommunityViewer | null }>('/profile', { signal: request.signal }).then(({ viewer }) => {
+      if (!request.signal.aborted) setCommunityProfile({ scope: profileScope, viewer })
+    }).catch(reason => {
+      if (!request.signal.aborted) setCommunityProfile({ scope: profileScope, problem: errorMessage(reason) })
+    })
+    return () => request.abort()
+  }, [shared, profileScope, refreshProfile])
 
   const selectedSports = sports.map(describeSport)
   const focused = focusSport && sports.includes(focusSport) ? describeSport(focusSport) : undefined
   const visibleSports = focused ? [focused] : selectedSports
   const activeBadgeSport = focused?.id ?? (badgeSport && sports.includes(badgeSport) ? badgeSport : sports[0])
-  const initials = profile.name.trim().split(/\s+/u).slice(0, 2).map(word => word[0]?.toUpperCase()).join('') || 'S'
+  const initials = shared && !publicProfile?.viewer ? 'S' : displayName.trim().split(/\s+/u).slice(0, 2).map(word => word[0]?.toUpperCase()).join('') || 'S'
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!draft) return
+    if (!draft || savingProfile) return
     const handle = draft.handle.trim().replace(/^@+/u, '')
-    setProfile({ ...draft, name: draft.name.trim() || initialProfile.name, handle: handle || initialProfile.handle, city: draft.city.trim(), bio: draft.bio.trim() })
+    const name = draft.name.trim() || (!shared ? initialProfile.name : '')
+    if (shared) {
+      if (name.length < 2) {
+        setProfileProblem('Wähle einen Anzeigenamen mit mindestens zwei Zeichen.')
+        return
+      }
+      setSavingProfile(true)
+      setProfileProblem('')
+      try {
+        const viewer = await saveCommunityProfile(name)
+        setCommunityProfile({ scope: profileScope, viewer })
+      } catch (reason) {
+        setProfileProblem(errorMessage(reason))
+        return
+      } finally {
+        setSavingProfile(false)
+      }
+    }
+    setProfile({ ...draft, name, handle: handle || initialProfile.handle, city: draft.city.trim(), bio: draft.bio.trim() })
     setDraft(null)
     setSavedStatus('Profil gespeichert.')
+  }
+
+  function reloadAchievements() {
+    setRemoteAchievements(undefined)
+    setRefreshClaims(count => count + 1)
+  }
+
+  function findAccount() {
+    setVerification(null)
+    requestAnimationFrame(() => {
+      const panel = document.getElementById('account-heading')?.closest('section')
+      panel?.scrollIntoView({ block: 'center' })
+      panel?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    })
+  }
+
+  async function saveProof(badge: Badge, source: string) {
+    if (!shared) {
+      setRequests(current => ({ ...current, [badge.id]: { source, kind: badge.kind } }))
+      return
+    }
+    const { claim } = await api<{ claim: Claim }>('/achievements/claims', { method: 'POST', data: { badgeId: badge.id, source } })
+    setRemoteAchievements(current => {
+      if (!current?.data || current.owner !== accountId) return current
+      const claims = [claim, ...current.data.claims.filter(item => item.badgeId !== claim.badgeId)]
+      return { owner: current.owner, data: { ...current.data, claims } }
+    })
+  }
+
+  async function reviewProof(id: string, decision: 'approved' | 'rejected') {
+    const { claim } = await api<{ claim: Claim }>('/achievements/claims/' + encodeURIComponent(id), { method: 'PATCH', data: { decision } })
+    setRemoteAchievements(current => {
+      if (!current?.data || current.owner !== accountId) return current
+      const submissions = current.data.submissions?.filter(item => item.id !== claim.id)
+      return { owner: current.owner, data: { ...current.data, submissions } }
+    })
   }
 
   function updatePhoto(file: File | undefined) {
@@ -180,24 +472,17 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
     image.src = objectUrl
   }
 
-  function saveVerification(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!verification || !source.trim()) return
-    setRequests({ ...requests, [verification.id]: { source: source.trim(), kind: verification.kind } })
-    setVerification(null)
-    setSource('')
-  }
-
   return (
     <div className="sp-profile">
       <section className="sp-profile-hero">
         <div className="sp-profile-avatar">{profile.avatar ? <img src={profile.avatar} alt="" /> : initials}</div>
         <div className="sp-profile-identity">
-          <h1>{profile.name}</h1>
-          <p>@{profile.handle}</p>
+          <h1>{displayName}</h1>
+          {!shared && <p>@{profile.handle}</p>}
           {profile.showCity && profile.city && <span><MapPin size={13} />{profile.city}</span>}
         </div>
-        <button type="button" className="sp-profile-icon" aria-label="Profil bearbeiten" onClick={() => { setDraft(profile); setImageStatus(''); setSavedStatus('') }}><UserRoundPen size={20} /></button>
+        <button type="button" className="sp-profile-icon" aria-label="Profil bearbeiten" disabled={shared && !publicProfile?.problem && publicProfile?.viewer === undefined}
+          onClick={() => { setDraft({ ...profile, name: shared ? publicProfile?.viewer?.name ?? '' : profile.name }); setImageStatus(''); setSavedStatus(''); setProfileProblem('') }}><UserRoundPen size={20} /></button>
         {profile.showBio && profile.bio && <p className="sp-profile-bio">{profile.bio}</p>}
         <div className="sp-profile-sportchips">
           {visibleSports.map(({ id, label }) => <span key={id}><SportyMark sport={id} size={20} />{label}{profile.showLevels && levels[id] && <small>{levels[id]}</small>}</span>)}
@@ -205,21 +490,65 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
       </section>
 
       {savedStatus && <p className="sp-profile-status" role="status"><Check size={15} />{savedStatus}</p>}
-      {draft && <form className="sp-profile-panel sp-profile-form" onSubmit={saveProfile}>
-        <div className="sp-profile-sectionhead"><h2>Profil bearbeiten</h2><button type="button" className="sp-profile-icon" aria-label="Bearbeiten schließen" onClick={() => setDraft(null)}><X size={19} /></button></div>
+      {publicProfile?.problem && !draft && <p className="sp-profile-status" role="alert">{publicProfile.problem}<button type="button" className="sp-profile-secondary" onClick={() => setRefreshProfile(count => count + 1)}>Erneut versuchen</button></p>}
+      {draft && <form className="sp-profile-panel sp-profile-form" onSubmit={event => void saveProfile(event)}>
+        <div className="sp-profile-sectionhead"><h2>Profil bearbeiten</h2><button type="button" className="sp-profile-icon" aria-label="Bearbeiten schließen" onClick={() => setDraft(null)} disabled={savingProfile}><X size={19} /></button></div>
+        {shared && <p className="sp-profile-description">Dein Anzeigename ist in der Community sichtbar. Foto und weitere Profilangaben bleiben auf diesem Gerät.</p>}
         <div className="sp-profile-avatar-edit">
           <label className="sp-profile-secondary sp-profile-photo"><Camera size={16} />Profilfoto wählen<input type="file" accept="image/*" onChange={event => updatePhoto(event.target.files?.[0])} /></label>
           {draft.avatar && <button type="button" className="sp-profile-quiet" onClick={() => setDraft({ ...draft, avatar: '' })}>Foto entfernen</button>}
           {imageStatus && <small role="status">{imageStatus}</small>}
         </div>
         <div className="sp-profile-field-grid">
-          <label>Anzeigename<input required maxLength={36} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
-          <label>Nutzername<input required maxLength={26} value={draft.handle} onChange={event => setDraft({ ...draft, handle: event.target.value })} /></label>
+          <label>Anzeigename<input required minLength={shared ? 2 : undefined} maxLength={36} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+          {!shared && <label>Nutzername<input required maxLength={26} value={draft.handle} onChange={event => setDraft({ ...draft, handle: event.target.value })} /></label>}
         </div>
         <label>Stadt<input maxLength={38} value={draft.city} onChange={event => setDraft({ ...draft, city: event.target.value })} /></label>
         <label>Über mich <small>optional</small><textarea maxLength={160} rows={3} value={draft.bio} placeholder="Was treibt dich beim Sport an?" onChange={event => setDraft({ ...draft, bio: event.target.value })} /></label>
-        <button className="sp-profile-primary" type="submit">Profil speichern</button>
+        {profileProblem && <p className="sp-trophy-error" role="alert">{profileProblem}</p>}
+        <button className="sp-profile-primary" type="submit" disabled={savingProfile}>{savingProfile ? 'Wird gespeichert …' : 'Profil speichern'}</button>
       </form>}
+      <section className="sp-profile-panel sp-profile-achievements">
+        <div className="sp-profile-sectionhead">
+          <h2>Trophäen</h2>
+          {profile.showBadges && !focused && activeBadgeSport && selectedSports.length > 1 && <label className="sp-profile-badge-filter">
+            <span className="sr-only">Sport für Trophäen</span>
+            <select value={activeBadgeSport} onChange={event => setBadgeSport(event.target.value)}>
+              {selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>}
+        </div>
+        {profile.showBadges && activeBadgeSport ? <>
+          <p className="sp-profile-description">Katalog · Persönliche Trophäen setzen einen geprüften Nachweis voraus.</p>
+          <div className="sp-profile-badges">
+            {badgesForSport(activeBadgeSport).map(badge => {
+              const claim = achievements?.data?.claims.find(item => item.badgeId === badge.id)
+              return <button key={badge.id} type="button" className="sp-profile-badge" aria-haspopup="dialog" onClick={() => setVerification(badge)}>
+                <span className="sp-profile-badge-preview"><TrophyImage shape={badge.shape} /></span>
+                <span className="sp-profile-badge-meta">
+                  <strong>{badge.title}</strong>
+                  <small>{claim?.status === 'approved' && <BadgeCheck size={14} />}{claim ? claimLabels[claim.status] : !shared && requests[badge.id] ? 'Nachweisentwurf' : badge.result ? badge.source : verificationLabels[badge.kind]}</small>
+                </span>
+                <ChevronRight className="sp-profile-badge-arrow" size={16} aria-hidden="true" />
+              </button>
+            })}
+          </div>
+          {achievements?.problem && <p className="sp-trophy-error" role="alert">{achievements.problem}</p>}
+          {accountId && (achievements?.problem || achievements?.data?.claims.some(claim => claim.status === 'pending')) && <button type="button" className="sp-profile-secondary sp-trophy-refresh" onClick={reloadAchievements}>Prüfstatus aktualisieren</button>}
+        </> : <p className="sp-profile-description">{profile.showBadges ? 'Wähle eine Sportart, um Trophäen zu sehen.' : 'Trophäen sind in der Profilansicht ausgeblendet.'}</p>}
+        {verification && <TrophyDetails key={verification.id} badge={verification} draft={requests[verification.id]}
+          claim={achievements?.data?.claims.find(item => item.badgeId === verification.id)}
+          mode={shared ? accountId ? 'account' : 'guest' : 'local'}
+          claimsPending={Boolean(accountId && !achievements)}
+          claimsError={achievements?.problem}
+          onRefresh={reloadAchievements}
+          onSave={source => saveProof(verification, source)}
+          onFindAccount={findAccount}
+          onClose={() => setVerification(null)} />}
+      </section>
+      {achievements?.data?.reviewer && <AchievementReview submissions={achievements.data.submissions ?? []} onDecision={reviewProof} />}
+
+      {accountPanel}
 
       <section className="sp-profile-panel">
         <div className="sp-profile-sectionhead"><h2>{focused ? `Mein Profil · ${focused.label}` : 'Meine Sportarten'}</h2>{onChooseSports && <button type="button" className="sp-profile-secondary" onClick={onChooseSports}>Sportarten bearbeiten</button>}</div>
@@ -233,25 +562,6 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
           <label>Im Überblick priorisieren<select value={primary ?? ''} onChange={event => onPrimary(event.target.value || null)}><option value="">Gleich gewichten</option>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
           <label>Beim Öffnen anzeigen<select value={defaultSport ?? ''} onChange={event => onDefault(event.target.value || null)}><option value="">Gemeinsamer Überblick</option>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
         </div>
-      </section>
-
-      <section className="sp-profile-panel sp-profile-achievements">
-        <div className="sp-profile-sectionhead"><h2>Erfolge</h2><span className="sp-profile-count">Beispiele</span></div>
-        {profile.showBadges && activeBadgeSport ? <>
-          {!focused && selectedSports.length > 1 && <label className="sp-profile-badge-filter">Sport für Erfolge<select value={activeBadgeSport} onChange={event => { setBadgeSport(event.target.value); setVerification(null) }}>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>}
-          <div className="sp-profile-badges">
-            {badgesForSport(activeBadgeSport).map(badge => <button key={badge.id} type="button" className="sp-profile-badge" onClick={() => { setVerification(badge); setSource(requests[badge.id]?.source ?? '') }}>
-              <span className="sp-profile-badge-icon"><badge.Icon size={24} strokeWidth={1.7} /></span><strong>{badge.title}</strong><small>{requests[badge.id] ? 'Anfrage vorgemerkt' : verificationLabels[badge.kind]}</small>
-            </button>)}
-          </div>
-          {verification?.sport === activeBadgeSport && <form className="sp-profile-form sp-profile-verification" onSubmit={saveVerification}>
-            <div className="sp-profile-sectionhead"><h3>{verification.title}</h3><button type="button" className="sp-profile-icon" aria-label="Verifizierung schließen" onClick={() => setVerification(null)}><X size={17} /></button></div>
-            <p>{verification.note}</p><p className="sp-profile-source"><BadgeCheck size={17} />{verification.source}</p>
-            <label>{verification.kind === 'official' ? 'Offizieller Quellenlink' : verification.kind === 'organizer' ? 'Veranstalter oder Ergebnislink' : 'Termin oder Teilnahme'}<input required type={verification.kind === 'official' ? 'url' : 'text'} maxLength={180} placeholder={verification.kind === 'official' ? 'https://…' : 'Beleg für die Prüfung'} value={source} onChange={event => setSource(event.target.value)} /></label>
-            <small>{verification.kind === 'official' ? 'KI-gestützte Quellenprüfung · Demo. Der Link wird lokal für die Prüfung vorgemerkt.' : 'In der Demo wird die Anfrage auf diesem Gerät gespeichert.'}</small>
-            <button className="sp-profile-primary" type="submit">Prüfung vormerken</button>
-          </form>}
-        </> : <p className="sp-profile-description">{profile.showBadges ? 'Wähle eine Sportart, um Beispiele zu sehen.' : 'Erfolge sind in der Profilansicht ausgeblendet.'}</p>}
       </section>
 
       <section className="sp-profile-panel">
@@ -268,11 +578,11 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
         </div>
         <div className="sp-profile-rows">
           <button type="button" onClick={() => setVisibility(!visibility)} aria-expanded={visibility}><Eye size={17} /><span>Profilsichtbarkeit</span><ChevronRight size={17} /></button>
-          {visibility && <div className="sp-profile-visibility"><p>Name, Nutzername und gewählte Sportarten sind im Demo-Profil sichtbar. Die übrigen Angaben lassen sich einzeln ausblenden.</p>{visibilityOptions.map(([key, label]) => <label key={key}>{profile[key] ? <Eye size={15} /> : <EyeOff size={15} />}<span>{label}</span><input type="checkbox" role="switch" checked={profile[key]} onChange={event => setProfile({ ...profile, [key]: event.target.checked })} /></label>)}</div>}
+          {visibility && <div className="sp-profile-visibility"><p>{shared ? 'Diese Einstellungen steuern deine Profilansicht auf diesem Gerät. In der Community erscheint dein Anzeigename.' : 'Name, Nutzername und gewählte Sportarten sind im Demo-Profil sichtbar. Die übrigen Angaben lassen sich einzeln ausblenden.'}</p>{visibilityOptions.map(([key, label]) => <label key={key}>{profile[key] ? <Eye size={15} /> : <EyeOff size={15} />}<span>{label}</span><input type="checkbox" role="switch" checked={profile[key]} onChange={event => setProfile({ ...profile, [key]: event.target.checked })} /></label>)}</div>}
           <button type="button" onClick={onMessage}><MessageCircle size={17} /><span>Nachrichten</span><ChevronRight size={17} /></button>
           <button type="button" onClick={onGuide}><CircleHelp size={17} /><span>Kurzanleitung</span><ChevronRight size={17} /></button>
-          <button type="button" onClick={onAdmin}><Terminal size={17} /><span>Admin-Terminal</span><ChevronRight size={17} /></button>
-          <button type="button" onClick={onReset}><Settings2 size={17} /><span>Demo neu starten</span><ChevronRight size={17} /></button>
+          {!shared && <button type="button" onClick={onAdmin}><Terminal size={17} /><span>Admin-Terminal</span><ChevronRight size={17} /></button>}
+          <button type="button" onClick={onReset}><Settings2 size={17} /><span>{shared ? 'Geräteeinstellungen zurücksetzen' : 'Demo neu starten'}</span><ChevronRight size={17} /></button>
         </div>
       </section>
     </div>

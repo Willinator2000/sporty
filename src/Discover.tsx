@@ -476,7 +476,7 @@ function NewListing({ sport, city, onAdd, onClose }: { sport: Sport | null; city
 
 const productIcons = { racket: CircleDot, ball: CircleDot, shoe: Footprints, grip: Grip, gi: Shirt, shirt: Shirt, shorts: ShoppingBag }
 
-function Market({ sport, city, onMessage }: { sport: Sport | null; city: City; onMessage: (name: string) => void }) {
+function Market({ sport, city, onMessage, shared }: { sport: Sport | null; city: City; onMessage: (name: string) => void; shared: boolean }) {
   const [filter, setFilter] = useState<'used' | 'new' | 'saved'>('new')
   const [order, setOrder] = useState<'default' | 'price'>('default')
   const [saved, setSaved] = useSaved<string[]>('sporty.discover.market.saved', [])
@@ -486,7 +486,7 @@ function Market({ sport, city, onMessage }: { sport: Sport | null; city: City; o
   const products = filter === 'used' ? [] : equipment.filter((item) =>
     (!sport || item.sport === sport) && (filter !== 'saved' || saved.includes(item.id)),
   )
-  const listings = filter === 'new' ? [] : [...newListings, ...inventory].filter((item) =>
+  const listings = shared || filter === 'new' ? [] : [...newListings, ...inventory].filter((item) =>
     (!sport || item.sport === sport) && (filter !== 'saved' || saved.includes(item.id)),
   )
   if (order === 'price') listings.sort((a, b) => a.price - b.price)
@@ -498,7 +498,11 @@ function Market({ sport, city, onMessage }: { sport: Sport | null; city: City; o
   return <>
     <div className="spx-section-heading"><h2>Ausrüstung</h2>{filter === 'used' && <button className="spx-compact" type="button" onClick={() => setCreating(true)}><Plus size={17} /> Anzeige</button>}</div>
     <div className="spx-market-toolbar">
-      <FilterRow options={[{ id: 'new', label: 'Neu' }, { id: 'used', label: 'Gebraucht · Demo' }, { id: 'saved', label: 'Gespeichert' }]} selected={filter} onSelect={setFilter} label="Marktplatz filtern" />
+      <FilterRow options={[
+        { id: 'new', label: 'Neu' },
+        ...(!shared ? [{ id: 'used', label: 'Gebraucht · Demo' } as const] : []),
+        { id: 'saved', label: 'Gespeichert' },
+      ]} selected={filter} onSelect={setFilter} label="Marktplatz filtern" />
       {filter === 'used' && <button className="spx-icon" type="button" aria-label="Nach Preis sortieren" aria-pressed={order === 'price'} onClick={() => setOrder(order === 'default' ? 'price' : 'default')}><ArrowDownUp size={17} /></button>}
     </div>
     {filter === 'new' && <p className="spx-source-note">Produktlinks geprüft am {sourceCheckDate}. Preis, Größen und Lagerbestand stehen beim Anbieter.</p>}
@@ -684,7 +688,7 @@ function Events({ sport, city }: { sport: Sport | null; city: City }) {
   </>
 }
 
-function Places({ sport, initialCity, initialFilter }: { sport: SportId | null; initialCity: City; initialFilter?: PlaceFilter }) {
+function Places({ sport, initialCity, initialFilter, shared }: { sport: SportId | null; initialCity: City; initialFilter?: PlaceFilter; shared: boolean }) {
   const [showDemo, setShowDemo] = useState(false)
   const [city, setCity] = useState(initialCity)
   const demoSport = isFeaturedSport(sport) ? sport : null
@@ -692,7 +696,7 @@ function Places({ sport, initialCity, initialFilter }: { sport: SportId | null; 
     {showDemo
       ? <DemoBookings sport={demoSport} city={city} onCityChange={setCity} initialKind={initialFilter} />
       : <VerifiedPlaces sport={sport} city={city} onCityChange={setCity} initialClub={initialFilter === 'club'} />}
-    {(!sport || demoSport) && <div className="spx-demo-booking-switch">
+    {!shared && (!sport || demoSport) && <div className="spx-demo-booking-switch">
       <button className="spx-compact" type="button" onClick={() => {
         setShowDemo(!showDemo)
         window.scrollTo(0, 0)
@@ -701,13 +705,34 @@ function Places({ sport, initialCity, initialFilter }: { sport: SportId | null; 
   </>
 }
 
-export function Discover({ sport, city, section, onSection, onMessage, initialPlaceFilter }: {
+const officialEvents = [
+  { sport: 'tennis', title: 'Nitto ATP Finals 2025', format: 'Ergebnisse · ATP Tour', href: 'https://www.atptour.com/en/news/nitto-atp-finals-2025-results' },
+  { sport: 'bjj', title: 'Pan IBJJF Jiu-Jitsu Championship 2026', format: 'Gi · Offizielle Ergebnisse', href: 'https://ibjjf.com/events/3061/results' },
+] as const
+
+function OfficialEvents({ sport }: { sport: Sport | null }) {
+  return <>
+    <div className="spx-section-heading"><h2>Turnierergebnisse</h2></div>
+    <ul className="official-event-links">
+      {officialEvents.filter((event) => !sport || event.sport === sport).map((event) => <li key={event.sport}>
+        <a href={event.href} target="_blank" rel="noopener noreferrer">
+          <Trophy size={20} aria-hidden="true" />
+          <span><strong>{event.title}</strong><small>{event.format}</small></span>
+          <ExternalLink size={16} aria-hidden="true" />
+        </a>
+      </li>)}
+    </ul>
+  </>
+}
+
+export function Discover({ sport, city, section, onSection, onMessage, initialPlaceFilter, shared = false }: {
   sport: SportId | null
   initialPlaceFilter?: PlaceFilter
   city?: string
   section: ExploreSection
   onSection: (section: ExploreSection) => void
   onMessage: (name: string) => void
+  shared?: boolean
 }) {
   const initialCity = supportedCity(city)
   const featuredSport = isFeaturedSport(sport) ? sport : null
@@ -717,13 +742,13 @@ export function Discover({ sport, city, section, onSection, onMessage, initialPl
       {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section} onClick={() => onSection(id)}><Icon size={17} /><span>{label}</span></button>)}
     </div>
     <div className="spx-section-content">
-      {section === 'bookings' && <Places sport={sport} initialCity={initialCity} initialFilter={initialPlaceFilter} />}
+      {section === 'bookings' && <Places sport={sport} initialCity={initialCity} initialFilter={initialPlaceFilter} shared={shared} />}
       {section === 'market' && (unsupportedCatalog
         ? <div className="spx-empty"><ShoppingBag size={23} /> Für {describeSport(sport).label} ist noch keine Ausrüstung hinterlegt.</div>
-        : <Market sport={featuredSport} city={initialCity} onMessage={onMessage} />)}
+        : <Market sport={featuredSport} city={initialCity} onMessage={onMessage} shared={shared} />)}
       {section === 'events' && (unsupportedCatalog
         ? <div className="spx-empty"><Radio size={23} /> Für {describeSport(sport).label} sind noch keine Turniere hinterlegt.</div>
-        : <Events sport={featuredSport} city={initialCity} />)}
+        : shared ? <OfficialEvents sport={featuredSport} /> : <Events sport={featuredSport} city={initialCity} />)}
       {section === 'rankings' && <OfficialRankings sport={sport} />}
     </div>
   </section>
