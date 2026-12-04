@@ -788,125 +788,132 @@
 .community-clips .community-post-media { aspect-ratio: 3 / 4; max-height: min(48dvh, 470px); background: #191817; }
 .community-clips .community-post-media video { object-fit: contain; }
 
-.community-shared .community-timeline {
-  margin-top: 4px;
-}
+.community-shared .community-timeline { margin-top: 0; }
 
-.community-shared-heading {
-  margin: 0 0 10px;
-  font-size: 1.5rem;
-  line-height: 1.15;
-}
-
-.community-shared .community-segments .community-shared-refresh {
-  margin-left: auto;
-  min-width: 44px;
-  justify-content: center;
-}
-
-.community-shared-composer {
+.community-shared .community-feed-filters {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 54px;
-  margin-bottom: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--community-line);
-  border-radius: 12px;
-  background: var(--community-surface);
-  color: var(--community-ink);
-  font: inherit;
-  font-size: .9375rem;
-  font-weight: 650;
-  cursor: pointer;
-  text-align: left;
+  align-items: stretch;
+  min-height: 46px;
+  gap: 1.1rem;
 }
 
-.community-shared-composer:hover {
-  background: color-mix(in srgb, var(--community-tone) 10%, var(--community-surface));
-}
-
-.community-shared-composer > svg {
-  margin-left: auto;
+.community-feed-filters button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
   color: var(--community-muted);
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 640;
 }
 
+.community-feed-filters button[aria-pressed='true'] {
+  color: var(--community-ink);
+  border-bottom-color: var(--community-ink);
+}
+
+.community-feed-filters .community-shared-refresh { margin-left: auto; border-radius: 50%; }
 .community-shared .community-avatar {
-  width: 35px;
-  height: 35px;
-  font-size: .75rem;
+  width: 34px;
+  height: 34px;
+  background: color-mix(in srgb, var(--community-tone) 10%, var(--community-surface));
+  font-size: .76rem;
 }
 
-.community-shared .community-post-grid {
-  gap: 0;
-  margin-top: 2px;
-}
-
+.community-shared .community-post-grid { gap: 0; margin-top: 0; }
 .community-shared .community-post {
-  scroll-margin-top: 78px;
+  scroll-margin-top: var(--header-height, 64px);
+  margin-inline: calc(-1 * var(--feed-gutter, 1rem));
   border: 0;
   border-top: 1px solid var(--community-line);
   border-radius: 0;
   background: transparent;
+  overflow: visible;
 }
-
-.community-shared .community-post:last-child {
-  border-bottom: 1px solid var(--community-line);
-}
+.community-shared .community-post:last-child { border-bottom: 1px solid var(--community-line); }
 
 .community-shared .community-post-header {
   gap: 10px;
-  padding: 14px 0 8px;
+  min-height: 56px;
+  padding: .32rem var(--feed-gutter);
 }
-
-.community-shared .community-post-byline strong {
-  font-size: .9375rem;
-}
-
+.community-shared .community-post-byline strong { font-size: .94rem; }
 .community-shared .community-post-byline span {
-  font-size: .8125rem;
+  display: block;
+  font-size: .78rem;
+  overflow-wrap: anywhere;
 }
-
-.community-shared .community-post-copy {
-  padding: 4px 0 5px;
-  font-size: 1rem;
-}
+.community-shared .community-post-header .community-icon-button { margin-right: -.52rem; }
 
 .community-shared .community-post-media {
-  aspect-ratio: auto;
-  border-radius: 8px;
-  background: var(--community-subtle, var(--community-canvas));
+  aspect-ratio: 4 / 3;
+  background: var(--community-canvas);
+  border-radius: 0;
 }
+.community-shared .community-post-media img { object-fit: cover; }
+.community-shared .community-post-media:focus-visible { outline-offset: -3px; }
 
-.community-shared .community-post-media img { height: auto; max-height: min(52dvh, 480px); object-fit: contain; }
-
-.community-shared .community-post-media + .community-post-copy {
-  padding-top: 10px;
+.community-shared .community-post-copy {
+  padding: .28rem var(--feed-gutter) .17rem;
+  font-size: .97rem;
 }
+.community-shared .community-photo-caption { padding-top: 0; padding-bottom: .95rem; }
+.community-photo-caption strong { font-weight: 720; }
 
-.community-shared .community-post-actions {
-  padding: 2px 0 7px;
-  margin-left: -7px;
-}
+.community-shared .community-post-actions { padding: .2rem calc(var(--feed-gutter) - .55rem); gap: .12rem; }
+.community-shared .community-icon-button { color: var(--community-ink); min-width: 44px; min-height: 44px; }
+.community-shared .community-like[aria-pressed='true'] { color: #b32946; }
+:root[data-theme='dark'] .community-shared .community-like[aria-pressed='true'] { color: #ff8296; }
 
 .community-shared-empty {
-  padding: 18px 0 12px;
-  margin-top: 6px;
   border-top: 1px solid var(--community-line);
+  margin-inline: calc(-1 * var(--feed-gutter));
+}
+.community-empty-photos {
+  display: flex;
+  gap: 2px;
+  height: clamp(10rem, 52vw, 18rem);
+  background: var(--community-canvas);
+}
+.community-empty-photos img {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+}
+.community-empty-copy { padding: 1.1rem var(--feed-gutter) 1.3rem; }
+.community-empty-copy h3 { font-size: 1.24rem; letter-spacing: -.025em; }
+.community-empty-copy p { margin: .32rem 0 .65rem; color: var(--community-muted); line-height: 1.45; }
+.community-empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .85rem; }
+.community-empty-actions .community-primary { width: auto; min-height: 44px; border-radius: 999px; }
+.community-empty-actions .community-text-button { min-height: 44px; }
+
+.community-photo-picker img {
+  display: block;
+  width: 100%;
+  max-height: 13rem;
+  object-fit: contain;
+  background: var(--community-canvas);
+}
+.community-option {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  text-align: left;
+  min-height: 44px;
+  width: 100%;
+  padding: .52rem;
+  color: var(--community-ink);
+  border: 0;
+  border-radius: .6rem;
+  background: var(--community-canvas);
 }
 
-.community-shared-empty strong {
-  font-size: 1rem;
-}
-
-.community-shared-empty p {
-  margin: 4px 0 2px;
-  color: var(--community-muted);
-  font-size: .9375rem;
-  line-height: 1.45;
-}
 @media (max-width: 710px) {
   .community-timeline .community-post-grid { gap: .62rem; }
+  .community-shared .community-post-grid { gap: 0; }
   .community-timeline .community-post-header { min-height: 46px; }
 }

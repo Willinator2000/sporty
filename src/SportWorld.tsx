@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import {
-  ArrowRight, Building2, CalendarDays, ChevronRight, CircleDot, Dumbbell, Footprints, Gauge, Goal,
+  ArrowRight, ArrowUpRight, Building2, CalendarDays, ChevronRight, CircleDot, Dumbbell, Footprints, Gauge, Goal,
   Layers3, MapPin, MessageCircle, Mountain, ShoppingBag, Snowflake, Ticket, Trophy,
   UserRound, UsersRound, Waves, type LucideIcon,
 } from 'lucide-react'
@@ -36,13 +36,14 @@ const heroPhotos: Record<string, string> = {
   bjj: '/images/bjj-hero.webp',
 }
 
-export function SportWorld({ world, city, level, onAction, onLevel, compact = false }: {
+export function SportWorld({ world, city, level, onAction, onLevel, compact = false, openMatUrl }: {
   world: SportWorldConfig
   city: string
   level?: string
   onAction: (action: WorldAction) => void
   onLevel: () => void
   compact?: boolean
+  openMatUrl?: string
 }) {
   const heading = useId()
   const SportIcon = sportIcons[world.tone]
@@ -52,22 +53,28 @@ export function SportWorld({ world, city, level, onAction, onLevel, compact = fa
   const leadWithSpotlight = world.layout === 'academy' || world.layout === 'studio'
 
   if (compact) {
-    const secondaryAction = world.id === 'tennis' ? 'rankings' : world.id === 'bjj' ? 'clubs' : 'training'
+    const tennis = world.id === 'tennis'
+    const bjj = world.id === 'bjj'
+    const secondaryAction = tennis ? 'rankings' : bjj ? 'clubs' : 'training'
     const secondary = world.links.find((link) => link.action === secondaryAction)
-    return <section className="compact-sport" data-tone={world.tone} aria-labelledby={heading}>
+    const context = tennis ? 'Einzel · Doppel · Sand & Halle' : bjj ? 'Gi · No-Gi · Sparring' : world.eyebrow
+    return <section className="compact-sport" data-tone={world.tone} data-layout={world.layout} aria-labelledby={heading}>
       <div className="compact-sport-identity">
-        <div>
-          <p><MapPin size={14} aria-hidden="true" /> {city}</p>
+        {photo && <img className="compact-sport-photo" src={photo} alt="" decoding="async" />}
+        <div className="compact-sport-title">
+          <p><SportIcon size={13} aria-hidden="true" /> {city}</p>
           <h1 id={heading}>{world.title}</h1>
+          <p>{context}</p>
         </div>
         <button type="button" className="compact-sport-level" onClick={onLevel} aria-label={level ? `${level} bearbeiten` : world.levelLabel}>
-          <Gauge size={17} aria-hidden="true" />
-          {level ?? (world.id === 'bjj' ? 'Gürtel' : world.id === 'tennis' ? 'LK' : 'Niveau')}
+          <Gauge size={15} aria-hidden="true" />
+          {level ?? (bjj ? 'Gürtel' : tennis ? 'LK' : 'Niveau')}
         </button>
       </div>
       <div className="compact-sport-actions">
-        <button type="button" onClick={() => onAction(world.primary.action)}><PrimaryIcon size={17} aria-hidden="true" /> {world.primary.label}</button>
-        {secondary && <button type="button" onClick={() => onAction(secondary.action)}>{secondary.label}</button>}
+        {openMatUrl ? <a href={openMatUrl}>{world.primary.label}<ArrowUpRight size={15} aria-hidden="true" /></a>
+          : <button type="button" onClick={() => onAction(world.primary.action)}>{world.primary.label}<ArrowUpRight size={15} aria-hidden="true" /></button>}
+        {secondary && <button type="button" onClick={() => onAction(secondary.action)}>{tennis ? 'LK & Ranglisten' : secondary.label}</button>}
       </div>
     </section>
   }

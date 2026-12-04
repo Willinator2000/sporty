@@ -1,13 +1,13 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import {
-  ArrowLeft, CalendarDays, Check, CircleHelp,
+  ArrowLeft, CalendarDays, Check, ChevronDown, CircleHelp,
   Clapperboard, Compass, Flag, Globe, House, Layers, MapPin, MessageCircle,
-  Plus, Send, Shield, ShoppingBag, Trophy, UserRound, Users, X,
+  Plus, Send, Shield, ShoppingBag, SquarePlus, Trophy, UserRound, Users, X,
 } from 'lucide-react'
 import { AccountOptions, AccountPanel, useSportyAccount, type SportyAccount } from './Account'
 import { SportyMark, sportyIconUrl } from './Brand'
-import { Matches, resetCommunityAttachments, SportFeed, SportReminders } from './Community'
+import { Matches, resetCommunityAttachments, SportFeed, SportReminders, type ComposerMode } from './Community'
 import { Discover, type ExploreSection } from './Discover'
 import { AdminTerminal, Profile, baseLab, type LabSettings } from './Profile'
 import { SharedInbox, type MessagePeer } from './SharedInbox'
@@ -104,7 +104,7 @@ function Welcome({ proceed, auth }: { proceed: () => void; auth: SportyAccount }
       <div className="welcome-caption">
         <span className="welcome-tag"><SportyMark size={20} /> Sporty</span>
         <h1>Dein Sport.<br />Deine Leute.</h1>
-        <p>Plane dein Training, finde deine Community und bleib auf dem Laufenden.</p>
+        <p>Teile, was du spielst, und finde Leute, die deinen Sport lieben.</p>
       </div>
     </div>
     <div className="welcome-panel">
@@ -280,7 +280,7 @@ function SportSelector({ state, current, onSelect, onManage }: {
     </button>
     {state.sports.map((sport) => <button className="select-sport-row" key={sport} onClick={() => onSelect(sport)} aria-pressed={sport === current}>
       <SportyMark size={43} sport={isFeaturedSport(sport) ? sport : 'sporty'} />
-      <span><strong>{describeSport(sport).label}</strong><small>{state.primary === sport ? 'Priorisierte Sportart' : 'Sportwelt öffnen'}</small></span>
+      <span><strong>{describeSport(sport).label}</strong><small>{state.primary === sport ? 'Priorisierte Sportart' : sharedApp ? getSportWorld(sport).eyebrow : 'Sportwelt öffnen'}</small></span>
       {sport === current && <Check size={19} />}
     </button>)}
     <button className="btn secondary" onClick={onManage}><Plus size={17} /> Sportarten bearbeiten</button>
@@ -379,6 +379,7 @@ function App() {
   const [messagePeer, setMessagePeer] = useState<MessagePeer | null>(null)
   const [nudgeReady, setNudgeReady] = useState(false)
   const [waitingLevel, setWaitingLevel] = useState<Sport | null>(null)
+  const [composerMode, setComposerMode] = useState<ComposerMode | null>(null)
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch { /* Allows the demo to run without browser storage. */ }
@@ -410,8 +411,14 @@ function App() {
   function patch(values: Partial<SportyState>) { setState((previous) => ({ ...previous, ...values })) }
 
   function navigate(next: Tab) {
+    setComposerMode(null)
     setTab(next)
     window.scrollTo(0, 0)
+  }
+
+  function compose(mode: ComposerMode = 'photo') {
+    if (tab !== 'home') navigate('home')
+    setComposerMode(mode)
   }
 
   function switchSport(next: Sport | null) {
@@ -464,6 +471,7 @@ function App() {
     setSport(null)
     setModal(null)
     setTab('home')
+    setComposerMode(null)
     window.history.replaceState(null, '', location.pathname)
     window.scrollTo(0, 0)
   }
@@ -487,7 +495,8 @@ function App() {
   function worldAction(action: WorldAction) {
     switch (action) {
       case 'matches':
-        showMatches(active)
+        if (sharedApp && sport && !featured) compose('invitation')
+        else showMatches(active)
         return
       case 'feed':
         if (tab !== 'home') navigate('home')
@@ -509,12 +518,12 @@ function App() {
   const links = [
     { label: sharedApp ? 'Feed' : world?.nav.home ?? 'Home', Icon: House, value: 'home' },
     { label: sharedApp ? 'Runden' : world?.nav.matches ?? 'Mitspielen', Icon: Users, value: 'matches' },
-    { label: sharedApp ? (featured === 'bjj' ? 'BJJ' : world?.nav.home ?? 'Alle') : 'Sport wechseln', Icon: Layers, value: 'sport' },
+    { label: sharedApp ? (featured === 'bjj' ? 'BJJ' : world?.title ?? 'Alle') : 'Sport wechseln', Icon: Layers, value: 'sport' },
     { label: sharedApp ? 'Entdecken' : world?.nav.discover ?? 'Entdecken', Icon: Compass, value: 'discover' },
-    { label: world?.nav.profile ?? 'Profil', Icon: UserRound, value: 'profile' },
+    { label: sharedApp ? 'Profil' : world?.nav.profile ?? 'Profil', Icon: UserRound, value: 'profile' },
   ] as const
 
-  return <div className={sharedApp ? 'app app--shared' : 'app'} data-sport={sport ?? 'all'} data-world-tone={world?.tone} data-world-layout={world?.layout}>
+  return <div className={sharedApp ? 'app app--shared' : 'app'} data-page={tab} data-sport={sport ?? 'all'} data-world-tone={world?.tone} data-world-layout={world?.layout}>
     <header className="topbar">
       <div className="topbar-inner">
         <button className="brand-button" aria-label={world ? `${world.title} Startseite` : 'Sporty-Übersicht öffnen'} onClick={() => navigate('home')}>
@@ -523,32 +532,36 @@ function App() {
           </span> : <Wordmark size={sharedApp ? 29 : 34} />}
         </button>
         <div className="topbar-actions">
-          <button className="icon-button inbox-trigger" aria-label="Nachrichten öffnen" onClick={() => message('')}><MessageCircle size={22} /></button>
+          {sharedApp && <button className="icon-button compose-trigger" type="button" aria-label="Beitrag erstellen" aria-haspopup="dialog" onClick={() => compose()}><SquarePlus size={23} strokeWidth={1.7} /></button>}
+          <button className="icon-button inbox-trigger" type="button" aria-label="Nachrichten öffnen" aria-haspopup="dialog" onClick={() => message('')}><MessageCircle size={22} strokeWidth={1.7} /></button>
         </div>
       </div>
     </header>
     <div className="app-layout">
-      <nav className="navigation" aria-label="Hauptnavigation">
+      <nav className={sharedApp ? 'navigation glass-navigation' : 'navigation'} aria-label="Hauptnavigation">
         {links.map(({ value, label, Icon }) => <button key={value} className="nav-link" aria-current={tab === value ? 'page' : undefined}
           data-tab={value} aria-label={value === 'sport' ? 'Sport wechseln' : undefined}
+          aria-description={sharedApp && value === 'sport' ? `Aktuell: ${world?.title ?? 'Alle deine Sportarten'}` : undefined}
           aria-haspopup={value === 'sport' ? 'dialog' : undefined} aria-expanded={value === 'sport' ? modal === 'sports' : undefined}
           onClick={() => {
             if (value === 'sport') setModal('sports')
             else if (value === 'discover' && world) worldAction('bookings')
             else navigate(value)
           }}>
-          <Icon size={22} strokeWidth={tab === value ? 2.35 : 1.8} /><span>{label}</span>
+          <span className="nav-icon"><Icon size={22} strokeWidth={tab === value ? 2.15 : 1.75} /></span>
+          <span className="nav-label">{label}</span>
+          {sharedApp && value === 'sport' && <ChevronDown className="nav-sport-chevron" size={12} aria-hidden="true" />}
         </button>)}
-        <div className="desktop-nav-tail">
+        {!sharedApp && <div className="desktop-nav-tail">
           <button className="nav-link" onClick={() => setModal('guide')}><CircleHelp size={21} /><span>Kurzanleitung</span></button>
-            {!sharedApp && <span className="demo-indicator">Sporty-Prototyp</span>}
-        </div>
+          <span className="demo-indicator">Sporty-Prototyp</span>
+        </div>}
       </nav>
 
       <main className="main-column" id="main" onClickCapture={markInteraction}>
         {tab === 'home' && <>
           {sport && world ? <>
-            <SportWorld world={world} city={state.city} level={state.levels[sport]} onAction={worldAction} compact={sharedApp}
+            <SportWorld world={world} city={state.city} level={state.levels[sport]} onAction={worldAction} compact={sharedApp} openMatUrl={sharedApp && featured === 'bjj' ? roundUrl : undefined}
               onLevel={() => { setWaitingLevel(sport); setModal('level') }} />
             {showNudge && <div className="inline-prompt">
               <span className="prompt-icon"><House size={21} /></span>
@@ -556,13 +569,14 @@ function App() {
               <div className="prompt-actions"><button className="btn primary compact" onClick={() => patch({ defaultSport: sport })}>Festlegen</button>
                 <button className="btn plain compact" onClick={() => patch({ dismissed: [...state.dismissed, sport] })}>Nicht jetzt</button></div>
             </div>}
-          </> : sharedApp ? <h1 className="sr-only">Deine Sportwelt</h1>
+          </> : sharedApp ? <h1 className="sr-only">Dein Feed</h1>
             : <Overview state={state} onTraining={() => navigate('training')} onMatches={() => showMatches(active)} onExplore={explore} />}
           <div id="world-feed">
             <SportFeed key={`${sport ?? 'all'}:${auth.session?.account?.id ?? 'guest'}`} sport={active} sports={sport ? undefined : selectedSports} onNavigate={navigate} onMessage={message}
               onMatch={showMatches} onExplore={explore} initialFollowing={state.contacts} blocked={state.blocked}
               shared={sharedApp} onSharedMessage={sharedMessage}
-              showOverview={false} feedTitle={world ? `${world.nav.home} im Feed` : 'Feed'} />
+              composerMode={composerMode} onCompose={compose} onCloseComposer={() => setComposerMode(null)}
+              showOverview={false} feedTitle={world ? `${world.title} im Feed` : 'Feed'} />
           </div>
         </>}
         {tab === 'training' && <Training sports={selectedSports.map(describeSport)} initialSport={sport} />}
@@ -572,7 +586,7 @@ function App() {
             <h1 id="public-runden-title">{sport === 'bjj' ? 'Open Mats' : 'Spielrunden'}</h1>
             <p>{!sport || featured ? 'Organisiere Tennis oder BJJ in Berlin und teile deinen Termin per Link.' : 'Teile deine Einladung für diesen Sport direkt im Feed. Die Terminverwaltung unterstützt Tennis und BJJ in Berlin.'}</p>
           </div>
-          {!sport || featured ? <a className="btn primary" href={roundUrl}>Spielrunden öffnen</a> : <button className="btn primary" onClick={() => navigate('home')}>Zum Feed</button>}
+          {!sport || featured ? <a className="btn primary" href={roundUrl}>Spielrunden öffnen</a> : <button className="btn primary" onClick={() => compose('invitation')}>Einladung erstellen</button>}
         </section> : <>
           <Matches key={active} sport={active} onNavigate={navigate} onMessage={message} blocked={state.blocked}
             matchTitle={world?.nav.matches} matchDescription={world?.primary.action === 'matches' ? world.primary.detail : undefined} />
@@ -593,7 +607,7 @@ function App() {
         {tab === 'more' && <div className="launch-grid">{destinations.map(({ label, section: item, Icon }) => <button key={item} onClick={() => explore(item)}><Icon size={20} />{label}</button>)}</div>}
       </main>
 
-      <aside className="right-column">
+      {!sharedApp && <aside className="right-column">
         <div className="rail-card">
           <div className="rail-heading"><MapPin size={18} /><h2>{world?.nav.discover ?? 'Deine Region'}</h2></div>
           <strong>{state.city}</strong><p>{world?.primary.detail ?? 'Mitspieler, Orte und Veranstaltungen in der Nähe.'}</p>
@@ -601,12 +615,12 @@ function App() {
             {world?.primary.label ?? 'Orte ansehen'}
           </button>
         </div>
-        {!world && !sharedApp && <div className="rail-card">
+        {!world && <div className="rail-card">
           <div className="rail-heading"><Globe size={18} /><h2>Außerhalb deiner Stadt</h2></div>
           <div className="rail-cities"><span>Barcelona</span><span>São Paulo</span><span>London</span></div>
           <p>Beispielinhalte aus weiteren Regionen.</p>
         </div>}
-      </aside>
+      </aside>}
     </div>
 
     {!sharedApp && <SportReminders />}
