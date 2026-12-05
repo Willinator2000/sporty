@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
-  CalendarDays, Check, Clock3, Copy, Download, MapPin, Smartphone, Users, X,
+  CalendarDays, ChevronDown, Clock3, Copy, Download, MapPin, Smartphone, Users, X,
 } from 'lucide-react'
 import {
   api, berlinInput, costLabel, dateLabel, downloadCalendar, errorMessage, googleCalendar,
@@ -10,6 +10,7 @@ import {
   type Dashboard, type Group, type GroupView, type Participation, type Round, type RoundView, type Sport,
 } from './data'
 import './styles.css'
+import { ParticipationPanel } from './ParticipationPanel'
 
 type InstallEvent = Event & {
   prompt: () => Promise<void>
@@ -108,6 +109,11 @@ function RequestBadge({ status, cancelled = false }: { status: Participation['st
 function RoundForm({ group, previous, initialSport = 'tennis' }: { group?: Group; previous?: Round; initialSport?: Sport }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sport, setSport] = useState(group?.sport ?? initialSport)
+  const [duration, setDuration] = useState(String(previous?.durationMinutes ?? 90))
+  const [cost, setCost] = useState(String((previous?.costCents ?? 0) / 100))
+  const title = sport === 'bjj' ? 'BJJ-Runde' : 'Tennisrunde'
+  const costSummary = cost === '' ? 'Kosten offen' : costLabel(Math.round(Number(cost) * 100))
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -118,11 +124,11 @@ function RoundForm({ group, previous, initialSport = 'tennis' }: { group?: Group
     setError('')
     try {
       const round = {
-        venue: value('venue'), address: value('address'), level: value('level'),
+        venue: value('venue'), address: value('address'), level: value('level') || 'Niveau nach Absprache',
         startsAt: parseBerlinInput(value('startsAt')), durationMinutes: Number(value('durationMinutes')),
         capacity: Number(value('capacity')), costCents: Math.round(Number(value('cost')) * 100),
       }
-      const data = group ? round : { ...round, title: value('title'), hostName: value('hostName'), sport: value('sport') }
+      const data = group ? round : { ...round, title: value('title') || title, hostName: value('hostName'), sport }
       const result = await api<{ roundId: string }>(group ? '/groups/' + encodeURIComponent(group.id) + '/rounds' : '/groups', { method: 'POST', data })
       window.location.assign(roundHref(result.roundId))
     } catch (reason) {
@@ -132,28 +138,46 @@ function RoundForm({ group, previous, initialSport = 'tennis' }: { group?: Group
   }
 
   return <form className="round-form" onSubmit={submit}>
-    <fieldset disabled={busy}>
-      {!group && <>
-        <label>Titel der Runde<input name="title" type="text" required minLength={3} maxLength={80} placeholder="Feierabend-Doppel" /></label>
-        <div className="form-grid">
-          <label>Dein Anzeigename<input name="hostName" type="text" required minLength={2} maxLength={40} autoComplete="nickname" /></label>
-          <label>Sportart<select name="sport" defaultValue={initialSport}><option value="tennis">Tennis</option><option value="bjj">Brazilian Jiu-Jitsu</option></select></label>
-        </div>
-      </>}
-      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} placeholder="Name des Vereins, Platzes oder Gyms" defaultValue={previous?.venue} /></label>
+    <fieldset className="round-form-section" disabled={busy}>
+      <legend>Termin und Ort</legend>
+      {!group && <label>Sportart<span className="round-sport-select">
+        <select name="sport" value={sport} onChange={event => setSport(event.target.value as Sport)}>
+          <option value="tennis">Tennis</option><option value="bjj">Brazilian Jiu-Jitsu</option>
+        </select><ChevronDown size={18} aria-hidden="true" />
+      </span></label>}
+      <label>Start in Berliner Zeit<input name="startsAt" type="datetime-local" required min={berlinInput(new Date())}
+        max={berlinInput(new Date(Date.now() + 366 * 86_400_000))} /></label>
+      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} placeholder={sport === 'bjj' ? 'Name des Gyms oder Dojos' : 'Name des Vereins oder Tennisplatzes'} defaultValue={previous?.venue} /></label>
       <label>Adresse der Sportstätte<input name="address" type="text" required minLength={3} maxLength={160} placeholder="Straße, Hausnummer, Berlin" defaultValue={previous?.address} /></label>
-      <label>Spielniveau oder Gürtel<input name="level" type="text" required minLength={2} maxLength={60} placeholder="Anfänger, LK 14–20 oder Weißgurt" defaultValue={previous?.level} /></label>
-      <div className="form-grid time-grid">
-        <label>Start in Berliner Zeit<input name="startsAt" type="datetime-local" required min={berlinInput(new Date())}
-          max={berlinInput(new Date(Date.now() + 366 * 86_400_000))} /></label>
-        <label>Dauer in Minuten<input name="durationMinutes" type="number" min={15} max={360} step={1} required defaultValue={previous?.durationMinutes ?? 90} /></label>
-        <label>Freie Plätze<input name="capacity" type="number" min={1} max={40} step={1} required defaultValue={previous?.capacity ?? 2} /></label>
-        <label>Kosten pro Person in €<input name="cost" type="number" min={0} max={1000} step="0.01" inputMode="decimal" required defaultValue={previous ? previous.costCents / 100 : 0} /></label>
+    </fieldset>
+    <fieldset className="round-form-section" disabled={busy}>
+      <legend>Einladung</legend>
+      <div className={group ? undefined : 'form-grid round-invite-fields'}>
+        {!group && <label>Dein Anzeigename<input name="hostName" type="text" required minLength={2} maxLength={40} autoComplete="nickname" /></label>}
+        <label>Plätze für Gäste<input name="capacity" type="number" inputMode="numeric" min={1} max={40} step={1} required defaultValue={previous?.capacity ?? 2} /></label>
       </div>
     </fieldset>
+    <details className="round-form-options" onInvalidCapture={event => {
+      if (event.currentTarget.open) return
+      event.currentTarget.open = true
+      const field = event.target
+      if (field instanceof HTMLInputElement && field.form?.querySelector('input:invalid, select:invalid') === field) {
+        window.requestAnimationFrame(() => { field.focus(); field.reportValidity() })
+      }
+    }}>
+      <summary><span>Weitere Angaben<small>{duration ? `${duration} Min.` : 'Dauer offen'} · {costSummary}</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
+      <fieldset disabled={busy} aria-label="Weitere Angaben zur Runde">
+        {!group && <label>Titel der Runde<input name="title" type="text" minLength={3} maxLength={80} placeholder={title} /></label>}
+        <label>Spielniveau oder Gürtel<input name="level" type="text" minLength={2} maxLength={60} placeholder={sport === 'bjj' ? 'z. B. Weiß- und Blaugurt' : 'z. B. Anfänger oder LK 18–23'} defaultValue={previous?.level} /></label>
+        <div className="form-grid round-option-numbers">
+          <label>Dauer in Minuten<input name="durationMinutes" type="number" inputMode="numeric" min={15} max={360} step={1} required value={duration} onChange={event => setDuration(event.target.value)} /></label>
+          <label>Kosten pro Person in €<input name="cost" type="number" min={0} max={1000} step="0.01" inputMode="decimal" required value={cost} onChange={event => setCost(event.target.value)} /></label>
+        </div>
+      </fieldset>
+    </details>
     {error && <Alert>{error}</Alert>}
     <button type="submit" className="button primary" disabled={busy}>{busy ? 'Wird gespeichert …' : group ? 'Termin einstellen' : 'Runde erstellen'}</button>
-    <p className="fine-print">Wer deinen Einladungslink hat, sieht den Termin und deinen Anzeigenamen. Verwalte die Runde in diesem Browser.</p>
+    <p className="fine-print">Teile den Einladungslink mit deiner Gruppe. Wer den Link hat, sieht den Termin und deinen Anzeigenamen. Verwalte die Runde im selben Browser.</p>
   </form>
 }
 
@@ -185,21 +209,10 @@ function Home() {
     if (window.location.hash === '#meine-runden') document.getElementById('meine-runden')?.scrollIntoView()
   }, [])
   return <>
-    <section className="hero">
-      <div className="hero-copy">
-        <p className="location"><MapPin size={16} aria-hidden="true" /> Berlin</p>
-        <h1>Deine nächste<br className="hero-break" /> Sportrunde.</h1>
-        <p className="hero-text">Verabrede ein Tennis-Doppel oder eine Open Mat. Teile den Termin und sieh, wer mitspielt.</p>
-        <a className="button primary" href="#runde-erstellen">Runde erstellen</a>
-        <p><a className="text-link" href="/">Feed & Sportwelten entdecken</a></p>
-      </div>
-      <div className="hero-image"><img src={isBjj ? '/sporty-bjj.webp' : '/sporty-tennis.webp'} alt="" fetchPriority="high" /></div>
-    </section>
     <div className="home-grid">
       <section className="card create-card" id="runde-erstellen" aria-labelledby="runde-erstellen-titel">
-        <div className="section-icon"><Users size={23} aria-hidden="true" /></div>
-        <h2 id="runde-erstellen-titel">Runde anlegen</h2>
-        <p className="muted">Trag einen vereinbarten Ort und Termin ein. Danach bekommst du den Link für deine Gruppe.</p>
+        <h1 id="runde-erstellen-titel">Runde erstellen</h1>
+        <p className="muted">Trag den vereinbarten Termin ein und lade deine Gruppe per Link ein.</p>
         <RoundForm initialSport={isBjj ? 'bjj' : 'tennis'} />
       </section>
       <MyRounds />
@@ -315,47 +328,27 @@ function RoundPage({ id }: { id: string }) {
 
   if (loading) return <p className="load-card" role="status">Runde wird geladen …</p>
   if (!data) return <><BackLink href="/mitspielen">Zu den Spielrunden</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
-  const { group, round, isHost, myRequest, requests, nextRound } = data
-  const cancelled = round.state === 'cancelled'
+  const { group, round, isHost, myRequest, nextRound } = data
   const upcoming = isUpcoming(round)
-  const pending = requests.filter(request => request.status === 'pending')
-  const otherRequests = requests.filter(request => request.status !== 'pending')
 
   const requestAction = (requestId: string, decision: 'accept' | 'decline' | 'withdraw') =>
     action('/requests/' + encodeURIComponent(requestId), 'PATCH', { action: decision })
 
   return <div className="internal">
     <BackLink href={groupHref(group.id)}>Zur Gruppe</BackLink>
-    <header className="page-intro">
+    <header className="page-intro round-intro">
       <p className="location">{sportName[group.sport]} · Berlin</p>
       <h1>{group.title}</h1>
-      <div className="intro-meta"><span>Organisiert von {group.hostName}</span>
-        {cancelled ? <Badge tone="negative">Runde abgesagt</Badge>
-          : upcoming ? <Badge tone={round.openSpots > 0 ? 'positive' : 'neutral'}>{round.openSpots === 1 ? '1 Platz frei' : round.openSpots ? `${round.openSpots} Plätze frei` : 'Ausgebucht'}</Badge>
-          : <Badge>Termin vergangen</Badge>}
-      </div>
+      <p className="round-intro-time"><CalendarDays size={16} aria-hidden="true" /> <time dateTime={round.startsAt}>{dateLabel(round.startsAt)} · {timeLabel(round.startsAt)}</time></p>
+      <p className="round-intro-host">{round.venue} · organisiert von {group.hostName}</p>
     </header>
     {error && <Alert>{error}</Alert>}
-    <div className="detail-grid">
-      <section className="card appointment">
-        <h2>Zur Runde</h2>
-        <RoundDetails group={group} round={round} />
-        {isHost && <><ShareLink id={round.id} />{upcoming && <CalendarLinks group={group} round={round} />}</>}
-      </section>
-      <section className="card participation">
-        <h2>{isHost ? 'Anfragen verwalten' : 'Deine Teilnahme'}</h2>
-        {actionError && <Alert>{actionError}</Alert>}
+    <div className="detail-grid round-detail-grid">
+      <ParticipationPanel data={data} busy={busy} error={actionError}
+        invite={isHost && upcoming ? <ShareLink id={round.id} /> : undefined}
+        onRequest={name => void action('/requests', 'POST', { name })}
+        onDecision={(requestId, decision) => void requestAction(requestId, decision)}>
         {isHost ? <>
-          <p className="muted">{pending.length === 1 ? '1 offene Anfrage' : pending.length ? `${pending.length} offene Anfragen` : 'Hier erscheinen die Anfragen über deinen Einladungslink.'}</p>
-          {requests.length > 0 && <div className="participants">
-            {[...pending, ...otherRequests].map(request => <div key={request.id} className="participant">
-              <div className="participant-name"><strong>{request.name}</strong><RequestBadge status={request.status} cancelled={cancelled} /></div>
-              {upcoming && request.status === 'pending' && <div className="row-actions">
-                <button className="button primary small" disabled={busy || round.openSpots === 0} type="button" onClick={() => void requestAction(request.id, 'accept')}><Check size={17} aria-hidden="true" /> Zusagen</button>
-                <button className="button secondary small" disabled={busy} type="button" onClick={() => void requestAction(request.id, 'decline')}>Ablehnen</button>
-              </div>}
-            </div>)}
-          </div>}
           <a className="button secondary" href={groupHref(group.id) + '#neuer-termin'}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
           {upcoming && <div className="cancel-row">
             {confirmCancel ? <><p className="muted">Sagst du die Runde ab, sehen alle Teilnehmer den aktualisierten Status.</p>
@@ -364,27 +357,13 @@ function RoundPage({ id }: { id: string }) {
                 <button className="button secondary small" type="button" disabled={busy} onClick={() => setConfirmCancel(false)}>Zurück</button>
               </div></> : <button className="text-button" type="button" disabled={busy} onClick={() => setConfirmCancel(true)}>Runde absagen</button>}
           </div>}
-        </> : <>
-          {myRequest && <div className="request-state" role="status">
-            <RequestBadge status={myRequest.status} cancelled={cancelled} />
-            {upcoming && myRequest.status === 'pending' && <p>Der Gastgeber sieht deine Anfrage und kann dir hier zusagen.</p>}
-            {upcoming && myRequest.status === 'accepted' && <p>Dein Platz ist bestätigt. Wir sehen uns beim Sport.</p>}
-            {upcoming && myRequest.status === 'declined' && <p>Der Gastgeber hat deine Anfrage abgelehnt.</p>}
-            {upcoming && myRequest.status === 'withdrawn' && <p>Du hast deine Teilnahme zurückgezogen.</p>}
-          </div>}
-          {!myRequest && !upcoming && <p className="muted">{cancelled ? 'Der Gastgeber hat den Termin abgesagt.' : 'Dieser Termin ist bereits vorbei.'}</p>}
-          {upcoming && (!myRequest || myRequest.status === 'withdrawn') && (round.openSpots > 0 ? <form className="guest-form" onSubmit={event => {
-            event.preventDefault()
-            const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
-            void action('/requests', 'POST', { name })
-          }}>
-            <label>Dein Anzeigename<input name="name" minLength={2} maxLength={40} autoComplete="nickname" required defaultValue={myRequest?.name} /></label>
-            <button type="submit" className="button primary" disabled={busy}>{busy ? 'Wird gesendet …' : 'Platz anfragen'}</button>
-            <p className="fine-print">Den Namen sieht der Gastgeber. Öffne diesen Link später im selben Browser, um die Antwort zu sehen.</p>
-          </form> : <p className="muted">Diese Runde ist voll.</p>)}
-          {upcoming && myRequest?.status === 'accepted' && <CalendarLinks group={group} round={round} />}
-          {upcoming && myRequest && (myRequest.status === 'pending' || myRequest.status === 'accepted') && <button className="text-button" type="button" disabled={busy} onClick={() => void requestAction(myRequest.id, 'withdraw')}>Teilnahme zurückziehen</button>}
-        </>}
+        </> : upcoming && myRequest?.status === 'accepted' && <CalendarLinks group={group} round={round} />}
+      </ParticipationPanel>
+      <section className="card appointment">
+        <h2>Zur Runde</h2>
+        <RoundDetails group={group} round={round} />
+        {isHost && !upcoming && <ShareLink id={round.id} />}
+        {isHost && upcoming && <CalendarLinks group={group} round={round} />}
       </section>
     </div>
     <section className="card next-card">

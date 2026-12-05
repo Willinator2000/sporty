@@ -32,7 +32,7 @@ export type Dashboard = {
 
 export const sportName: Record<Sport, string> = { tennis: 'Tennis', bjj: 'Brazilian Jiu-Jitsu' }
 export const requestLabel: Record<Participation['status'], string> = {
-  pending: 'Angefragt', accepted: 'Zugesagt', declined: 'Abgelehnt', withdrawn: 'Zurückgezogen',
+  pending: 'Anfrage offen', accepted: 'Dabei', declined: 'Abgelehnt', withdrawn: 'Zurückgezogen',
 }
 
 export class RequestError extends Error {

@@ -1,0 +1,56 @@
+.participation-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.participation-summary > svg { margin-top: 1px; }
+.participation-summary p { display: grid; gap: 3px; }
+.participation-summary strong { font-size: 1.07rem; line-height: 1.28; }
+.participation-summary span { font-size: .9rem; line-height: 1.4; }
+.participation-summary.is-positive { color: #175035; background: #e8f4e3; border-color: #c9e6c1; }
+.participation-summary.is-waiting { color: #5a410f; background: #f9edcc; border-color: #eddcaa; }
+.participation-summary.is-negative { color: #782421; background: #fae4e0; border-color: #efd0c9; }
+
+.participation-group, .participation-history { margin-top: 17px; }
+.participation-group h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.participation-group h3 + .fine-print { margin-top: 4px; }
+.participation-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  color: #5a410f;
+  background: #f9edcc;
+  font-size: .82rem;
+}
+.participation-list { display: grid; gap: 6px; list-style: none; margin: 7px 0 0; padding: 0; }
+.participation-person {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.participation-person.is-confirmed > svg { color: #22734b; }
+.participation-person strong, .participation-closed-person strong { overflow-wrap: anywhere; }
+.participation-person .row-actions { grid-column: 2; }
+.participation-history summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 660;
+}
+.participation-history summary:focus-visible { outline: 3px solid #3b845f; outline-offset: 3px; }
+.participation-closed-person { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
