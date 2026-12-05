@@ -1,0 +1,45 @@
+.rounds-overview { display: grid; gap: 1.15rem; min-width: 0; }
+.rounds-overview-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem .9rem; }
+.rounds-overview-heading h1 { font-size: clamp(1.7rem, 5vw, 2.15rem); letter-spacing: -.05em; line-height: 1.08; }
+.rounds-overview-heading p { margin-top: .2rem; color: var(--muted); font-size: .9rem; }
+.rounds-overview-heading .btn, .rounds-overview-fallback .btn, .rounds-overview-message .btn { min-height: 44px; }
+.rounds-overview-section h2 { font-size: 1.08rem; letter-spacing: -.02em; }
+.rounds-overview-section ul { padding: 0; margin: .45rem 0 0; list-style: none; }
+.rounds-overview-section li { border-top: 1px solid var(--line); }
+.rounds-overview-section li:last-child { border-bottom: 1px solid var(--line); }
+.rounds-overview-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  padding: .8rem 0;
+  min-height: 44px;
+  text-decoration: none;
+}
+.rounds-overview-row > svg { color: var(--muted); }
+.rounds-overview-row:hover strong { text-decoration: underline; text-underline-offset: .15em; }
+.rounds-overview-row-copy { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.rounds-overview-row-copy > span:not(.rounds-overview-status, .rounds-overview-statuses) { color: var(--muted); font-size: .87rem; line-height: 1.4; }
+.rounds-overview-statuses { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin-top: .22rem; }
+.rounds-overview-count { color: var(--muted); font-size: .82rem; font-weight: 630; }
+.rounds-overview-status {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 26px;
+  margin-top: .12rem;
+  padding: .19rem .52rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 680;
+  color: var(--muted);
+  background: var(--subtle);
+}
+.rounds-overview-statuses > .rounds-overview-status { margin-top: 0; }
+.rounds-overview-status[data-tone='waiting'] { color: #513916; background: #faedce; }
+.rounds-overview-status[data-tone='confirmed'] { color: #15533d; background: #dcefe1; }
+.rounds-overview-status[data-tone='cancelled'] { color: #812c30; background: #fae7e5; }
+.rounds-overview-message { color: var(--muted); font-size: .91rem; line-height: 1.5; }
+.rounds-overview-section > .rounds-overview-message { margin-top: .33rem; }
+.rounds-overview-fallback { display: grid; justify-items: start; gap: .55rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.rounds-overview-fallback p { color: var(--muted); line-height: 1.5; }

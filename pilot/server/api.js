@@ -61,18 +61,29 @@ const roundForViewer = (row, now) => ({
 
 const acceptedCount = `(SELECT count(*) FROM pilot_requests q WHERE q.round_id = r.id AND q.status = 'accepted')`
 
-async function myActivity(db, hash) {
+async function myActivity(db, hash, now) {
   if (!hash) return { groups: [], requests: [] }
   const [groups, requests] = await Promise.all([
-    all(db, 'SELECT id, title, host_name, sport FROM pilot_groups WHERE owner_hash = ? ORDER BY created_at DESC LIMIT 100', hash),
-    all(db, `SELECT x.id, x.name, x.status, r.id AS round_id, r.starts_at, r.state, g.title
+    all(db, `SELECT r.*, g.id AS owned_group_id, g.title, g.host_name, g.sport, ${acceptedCount} AS accepted,
+      (SELECT count(*) FROM pilot_requests q WHERE q.round_id = r.id AND q.status = 'pending') AS pending
+      FROM pilot_groups g LEFT JOIN pilot_rounds r ON r.id = (
+        SELECT candidate.id FROM pilot_rounds candidate WHERE candidate.group_id = g.id
+          AND candidate.state = 'scheduled' AND candidate.starts_at > ?
+        ORDER BY candidate.starts_at LIMIT 1
+      )
+      WHERE g.owner_hash = ? ORDER BY g.created_at DESC LIMIT 100`, now, hash),
+    all(db, `SELECT x.id, x.name, x.status, r.id AS round_id, r.starts_at, r.state, r.venue, g.title, g.sport
       FROM pilot_requests x JOIN pilot_rounds r ON x.round_id = r.id JOIN pilot_groups g ON r.group_id = g.id
       WHERE x.visitor_hash = ? ORDER BY r.starts_at DESC LIMIT 100`, hash),
   ])
   return {
-    groups: groups.map(groupForViewer),
+    groups: groups.map((row) => ({
+      ...groupForViewer({ ...row, id: row.owned_group_id }),
+      nextRound: row.id ? { ...roundForViewer(row, now), pendingCount: row.pending, confirmedCount: row.accepted } : null,
+    })),
     requests: requests.map((row) => ({
       ...requestForViewer(row), roundId: row.round_id, groupTitle: row.title, startsAt: row.starts_at, roundState: row.state,
+      sport: row.sport, venue: row.venue,
     })),
   }
 }
@@ -236,7 +247,7 @@ export async function handleApi(request, env) {
 
     if (method === 'GET') {
       const { hash } = await session(request, url)
-      if (segments.length === 1 && resource === 'me') return json(await myActivity(db, hash))
+      if (segments.length === 1 && resource === 'me') return json(await myActivity(db, hash, now))
       if (segments.length === 2 && idPattern.test(id)) {
         if (resource === 'groups') return json(await groupPage(db, id, hash, now))
         if (resource === 'rounds') return json(await roundPage(db, id, hash, now))

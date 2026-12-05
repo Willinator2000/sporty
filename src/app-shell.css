@@ -298,19 +298,6 @@
 }
 .app--shared .sport-selector > .btn { margin-top: .6rem; }
 
-.app--shared .public-round-entry {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  padding: 1rem;
-  margin: 0;
-  gap: .7rem;
-}
-
-.app--shared .public-round-entry h1 { font-size: 1.65rem; }
-.app--shared .public-round-entry p { max-width: 36rem; font-size: 1rem; line-height: 1.45; }
-.app--shared .public-round-entry .btn { grid-column: 2; justify-self: start; }
-
 .shared-inbox { display: grid; gap: .75rem; min-width: 0; }
 .shared-inbox-peer { display: flex; align-items: center; gap: .65rem; }
 .shared-inbox-avatar {

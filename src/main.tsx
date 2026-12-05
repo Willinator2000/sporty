@@ -6,10 +6,12 @@ import {
   Plus, Send, Shield, ShoppingBag, SquarePlus, Trophy, UserRound, Users, X,
 } from 'lucide-react'
 import { AccountOptions, AccountPanel, useSportyAccount, type SportyAccount } from './Account'
+import { roundsOverviewHash } from '../pilot/src/data'
 import { SportyMark, sportyIconUrl } from './Brand'
 import { Matches, resetCommunityAttachments, SportFeed, SportReminders, type ComposerMode } from './Community'
 import { Discover, type ExploreSection } from './Discover'
 import { AdminTerminal, Profile, baseLab, type LabSettings } from './Profile'
+import { RoundsOverview } from './RoundsOverview'
 import { SharedInbox, type MessagePeer } from './SharedInbox'
 import { SharedMatch, hasConnection as sharedMatchAvailable } from './SharedMatch'
 import { SportCatalog } from './SportCatalog'
@@ -369,8 +371,12 @@ function Inbox({ state, target, onTarget, onChange }: {
 function App() {
   const [state, setState] = useState(readState)
   const auth = useSportyAccount(Boolean(publicRoundsPath))
-  const [sport, setSport] = useState<Sport | null>(() => state.defaultSport && state.sports.includes(state.defaultSport) ? state.defaultSport : null)
-  const [tab, setTab] = useState<Tab>(() => state.complete && auth.outcome ? 'profile' : 'home')
+  const openRounds = sharedApp && location.hash === roundsOverviewHash
+  const linkedSport = new URLSearchParams(location.search).get('rundensport')
+  const roundScope = linkedSport && state.sports.includes(linkedSport) ? linkedSport : null
+  const [sport, setSport] = useState<Sport | null>(() => openRounds ? roundScope
+    : state.defaultSport && state.sports.includes(state.defaultSport) ? state.defaultSport : null)
+  const [tab, setTab] = useState<Tab>(() => state.complete && auth.outcome ? 'profile' : openRounds ? 'matches' : 'home')
   const [section, setSection] = useState<ExploreSection>('bookings')
   const [exploreCity, setExploreCity] = useState<string | null>(null)
   const [clubFilter, setClubFilter] = useState(false)
@@ -410,9 +416,16 @@ function App() {
 
   function patch(values: Partial<SportyState>) { setState((previous) => ({ ...previous, ...values })) }
 
-  function navigate(next: Tab) {
+  function navigate(next: Tab, scope = sport) {
     setComposerMode(null)
     setTab(next)
+    if (sharedApp && (next === 'matches' || location.hash === roundsOverviewHash)) {
+      const url = new URL(location.href)
+      url.hash = next === 'matches' ? roundsOverviewHash : ''
+      if (next === 'matches' && scope) url.searchParams.set('rundensport', scope)
+      else url.searchParams.delete('rundensport')
+      history.replaceState(null, '', url.href)
+    }
     window.scrollTo(0, 0)
   }
 
@@ -421,10 +434,10 @@ function App() {
     setComposerMode(mode)
   }
 
-  function switchSport(next: Sport | null) {
+  function switchSport(next: Sport | null, landing: Tab = 'home') {
     setSport(next)
     setModal(null)
-    navigate('home')
+    navigate(landing, next)
   }
 
   function explore(next: ExploreSection, city?: string, clubs = false) {
@@ -478,7 +491,7 @@ function App() {
 
   if (!state.complete) return <Onboarding state={state} auth={auth} onChange={patch} onComplete={() => {
     patch({ complete: true })
-    switchSport(state.sports.length === 1 ? state.sports[0] : null)
+    switchSport(openRounds ? roundScope : state.sports.length === 1 ? state.sports[0] : null, openRounds ? 'matches' : 'home')
   }} />
 
   const selectedSports = state.primary && state.sports.includes(state.primary)
@@ -490,7 +503,7 @@ function App() {
 
   function showMatches(selected: Sport) {
     if (selected !== active) setSport(selected)
-    navigate('matches')
+    navigate('matches', selected === active ? sport : selected)
   }
   function worldAction(action: WorldAction) {
     switch (action) {
@@ -580,14 +593,7 @@ function App() {
           </div>
         </>}
         {tab === 'training' && <Training sports={selectedSports.map(describeSport)} initialSport={sport} />}
-        {tab === 'matches' && (sharedApp ? <section className="public-round-entry" aria-labelledby="public-runden-title">
-          <CalendarDays size={26} strokeWidth={1.6} aria-hidden="true" />
-          <div>
-            <h1 id="public-runden-title">{sport === 'bjj' ? 'Open Mats' : 'Spielrunden'}</h1>
-            <p>{!sport || featured ? 'Organisiere Tennis oder BJJ in Berlin und teile deinen Termin per Link.' : 'Teile deine Einladung für diesen Sport direkt im Feed. Die Terminverwaltung unterstützt Tennis und BJJ in Berlin.'}</p>
-          </div>
-          {!sport || featured ? <a className="btn primary" href={roundUrl}>Spielrunden öffnen</a> : <button className="btn primary" onClick={() => compose('invitation')}>Einladung erstellen</button>}
-        </section> : <>
+        {tab === 'matches' && (sharedApp ? <RoundsOverview sport={sport} createHref={roundUrl ?? '/mitspielen'} onInvite={() => compose('invitation')} /> : <>
           <Matches key={active} sport={active} onNavigate={navigate} onMessage={message} blocked={state.blocked}
             matchTitle={world?.nav.matches} matchDescription={world?.primary.action === 'matches' ? world.primary.detail : undefined} />
           {active === 'tennis' && sharedMatchAvailable && <a className="btn secondary compact shared-match-entry" href="?shared-match=1">Privates Testmatch mit Chat</a>}

@@ -294,6 +294,50 @@ test('public link previews the round and requests stay private across independen
   assert.deepEqual((await outsider('/api/me')).data, { groups: [], requests: [] })
 })
 
+test('my activity shows the next active hosted round and private participation status', async (t) => {
+  const { host, partner, secondPartner, outsider, groupPath, roundPath, created } = await setupRound(t)
+  const bjj = await outsider('/api/groups', {
+    method: 'POST',
+    body: { ...roundFields(3), title: 'Freitag Open Mat', hostName: 'Jo', sport: 'bjj', venue: 'Matte in Berlin' },
+  })
+  assert.equal(bjj.ok, true, JSON.stringify(bjj.data))
+  const next = await host(`${groupPath}/rounds`, { method: 'POST', body: roundFields(4) })
+  assert.equal(next.ok, true, JSON.stringify(next.data))
+  const accepted = await requestPlace(partner, roundPath, 'Lina')
+  assert.equal(accepted.ok, true, JSON.stringify(accepted.data))
+  assert.equal((await requestPlace(secondPartner, roundPath, 'Kaya')).ok, true)
+  assert.equal((await updateRequest(host, roundPath, accepted.data.requestId, 'accept')).ok, true)
+  assert.equal((await requestPlace(partner, `/api/rounds/${bjj.data.roundId}`, 'Lina')).ok, true)
+
+  const hostActivity = (await host('/api/me')).data
+  assert.deepEqual(hostActivity.groups.map(({ id }) => id), [created.data.groupId])
+  const firstRound = hostActivity.groups[0].nextRound
+  assert.equal(firstRound.id, created.data.roundId)
+  assert.equal(firstRound.confirmedCount, 1)
+  assert.equal(firstRound.pendingCount, 1)
+  assert.equal(firstRound.openSpots, 0)
+  assert.deepEqual(hostActivity.requests, [])
+  assert.doesNotMatch(JSON.stringify(hostActivity), /Lina|Kaya/)
+
+  const guestActivity = (await partner('/api/me')).data
+  assert.deepEqual(guestActivity.groups, [])
+  assert.deepEqual(guestActivity.requests.map(({ sport, status, venue }) => ({ sport, status, venue })), [
+    { sport: 'bjj', status: 'pending', venue: 'Matte in Berlin' },
+    { sport: 'tennis', status: 'accepted', venue: 'Tennispark' },
+  ])
+  assert.doesNotMatch(JSON.stringify(guestActivity), /Kaya|pendingCount|confirmedCount/)
+  const otherHostActivity = (await outsider('/api/me')).data
+  assert.deepEqual(otherHostActivity.groups.map(({ id }) => id), [bjj.data.groupId])
+
+  assert.equal((await host(`${roundPath}/cancel`, { method: 'POST', body: {} })).ok, true)
+  const afterCancellation = (await host('/api/me')).data.groups[0].nextRound
+  assert.equal(afterCancellation.id, next.data.roundId)
+  assert.equal(afterCancellation.confirmedCount, 0)
+  assert.equal(afterCancellation.pendingCount, 0)
+  assert.equal((await host(`/api/rounds/${next.data.roundId}/cancel`, { method: 'POST', body: {} })).ok, true)
+  assert.equal((await host('/api/me')).data.groups[0].nextRound, null)
+})
+
 test('public and guest sessions cannot approve, cancel, or schedule a round for the host', async (t) => {
   const { host, partner, secondPartner, outsider, groupPath, roundPath } = await setupRound(t)
   const joined = await requestPlace(partner, roundPath, 'Lina')

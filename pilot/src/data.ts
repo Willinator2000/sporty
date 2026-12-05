@@ -26,8 +26,15 @@ export type RoundView = {
 }
 export type GroupView = { group: Group; isHost: boolean; rounds: Round[] }
 export type Dashboard = {
-  groups: Group[]
-  requests: Array<Participation & { roundId: string; groupTitle: string; startsAt: string; roundState: Round['state'] }>
+  groups: Array<Group & { nextRound: (Round & { pendingCount: number; confirmedCount: number }) | null }>
+  requests: Array<Participation & {
+    roundId: string
+    groupTitle: string
+    startsAt: string
+    roundState: Round['state']
+    sport: Sport
+    venue: string
+  }>
 }
 
 export const sportName: Record<Sport, string> = { tennis: 'Tennis', bjj: 'Brazilian Jiu-Jitsu' }
@@ -138,6 +145,15 @@ export function parseBerlinInput(value: string) {
 
 export const roundHref = (id: string) => '/r/' + encodeURIComponent(id)
 export const groupHref = (id: string) => '/g/' + encodeURIComponent(id)
+export const roundsOverviewHash = '#runden'
+
+export function withRoundsReturn(href: string, sport: string | null) {
+  const url = new URL(href, window.location.origin)
+  url.searchParams.set('von', 'runden')
+  if (sport) url.searchParams.set('rundensport', sport)
+  return url.pathname + url.search + url.hash
+}
+
 export const isUpcoming = (round: Round) => round.state === 'scheduled' && Date.parse(round.startsAt) > Date.now()
 
 const calendarDate = (date: Date) => date.toISOString().replaceAll(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')

@@ -5,12 +5,17 @@ import {
 } from 'lucide-react'
 import {
   api, berlinInput, costLabel, dateLabel, downloadCalendar, errorMessage, googleCalendar,
-  groupHref, isUpcoming, parseBerlinInput, requestLabel, roundHref, shortDate, sportName,
-  timeLabel, useResource,
+  groupHref, isUpcoming, parseBerlinInput, requestLabel, roundHref, roundsOverviewHash, shortDate, sportName,
+  timeLabel, useResource, withRoundsReturn,
   type Dashboard, type Group, type GroupView, type Participation, type Round, type RoundView, type Sport,
 } from './data'
 import './styles.css'
 import { ParticipationPanel } from './ParticipationPanel'
+
+const navigationParams = new URLSearchParams(location.search)
+const cameFromRounds = navigationParams.get('von') === 'runden'
+const roundsScope = navigationParams.get('rundensport')
+const returnToRounds = '/' + (roundsScope ? '?' + new URLSearchParams({ rundensport: roundsScope }) : '') + roundsOverviewHash
 
 type InstallEvent = Event & {
   prompt: () => Promise<void>
@@ -74,7 +79,7 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="wrap header-inner">
         <a className="brand" href="/" aria-label="Sporty Startseite"><img src="/app-icon-192.png" width="36" height="36" alt="" /><span>Sporty<span className="brand-dot">.</span></span></a>
         <nav className="header-links" aria-label="Hauptnavigation">
-          <a className="header-dashboard" href="/mitspielen#meine-runden">Meine Runden</a>
+          <a className="header-dashboard" href={cameFromRounds ? returnToRounds : '/mitspielen#meine-runden'}>Meine Runden</a>
           <InstallHelp />
         </nav>
       </div>
@@ -130,7 +135,8 @@ function RoundForm({ group, previous, initialSport = 'tennis' }: { group?: Group
       }
       const data = group ? round : { ...round, title: value('title') || title, hostName: value('hostName'), sport }
       const result = await api<{ roundId: string }>(group ? '/groups/' + encodeURIComponent(group.id) + '/rounds' : '/groups', { method: 'POST', data })
-      window.location.assign(roundHref(result.roundId))
+      const href = roundHref(result.roundId)
+      window.location.assign(cameFromRounds ? withRoundsReturn(href, roundsScope) : href)
     } catch (reason) {
       setError(errorMessage(reason))
       setBusy(false)
@@ -243,7 +249,7 @@ function GroupPage({ id }: { id: string }) {
   const previous = rounds.filter(round => !isUpcoming(round)).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
   const latest = [...rounds].sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))[0]
   return <div className="internal">
-    <BackLink href="/mitspielen#meine-runden">Meine Runden</BackLink>
+    <BackLink href={cameFromRounds ? returnToRounds : '/mitspielen#meine-runden'}>Zur Rundenübersicht</BackLink>
     <header className="page-intro"><p className="location">{sportName[group.sport]} · Berlin</p><h1>{group.title}</h1><p>Organisiert von {group.hostName}</p></header>
     {error && <Alert>{error}</Alert>}
     <div className="detail-grid">
@@ -330,12 +336,16 @@ function RoundPage({ id }: { id: string }) {
   if (!data) return <><BackLink href="/mitspielen">Zu den Spielrunden</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
   const { group, round, isHost, myRequest, nextRound } = data
   const upcoming = isUpcoming(round)
+  const nextDateHref = groupHref(group.id) + '#neuer-termin'
 
   const requestAction = (requestId: string, decision: 'accept' | 'decline' | 'withdraw') =>
     action('/requests/' + encodeURIComponent(requestId), 'PATCH', { action: decision })
 
   return <div className="internal">
-    <BackLink href={groupHref(group.id)}>Zur Gruppe</BackLink>
+    <div className="round-links">
+      {cameFromRounds && <BackLink href={returnToRounds}>Zur Rundenübersicht</BackLink>}
+      <BackLink href={groupHref(group.id)}>Zur Gruppe</BackLink>
+    </div>
     <header className="page-intro round-intro">
       <p className="location">{sportName[group.sport]} · Berlin</p>
       <h1>{group.title}</h1>
@@ -349,7 +359,7 @@ function RoundPage({ id }: { id: string }) {
         onRequest={name => void action('/requests', 'POST', { name })}
         onDecision={(requestId, decision) => void requestAction(requestId, decision)}>
         {isHost ? <>
-          <a className="button secondary" href={groupHref(group.id) + '#neuer-termin'}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
+          <a className="button secondary" href={cameFromRounds ? withRoundsReturn(nextDateHref, roundsScope) : nextDateHref}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
           {upcoming && <div className="cancel-row">
             {confirmCancel ? <><p className="muted">Sagst du die Runde ab, sehen alle Teilnehmer den aktualisierten Status.</p>
               <div className="row-actions">

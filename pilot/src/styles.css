@@ -269,6 +269,7 @@ input::placeholder { color: #64746a; opacity: 1; }
 .past-rounds { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 20px; }
 
 .internal { width: min(100%, 980px); margin-inline: auto; }
+.round-links { display: flex; flex-wrap: wrap; column-gap: 1.15rem; }
 .page-intro { margin-block: 15px 25px; }
 .page-intro .location { margin-bottom: 9px; }
 .page-intro h1 {
