@@ -249,6 +249,55 @@ function Onboarding({ state, auth, onChange, onComplete }: {
   </div>
 }
 
+function useScrollHeader(enabled: boolean) {
+  const ref = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const header = ref.current
+    if (!enabled || !header) return
+
+    const readScroll = () => Math.min(
+      Math.max(0, window.scrollY),
+      Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+    )
+    let previous = readScroll()
+    let turn = previous
+    let direction = 0
+    let frame = 0
+    header.dataset.scroll = previous <= 4 ? 'top' : 'floating'
+
+    const update = () => {
+      frame = 0
+      const position = readScroll()
+      const current = header.dataset.scroll
+      let next = current
+      if (position <= 4) {
+        next = 'top'
+        direction = 0
+      } else if (position !== previous) {
+        const nextDirection = Math.sign(position - previous)
+        if (nextDirection !== direction) {
+          direction = nextDirection
+          turn = previous
+        }
+        if (direction > 0 && position - turn >= 12) next = 'hidden'
+        else if (turn - position >= 12 || current === 'top') next = 'floating'
+      }
+      if (next !== current) header.dataset.scroll = next
+      previous = position
+    }
+
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [enabled])
+
+  return ref
+}
+
 function ModalPanel({ title, children, onClose, className = '', returnFocus }: {
   title: string
   children: ReactNode
@@ -404,6 +453,7 @@ function App() {
   const [waitingLevel, setWaitingLevel] = useState<Sport | null>(null)
   const [composerMode, setComposerMode] = useState<ComposerMode | null>(null)
   const sportTrigger = useRef<HTMLButtonElement>(null)
+  const scrollHeader = useScrollHeader(sharedApp && state.complete)
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch { /* Allows the demo to run without browser storage. */ }
@@ -560,7 +610,7 @@ function App() {
   const activeTabIndex = links.findIndex(({ value }) => value === tab)
 
   return <div className={sharedApp ? 'app app--shared' : 'app'} data-page={tab} data-sport={sport ?? 'all'} data-world-tone={world?.tone} data-world-layout={world?.layout}>
-    <header className="topbar">
+    <header className="topbar" ref={scrollHeader}>
       <div className="topbar-inner">
         <button className="brand-button" aria-label={world ? `${world.title} Startseite` : 'Sporty-Übersicht öffnen'} onClick={() => navigate('home')}>
           {world && !sharedApp ? <span className="world-masthead">

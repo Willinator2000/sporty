@@ -36,10 +36,11 @@
 :root[data-theme='dark'] .app.app--shared[data-sport='bjj'] { --glass-tint: #a1c9f0; }
 
 .app.app--shared .topbar {
-  background: var(--canvas);
-  border-color: var(--line);
+  background: transparent;
+  border: 0;
   padding-top: env(safe-area-inset-top, 0px);
   backdrop-filter: none;
+  pointer-events: none;
 }
 
 .app--shared .topbar-inner {
@@ -51,8 +52,16 @@
 
 .app--shared .wordmark { font-size: 1.33rem; gap: .45rem; }
 .app--shared .wordmark-dot { color: currentColor; }
-.app--shared .brand-button { display: flex; align-items: center; min-height: 44px; }
-.app--shared .topbar-actions { gap: .15rem; }
+.app--shared .brand-button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-start: -.45rem;
+  padding-inline: .45rem;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+.app--shared .topbar-actions { gap: .35rem; }
 .app.app--shared .topbar-actions .icon-button {
   color: var(--ink);
   background: transparent;
@@ -60,8 +69,37 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
+  pointer-events: auto;
 }
 .app.app--shared .topbar-actions .icon-button:hover { background: var(--subtle); }
+
+.app.app--shared .topbar:is([data-scroll='floating'], [data-scroll='hidden']) :is(.brand-button, .icon-button) {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.app--shared .topbar[data-scroll='hidden']:not(:has(:focus-visible)) .topbar-inner {
+  opacity: 0;
+  transform: translateY(calc(-100% - env(safe-area-inset-top, 0px)));
+}
+.app.app--shared .topbar[data-scroll='hidden']:not(:has(:focus-visible)) :is(.brand-button, .icon-button) {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app--shared .topbar-inner {
+    transition: opacity 140ms ease-out, transform 200ms cubic-bezier(.2, .9, .3, 1);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .app.app--shared .topbar:is([data-scroll='floating'], [data-scroll='hidden']) :is(.brand-button, .icon-button) {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 
 .app--shared .app-layout {
   display: block;
