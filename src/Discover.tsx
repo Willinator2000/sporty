@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { cities, equipment, sourceCheckDate, type City } from './discoveryData'
 import { OfficialRankings } from './OfficialRankings'
+import type { PlacesView } from './placesReturn'
 import { describeSport, isFeaturedSport, type Sport as SportId } from './sports'
 import { CitySelect, VerifiedPlaces } from './VerifiedPlaces'
 import './discover.css'
@@ -688,14 +689,21 @@ function Events({ sport, city }: { sport: Sport | null; city: City }) {
   </>
 }
 
-function Places({ sport, initialCity, initialFilter, shared }: { sport: SportId | null; initialCity: City; initialFilter?: PlaceFilter; shared: boolean }) {
+function Places({ sport, initialCity, initialFilter, shared, roundsPath, restoredView }: {
+  sport: SportId | null
+  initialCity: City
+  initialFilter?: PlaceFilter
+  shared: boolean
+  roundsPath?: string
+  restoredView?: PlacesView
+}) {
   const [showDemo, setShowDemo] = useState(false)
-  const [city, setCity] = useState(initialCity)
+  const [city, setCity] = useState(restoredView?.city ?? initialCity)
   const demoSport = isFeaturedSport(sport) ? sport : null
   return <>
     {showDemo
       ? <DemoBookings sport={demoSport} city={city} onCityChange={setCity} initialKind={initialFilter} />
-      : <VerifiedPlaces sport={sport} city={city} onCityChange={setCity} initialClub={initialFilter === 'club'} />}
+      : <VerifiedPlaces sport={sport} city={city} onCityChange={setCity} initialClub={initialFilter === 'club'} roundsPath={roundsPath} restoredView={restoredView} />}
     {!shared && (!sport || demoSport) && <div className="spx-demo-booking-switch">
       <button className="spx-compact" type="button" onClick={() => {
         setShowDemo(!showDemo)
@@ -725,7 +733,7 @@ function OfficialEvents({ sport }: { sport: Sport | null }) {
   </>
 }
 
-export function Discover({ sport, city, section, onSection, onMessage, initialPlaceFilter, shared = false }: {
+export function Discover({ sport, city, section, onSection, onMessage, initialPlaceFilter, shared = false, roundsPath, restoredPlaces }: {
   sport: SportId | null
   initialPlaceFilter?: PlaceFilter
   city?: string
@@ -733,6 +741,8 @@ export function Discover({ sport, city, section, onSection, onMessage, initialPl
   onSection: (section: ExploreSection) => void
   onMessage: (name: string) => void
   shared?: boolean
+  roundsPath?: string
+  restoredPlaces?: PlacesView
 }) {
   const initialCity = supportedCity(city)
   const featuredSport = isFeaturedSport(sport) ? sport : null
@@ -742,7 +752,7 @@ export function Discover({ sport, city, section, onSection, onMessage, initialPl
       {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section} onClick={() => onSection(id)}><Icon size={17} /><span>{label}</span></button>)}
     </div>
     <div className="spx-section-content">
-      {section === 'bookings' && <Places sport={sport} initialCity={initialCity} initialFilter={initialPlaceFilter} shared={shared} />}
+      {section === 'bookings' && <Places sport={sport} initialCity={initialCity} initialFilter={initialPlaceFilter} shared={shared} roundsPath={roundsPath} restoredView={restoredPlaces} />}
       {section === 'market' && (unsupportedCatalog
         ? <div className="spx-empty"><ShoppingBag size={23} /> Für {describeSport(sport).label} ist noch keine Ausrüstung hinterlegt.</div>
         : <Market sport={featuredSport} city={initialCity} onMessage={onMessage} shared={shared} />)}

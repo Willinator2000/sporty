@@ -10,6 +10,7 @@ import { roundsOverviewHash } from '../pilot/src/data'
 import { SportyMark, sportyIconUrl } from './Brand'
 import { Matches, resetCommunityAttachments, SportFeed, SportReminders, type ComposerMode } from './Community'
 import { Discover, type ExploreSection } from './Discover'
+import { placesHash, readPlacesView } from './placesReturn'
 import { AdminTerminal, Profile, baseLab, type LabSettings } from './Profile'
 import { RoundsOverview } from './RoundsOverview'
 import { SharedInbox, type MessagePeer } from './SharedInbox'
@@ -384,11 +385,15 @@ function App() {
   const [state, setState] = useState(readState)
   const auth = useSportyAccount(Boolean(publicRoundsPath))
   const openRounds = sharedApp && location.hash === roundsOverviewHash
+  const openPlaces = sharedApp && location.hash === placesHash
+  const [restoredPlaces, setRestoredPlaces] = useState(() => openPlaces ? readPlacesView() : null)
   const linkedSport = new URLSearchParams(location.search).get('rundensport')
   const roundScope = linkedSport && state.sports.includes(linkedSport) ? linkedSport : null
+  const placeScope = restoredPlaces?.sport && state.sports.includes(restoredPlaces.sport) ? restoredPlaces.sport : null
   const [sport, setSport] = useState<Sport | null>(() => openRounds ? roundScope
+    : openPlaces ? placeScope
     : state.defaultSport && state.sports.includes(state.defaultSport) ? state.defaultSport : null)
-  const [tab, setTab] = useState<Tab>(() => state.complete && auth.outcome ? 'profile' : openRounds ? 'matches' : 'home')
+  const [tab, setTab] = useState<Tab>(() => state.complete && auth.outcome ? 'profile' : openRounds ? 'matches' : openPlaces ? 'discover' : 'home')
   const [section, setSection] = useState<ExploreSection>('bookings')
   const [exploreCity, setExploreCity] = useState<string | null>(null)
   const [clubFilter, setClubFilter] = useState(false)
@@ -432,7 +437,8 @@ function App() {
   function navigate(next: Tab, scope = sport) {
     setComposerMode(null)
     setTab(next)
-    if (sharedApp && (next === 'matches' || location.hash === roundsOverviewHash)) {
+    if (next !== 'discover') setRestoredPlaces(null)
+    if (sharedApp && (next === 'matches' || location.hash === roundsOverviewHash || (openPlaces && next !== 'discover'))) {
       const url = new URL(location.href)
       url.hash = next === 'matches' ? roundsOverviewHash : ''
       if (next === 'matches' && scope) url.searchParams.set('rundensport', scope)
@@ -454,6 +460,7 @@ function App() {
   }
 
   function explore(next: ExploreSection, city?: string, clubs = false) {
+    if (city || clubs) setRestoredPlaces(null)
     setExploreCity(city ?? null)
     setClubFilter(clubs)
     setSection(next)
@@ -497,6 +504,7 @@ function App() {
     setSport(null)
     setModal(null)
     setTab('home')
+    setRestoredPlaces(null)
     setComposerMode(null)
     window.history.replaceState(null, '', location.pathname)
     window.scrollTo(0, 0)
@@ -504,7 +512,8 @@ function App() {
 
   if (!state.complete) return <Onboarding state={state} auth={auth} onChange={patch} onComplete={() => {
     patch({ complete: true })
-    switchSport(openRounds ? roundScope : state.sports.length === 1 ? state.sports[0] : null, openRounds ? 'matches' : 'home')
+    if (openPlaces) switchSport(placeScope, 'discover')
+    else switchSport(openRounds ? roundScope : state.sports.length === 1 ? state.sports[0] : null, openRounds ? 'matches' : 'home')
   }} />
 
   const selectedSports = state.primary && state.sports.includes(state.primary)
@@ -603,7 +612,7 @@ function App() {
           <div id="world-feed">
             <SportFeed key={`${sport ?? 'all'}:${auth.session?.account?.id ?? 'guest'}`} sport={active} sports={sport ? undefined : selectedSports} onNavigate={navigate} onMessage={message}
               onMatch={showMatches} onExplore={explore} initialFollowing={state.contacts} blocked={state.blocked}
-              shared={sharedApp} onSharedMessage={sharedMessage}
+              shared={sharedApp} roundsPath={publicRoundsPath} onSharedMessage={sharedMessage}
               composerMode={composerMode} onCompose={compose} onCloseComposer={() => setComposerMode(null)}
               showOverview={false} feedTitle={world ? `${world.title} im Feed` : 'Feed'} />
           </div>
@@ -615,7 +624,8 @@ function App() {
           {active === 'tennis' && sharedMatchAvailable && <a className="btn secondary compact shared-match-entry" href="?shared-match=1">Privates Testmatch mit Chat</a>}
         </>)}
         {tab === 'discover' && <Discover key={`${sport ?? 'all'}:${exploreCity ?? state.city}:${clubFilter}`} sport={sport}
-          shared={sharedApp} initialPlaceFilter={clubFilter ? 'club' : undefined} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />}
+          shared={sharedApp} roundsPath={publicRoundsPath} restoredPlaces={restoredPlaces ?? undefined}
+          initialPlaceFilter={clubFilter ? 'club' : undefined} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />}
         {tab === 'profile' && <Profile shared={sharedApp} accountId={auth.session?.account?.id} sports={state.sports} focusSport={sport} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
           onChooseSports={() => setModal('catalog')} onPrimary={(primary) => patch({ primary })} onDefault={(defaultSport) => patch({ defaultSport })}
           onLevel={(item, level) => patch({ levels: { ...state.levels, [item]: level } })} onSettings={(lab) => patch({ lab })}

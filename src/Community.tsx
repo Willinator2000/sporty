@@ -5,6 +5,7 @@ import {
   Clock3, Ellipsis, FileText, Flag, Globe2, Heart, ImagePlus, ListFilter, MapPin, MessageCircle, Plus, RotateCw, Send,
   ShoppingBag, Trash2, Trophy, UserRoundPlus, Users, Video, X,
 } from 'lucide-react'
+import { withRoundsReturn } from '../pilot/src/data'
 import {
   communityFeedPath, communityRequest, encodeCommunityImage, saveCommunityProfile, validCommunityImage,
   type CommunityViewer, type SharedPost, type SharedPostKind,
@@ -435,6 +436,7 @@ type SportFeedProps = CommunityProps & {
   showOverview?: boolean
   feedTitle?: string
   shared?: boolean
+  roundsPath?: string
   composerMode?: ComposerMode | null
   onCompose?: (mode: ComposerMode) => void
   onCloseComposer?: () => void
@@ -705,7 +707,7 @@ function SharedReportSheet({ needsName, onClose, onReport }: {
   </Sheet>
 }
 
-function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onSharedMessage, feedTitle = 'Feed', composerMode, onCompose, onCloseComposer }: SportFeedProps) {
+function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onSharedMessage, feedTitle = 'Feed', composerMode, onCompose, onCloseComposer, roundsPath }: SportFeedProps) {
   const [posts, setPosts] = useState<SharedPost[]>([])
   const [viewer, setViewer] = useState<CommunityViewer | null>(null)
   const [saved, setSaved] = useLocal<string[]>('sporty:shared-saved-posts-v1', [])
@@ -909,6 +911,9 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
       <div className="community-post-grid">
         {visible.map(post => {
           const bookmarked = saved.includes(post.id)
+          const canPlanRound = post.kind === 'invitation' && roundsPath && isFeaturedSport(post.sport)
+          const planUrl = canPlanRound ? new URL(roundsPath, window.location.origin) : null
+          planUrl?.searchParams.set('sport', post.sport)
           return <article className="community-post" key={post.id} id={'post-' + post.id}>
             <header className="community-post-header">
               <Avatar name={post.author} />
@@ -926,11 +931,14 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
               {post.kind === 'question' && <span className="community-tag"><CircleHelp size={14} />Frage</span>}
               {post.kind === 'invitation' && <span className="community-tag"><Users size={14} />Einladung</span>}
               {post.text && <p>{post.text}</p>}
-              {post.kind === 'invitation' && (
+              {post.kind === 'invitation' && <div className="community-invite-actions">
+                {planUrl && <a className="community-text-button" href={withRoundsReturn(planUrl.href, post.sport)}>
+                  <CalendarPlus size={16} aria-hidden="true" /> Eigene Runde planen
+                </a>}
                 <button type="button" className="community-text-button" onClick={() => onMatch ? onMatch(post.sport) : onNavigate('matches')}>
                   {post.sport === 'tennis' ? 'Tennisrunden ansehen' : post.sport === 'bjj' ? 'Open Mats ansehen' : 'Runden ansehen'} <ArrowUpRight size={15} />
                 </button>
-              )}
+              </div>}
             </div>}
             <footer className="community-post-actions">
               <button type="button" className="community-icon-button community-like" aria-label="Gefällt mir" aria-pressed={post.liked}

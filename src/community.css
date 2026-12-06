@@ -860,6 +860,8 @@
   padding: .28rem var(--feed-gutter) .17rem;
   font-size: .97rem;
 }
+.community-invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .85rem; }
+.community-invite-actions .community-text-button { min-height: 44px; }
 .community-shared .community-photo-caption { padding-top: 0; padding-bottom: .95rem; }
 .community-photo-caption strong { font-weight: 720; }
 

@@ -92,6 +92,7 @@
   font-size: .74rem;
 }
 .spx-venue-actions a, .spx-source-link { text-decoration: none; }
+.spx .spx-venue-round { justify-self: start; min-height: 44px; margin-block: 2px; text-decoration: none; }
 .spx-source-link {
   display: inline-flex;
   width: fit-content;

@@ -1,5 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { venues, type Venue } from '../../src/discoveryData'
+import { placesHash } from '../../src/placesReturn'
 import {
   CalendarDays, ChevronDown, Clock3, Copy, Download, MapPin, Smartphone, Users, X,
 } from 'lucide-react'
@@ -111,7 +113,12 @@ function RequestBadge({ status, cancelled = false }: { status: Participation['st
   return <Badge tone={tone}>{cancelled ? 'Runde abgesagt' : requestLabel[status]}</Badge>
 }
 
-function RoundForm({ group, previous, initialSport = 'tennis' }: { group?: Group; previous?: Round; initialSport?: Sport }) {
+function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: {
+  group?: Group
+  previous?: Round
+  initialSport?: Sport
+  selectedVenue?: Pick<Venue, 'name' | 'address'>
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sport, setSport] = useState(group?.sport ?? initialSport)
@@ -153,8 +160,9 @@ function RoundForm({ group, previous, initialSport = 'tennis' }: { group?: Group
       </span></label>}
       <label>Start in Berliner Zeit<input name="startsAt" type="datetime-local" required min={berlinInput(new Date())}
         max={berlinInput(new Date(Date.now() + 366 * 86_400_000))} /></label>
-      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} placeholder={sport === 'bjj' ? 'Name des Gyms oder Dojos' : 'Name des Vereins oder Tennisplatzes'} defaultValue={previous?.venue} /></label>
-      <label>Adresse der Sportstätte<input name="address" type="text" required minLength={3} maxLength={160} placeholder="Straße, Hausnummer, Berlin" defaultValue={previous?.address} /></label>
+      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} placeholder={sport === 'bjj' ? 'Name des Gyms oder Dojos' : 'Name des Vereins oder Tennisplatzes'} defaultValue={previous?.venue ?? selectedVenue?.name} /></label>
+      <label>Adresse der Sportstätte<input name="address" type="text" required minLength={3} maxLength={160} placeholder="Straße, Hausnummer, Berlin" defaultValue={previous?.address ?? selectedVenue?.address} /></label>
+      {selectedVenue && <p className="fine-print">Kläre Termin, Zugang und eine nötige Buchung direkt mit der Sportstätte.</p>}
     </fieldset>
     <fieldset className="round-form-section" disabled={busy}>
       <legend>Einladung</legend>
@@ -210,16 +218,22 @@ function MyRounds() {
 }
 
 function Home() {
-  const isBjj = new URLSearchParams(window.location.search).get('sport') === 'bjj'
+  const requestedSport = navigationParams.get('sport')
+  const initialSport = requestedSport === 'bjj' ? 'bjj' : 'tennis'
+  const venueId = navigationParams.get('ort')
+  const selectedVenue = requestedSport === 'tennis' || requestedSport === 'bjj'
+    ? venues.find((venue) => venue.id === venueId && venue.city === 'Berlin' && venue.sports.includes(requestedSport))
+    : undefined
   useEffect(() => {
     if (window.location.hash === '#meine-runden') document.getElementById('meine-runden')?.scrollIntoView()
   }, [])
   return <>
+    {selectedVenue && navigationParams.get('quelle') === 'sportstaetten' && <BackLink href={'/' + placesHash}>Zurück zu den Sportstätten</BackLink>}
     <div className="home-grid">
       <section className="card create-card" id="runde-erstellen" aria-labelledby="runde-erstellen-titel">
         <h1 id="runde-erstellen-titel">Runde erstellen</h1>
         <p className="muted">Trag den vereinbarten Termin ein und lade deine Gruppe per Link ein.</p>
-        <RoundForm initialSport={isBjj ? 'bjj' : 'tennis'} />
+        <RoundForm initialSport={initialSport} selectedVenue={selectedVenue} />
       </section>
       <MyRounds />
     </div>

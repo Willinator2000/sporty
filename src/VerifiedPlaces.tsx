@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
-import { Compass, ExternalLink, Globe2, MapPin, Search } from 'lucide-react'
-import { berlinAddressSource, berlinFacilities, cities, sourceCheckDate, venues, type City, type Venue, type VenueTag } from './discoveryData'
-import { describeSport, type Sport } from './sports'
+import { Compass, ExternalLink, Globe2, MapPin, Plus, Search } from 'lucide-react'
+import { withRoundsReturn } from '../pilot/src/data'
+import { berlinAddressSource, berlinFacilities, cities, sourceCheckDate, venues, type City, type Venue } from './discoveryData'
+import { rememberPlacesView, type PlaceFilter, type PlacesView } from './placesReturn'
+import { describeSport, isFeaturedSport, type Sport } from './sports'
 import './verifiedDiscovery.css'
 
 const SportMap = lazy(() => import('./SportMap'))
@@ -19,7 +21,13 @@ function routeTo({ position: [latitude, longitude] }: Venue) {
   return `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`
 }
 
-function VenueDetails({ venue }: { venue: Venue }) {
+function VenueDetails({ venue, sport, roundsPath, onPlan }: {
+  venue: Venue
+  sport: Sport | null
+  roundsPath?: string
+  onPlan: () => void
+}) {
+  const roundSports = venue.sports.filter(isFeaturedSport).filter((item) => !sport || sport === item)
   return <div className="spx-venue-details">
     <address>{venue.address}</address>
     <p>{venue.description}</p>
@@ -29,25 +37,41 @@ function VenueDetails({ venue }: { venue: Venue }) {
       <a className="spx-source-link" href={routeTo(venue)} target="_blank" rel="noopener noreferrer"><Compass size={15} /> Route</a>
       {venue.source !== venue.booking?.href && <a className="spx-source-link" href={venue.source} target="_blank" rel="noopener noreferrer">Betreiber <ExternalLink size={14} /></a>}
     </div>
+    {roundsPath && venue.city === 'Berlin' && roundSports.map((item) => {
+      const url = new URL(roundsPath, window.location.origin)
+      url.searchParams.set('sport', item)
+      url.searchParams.set('ort', venue.id)
+      url.searchParams.set('quelle', 'sportstaetten')
+      const label = roundSports.length === 1 ? 'Runde hier planen' : `${describeSport(item).label}-Runde hier planen`
+      return <a key={item} className="spx-compact spx-venue-round" href={withRoundsReturn(url.href, sport)} onClick={onPlan}
+        aria-label={`${label} · ${venue.name}`}>
+        <Plus size={16} aria-hidden="true" /> {label}
+      </a>
+    })}
   </div>
 }
 
-type Filter = 'all' | 'club' | VenueTag
-
-export function VerifiedPlaces({ sport, city, onCityChange, initialClub }: {
+export function VerifiedPlaces({ sport, city, onCityChange, initialClub, roundsPath, restoredView }: {
   sport: Sport | null
   city: City
   onCityChange: (city: City) => void
   initialClub: boolean
+  roundsPath?: string
+  restoredView?: PlacesView
 }) {
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<Filter>(initialClub && sport === 'tennis' ? 'club' : 'all')
-  const [selection, setSelection] = useState<{ id: string } | null>(null)
+  const filters: PlaceFilter[] = sport === 'tennis' ? ['all', 'club', 'Halle', 'Draußen']
+    : sport === 'bjj' ? ['all', 'Gi', 'No-Gi', 'Open Mat', 'Probetraining'] : ['all']
+  const [query, setQuery] = useState(restoredView?.query ?? '')
+  const [filter, setFilter] = useState<PlaceFilter>(restoredView && filters.includes(restoredView.filter)
+    ? restoredView.filter : initialClub && sport === 'tennis' ? 'club' : 'all')
+  const [selection, setSelection] = useState<{ id: string } | null>(restoredView ? { id: restoredView.venueId } : null)
   const mapSection = useRef<HTMLDivElement>(null)
   const selectVenue = useCallback((id: string) => setSelection({ id }), [])
   const applicable = useMemo(() => venues.filter((venue) => venue.city === city && (!sport || venue.sports.includes(sport))), [city, sport])
-  const filters: Filter[] = sport === 'tennis' ? ['all', 'club', 'Halle', 'Draußen']
-    : sport === 'bjj' ? ['all', 'Gi', 'No-Gi', 'Open Mat', 'Probetraining'] : ['all']
+  const rememberVenue = (venueId: string) => {
+    selectVenue(venueId)
+    rememberPlacesView({ sport, city, query, filter, venueId })
+  }
 
   const matches = useMemo(() => {
     const terms = query.trim().toLocaleLowerCase('de').split(/\s+/).filter(Boolean)
@@ -81,7 +105,7 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialClub }: {
     <span className="sr-only" role="status">{active && `${active.name} ausgewählt`}</span>
     {active && <div className="spx-active-venue">
       <div className="spx-active-venue-title"><MapPin size={18} /><h3>{active.name}</h3></div>
-      <VenueDetails venue={active} />
+      <VenueDetails venue={active} sport={sport} roundsPath={roundsPath} onPlan={() => rememberVenue(active.id)} />
     </div>}
     <div className="spx-list-header spx-venue-header">
       <h3 aria-live="polite">{matches.length === 1 ? '1 geprüfter Ort' : `${matches.length} geprüfte Orte`}</h3>
@@ -105,7 +129,7 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialClub }: {
           mapSection.current?.scrollIntoView({ block: 'start' })
         }}><MapPin size={15} /> Karte</button>
       </div>
-      <VenueDetails venue={venue} />
+      <VenueDetails venue={venue} sport={sport} roundsPath={roundsPath} onPlan={() => rememberVenue(venue.id)} />
     </article>)}</div>
     {applicable.length > 0 && <p className="spx-source-note">
       Zeiten, Preise und freie Termine findest du beim Anbieter. <a href={berlinAddressSource} target="_blank" rel="noopener noreferrer">Amtliche Berliner Adressdaten</a>
