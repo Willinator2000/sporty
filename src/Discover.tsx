@@ -692,7 +692,7 @@ function Events({ sport, city }: { sport: Sport | null; city: City }) {
 function Places({ sport, initialCity, initialFilter, shared, roundsPath, restoredView }: {
   sport: SportId | null
   initialCity: City
-  initialFilter?: PlaceFilter
+  initialFilter?: PlaceFilter | 'Open Mat'
   shared: boolean
   roundsPath?: string
   restoredView?: PlacesView
@@ -702,8 +702,9 @@ function Places({ sport, initialCity, initialFilter, shared, roundsPath, restore
   const demoSport = isFeaturedSport(sport) ? sport : null
   return <>
     {showDemo
-      ? <DemoBookings sport={demoSport} city={city} onCityChange={setCity} initialKind={initialFilter} />
-      : <VerifiedPlaces sport={sport} city={city} onCityChange={setCity} initialClub={initialFilter === 'club'} roundsPath={roundsPath} restoredView={restoredView} />}
+      ? <DemoBookings sport={demoSport} city={city} onCityChange={setCity} initialKind={initialFilter === 'Open Mat' ? undefined : initialFilter} />
+      : <VerifiedPlaces sport={sport} city={city} onCityChange={setCity} initialFilter={initialFilter === 'club' || initialFilter === 'Open Mat' ? initialFilter : 'all'}
+          roundsPath={roundsPath} restoredView={restoredView} />}
     {!shared && (!sport || demoSport) && <div className="spx-demo-booking-switch">
       <button className="spx-compact" type="button" onClick={() => {
         setShowDemo(!showDemo)
@@ -735,7 +736,7 @@ function OfficialEvents({ sport }: { sport: Sport | null }) {
 
 export function Discover({ sport, city, section, onSection, onMessage, initialPlaceFilter, shared = false, roundsPath, restoredPlaces }: {
   sport: SportId | null
-  initialPlaceFilter?: PlaceFilter
+  initialPlaceFilter?: PlaceFilter | 'Open Mat'
   city?: string
   section: ExploreSection
   onSection: (section: ExploreSection) => void

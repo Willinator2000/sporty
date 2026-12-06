@@ -51,19 +51,19 @@ function VenueDetails({ venue, sport, roundsPath, onPlan }: {
   </div>
 }
 
-export function VerifiedPlaces({ sport, city, onCityChange, initialClub, roundsPath, restoredView }: {
+export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, roundsPath, restoredView }: {
   sport: Sport | null
   city: City
   onCityChange: (city: City) => void
-  initialClub: boolean
+  initialFilter: PlaceFilter
   roundsPath?: string
   restoredView?: PlacesView
 }) {
   const filters: PlaceFilter[] = sport === 'tennis' ? ['all', 'club', 'Halle', 'Draußen']
     : sport === 'bjj' ? ['all', 'Gi', 'No-Gi', 'Open Mat', 'Probetraining'] : ['all']
+  const startingFilter = restoredView?.filter ?? initialFilter
   const [query, setQuery] = useState(restoredView?.query ?? '')
-  const [filter, setFilter] = useState<PlaceFilter>(restoredView && filters.includes(restoredView.filter)
-    ? restoredView.filter : initialClub && sport === 'tennis' ? 'club' : 'all')
+  const [filter, setFilter] = useState<PlaceFilter>(filters.includes(startingFilter) ? startingFilter : 'all')
   const [selection, setSelection] = useState<{ id: string } | null>(restoredView ? { id: restoredView.venueId } : null)
   const mapSection = useRef<HTMLDivElement>(null)
   const selectVenue = useCallback((id: string) => setSelection({ id }), [])

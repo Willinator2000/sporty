@@ -396,7 +396,7 @@ function App() {
   const [tab, setTab] = useState<Tab>(() => state.complete && auth.outcome ? 'profile' : openRounds ? 'matches' : openPlaces ? 'discover' : 'home')
   const [section, setSection] = useState<ExploreSection>('bookings')
   const [exploreCity, setExploreCity] = useState<string | null>(null)
-  const [clubFilter, setClubFilter] = useState(false)
+  const [placeFilter, setPlaceFilter] = useState<'club' | 'Open Mat'>()
   const [modal, setModal] = useState<Modal>(() => !sharedApp && state.complete && new URLSearchParams(location.search).get('admin') === '1' ? 'admin' : null)
   const [target, setTarget] = useState('')
   const [messagePeer, setMessagePeer] = useState<MessagePeer | null>(null)
@@ -459,10 +459,10 @@ function App() {
     navigate(landing, next)
   }
 
-  function explore(next: ExploreSection, city?: string, clubs = false) {
-    if (city || clubs) setRestoredPlaces(null)
+  function explore(next: ExploreSection, city?: string, filter?: 'club' | 'Open Mat') {
+    if (city || filter) setRestoredPlaces(null)
     setExploreCity(city ?? null)
-    setClubFilter(clubs)
+    setPlaceFilter(filter)
     setSection(next)
     navigate('discover')
   }
@@ -538,7 +538,7 @@ function App() {
         window.requestAnimationFrame(() => document.getElementById('world-feed')?.scrollIntoView({ block: 'start' }))
         return
       case 'clubs':
-        explore('bookings', undefined, true)
+        explore('bookings', undefined, 'club')
         return
       case 'training':
       case 'profile':
@@ -599,7 +599,8 @@ function App() {
       <main className="main-column" id="main" onClickCapture={markInteraction}>
         {tab === 'home' && <>
           {sport && world ? <>
-            <SportWorld world={world} city={state.city} level={state.levels[sport]} onAction={worldAction} compact={sharedApp} openMatUrl={sharedApp && featured === 'bjj' ? roundUrl : undefined}
+            <SportWorld world={world} city={state.city} level={state.levels[sport]} onAction={worldAction} compact={sharedApp}
+              onFindOpenMat={sharedApp && featured === 'bjj' ? () => explore('bookings', undefined, 'Open Mat') : undefined}
               onLevel={() => { setWaitingLevel(sport); setModal('level') }} />
             {showNudge && <div className="inline-prompt">
               <span className="prompt-icon"><House size={21} /></span>
@@ -623,9 +624,9 @@ function App() {
             matchTitle={world?.nav.matches} matchDescription={world?.primary.action === 'matches' ? world.primary.detail : undefined} />
           {active === 'tennis' && sharedMatchAvailable && <a className="btn secondary compact shared-match-entry" href="?shared-match=1">Privates Testmatch mit Chat</a>}
         </>)}
-        {tab === 'discover' && <Discover key={`${sport ?? 'all'}:${exploreCity ?? state.city}:${clubFilter}`} sport={sport}
+        {tab === 'discover' && <Discover key={`${sport ?? 'all'}:${exploreCity ?? state.city}:${placeFilter ?? 'all'}`} sport={sport}
           shared={sharedApp} roundsPath={publicRoundsPath} restoredPlaces={restoredPlaces ?? undefined}
-          initialPlaceFilter={clubFilter ? 'club' : undefined} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />}
+          initialPlaceFilter={placeFilter} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />}
         {tab === 'profile' && <Profile shared={sharedApp} accountId={auth.session?.account?.id} sports={state.sports} focusSport={sport} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
           onChooseSports={() => setModal('catalog')} onPrimary={(primary) => patch({ primary })} onDefault={(defaultSport) => patch({ defaultSport })}
           onLevel={(item, level) => patch({ levels: { ...state.levels, [item]: level } })} onSettings={(lab) => patch({ lab })}

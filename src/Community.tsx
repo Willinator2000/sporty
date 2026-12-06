@@ -27,7 +27,7 @@ interface CommunityProps {
 }
 
 type PostKind = 'text' | 'photo' | 'video' | 'question' | 'invitation'
-export type ComposerMode = 'text' | 'photo' | 'invitation'
+export type ComposerMode = 'text' | 'photo' | 'question' | 'invitation'
 type PostFilter = 'all' | 'following' | 'clips' | 'saved'
 
 interface Post {
@@ -350,6 +350,9 @@ function PostComposer({ sport, sports, shared = false, needsName = false, initia
   const needsAttachment = kind === 'photo' || kind === 'video'
   const canPublish = (needsAttachment ? Boolean(attachment) : Boolean(text.trim())) &&
     (!needsName || name.trim().length >= 2)
+  const prompt = shared && postSport === 'tennis' && kind === 'invitation'
+    ? 'Z. B. Doppel am Samstag in Kreuzberg. Wer hat Zeit?'
+    : shared && postSport === 'bjj' && kind === 'question' ? 'Z. B. Wie kommt ihr im No-Gi aus der Side Control?' : undefined
 
   useEffect(() => {
     if (!shared || kind !== 'photo' || !attachment) return
@@ -413,7 +416,8 @@ function PostComposer({ sport, sports, shared = false, needsName = false, initia
         </label>}
         <label className="community-field">
           {kind === 'question' ? 'Deine Frage' : kind === 'invitation' ? 'Wozu lädst du ein?' : shared && kind === 'photo' ? 'Bildunterschrift' : 'Dein Beitrag'}
-          <textarea value={text} onChange={event => setText(event.target.value)} rows={4} maxLength={500} placeholder="Was möchtest du teilen?" required={!needsAttachment} />
+          <textarea value={text} onChange={event => setText(event.target.value)} rows={4} maxLength={500}
+            placeholder={prompt ?? (shared ? undefined : 'Was möchtest du teilen?')} required={!needsAttachment} />
         </label>
         {needsAttachment && !shared && (
           <label className="community-field">
@@ -707,7 +711,7 @@ function SharedReportSheet({ needsName, onClose, onReport }: {
   </Sheet>
 }
 
-function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onSharedMessage, feedTitle = 'Feed', composerMode, onCompose, onCloseComposer, roundsPath }: SportFeedProps) {
+function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, feedTitle = 'Feed', composerMode, onCompose, onCloseComposer, roundsPath }: SportFeedProps) {
   const [posts, setPosts] = useState<SharedPost[]>([])
   const [viewer, setViewer] = useState<CommunityViewer | null>(null)
   const [saved, setSaved] = useLocal<string[]>('sporty:shared-saved-posts-v1', [])
@@ -877,7 +881,12 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
     ? [...posts, ...olderSaved.filter(post => !posts.some(item => item.id === post.id))]
       .filter(post => saved.includes(post.id) && (sports || post.sport === sport))
     : postId ? posts.filter(post => post.id === postId) : posts.filter(post => feedSports.includes(post.sport))
-  const feedPhotos = feedSports.filter(isFeaturedSport)
+  const emptySport = feedSports.length === 1 ? feedSports[0] : null
+  const emptyAction: { hint: string; label: string; mode: ComposerMode } = emptySport === 'tennis'
+    ? { hint: 'Such jemanden fürs Einzel oder Doppel.', label: 'Spielpartner suchen', mode: 'invitation' }
+    : emptySport === 'bjj'
+      ? { hint: 'Frag nach einer Technik, die du gerade übst.', label: 'Technikfrage stellen', mode: 'question' }
+      : { hint: 'Teil ein Foto oder erzähl von deinem letzten Training.', label: 'Beitrag schreiben', mode: 'text' }
 
   return <div className="community community-shared">
     <section className="community-timeline" aria-labelledby={'community-timeline-' + sport}>
@@ -896,16 +905,15 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
       {actionError && !deleteTarget && <p className="community-form-error" role="alert">{actionError}</p>}
       {!ready && <p className="community-empty" role="status">Beiträge werden geladen …</p>}
       {ready && !loadError && !visible.length && <section className="community-shared-empty">
-        {!savedOnly && !postId && feedPhotos.length > 0 && <div className="community-empty-photos" aria-hidden="true">
-          {feedPhotos.map(id => <img key={id} src={'/images/' + id + '-feed.webp'} alt="" decoding="async" />)}
-        </div>}
         <div className="community-empty-copy">
           <h3>{savedOnly ? 'Noch nichts gespeichert' : postId ? 'Beitrag nicht verfügbar' : 'Noch keine Beiträge'}</h3>
-          <p>{savedOnly ? 'Gespeicherte Beiträge erscheinen hier auf diesem Gerät.' : postId ? 'Im Feed findest du aktuelle Beiträge.' : 'Teile ein Foto, eine Frage oder eine Einladung.'}</p>
-          {!savedOnly && !postId && <div className="community-empty-actions">
-            <button type="button" className="community-primary" onClick={() => onCompose?.('photo')}><ImagePlus size={18} /> Erstes Foto teilen</button>
-            {isFeaturedSport(sport) && onExplore && <button className="community-text-button" type="button" onClick={() => onExplore('bookings')}>Orte entdecken <ArrowUpRight size={15} /></button>}
-          </div>}
+          {savedOnly ? <>
+            <p>Markiere Beiträge mit dem Lesezeichen, um sie hier wiederzufinden.</p>
+            <button className="community-text-button" type="button" onClick={() => setSavedOnly(false)}>Zu den Beiträgen</button>
+          </> : !postId && <>
+            <p>{emptyAction.hint}</p>
+            {onCompose && <button type="button" className="community-primary" onClick={() => onCompose(emptyAction.mode)}>{emptyAction.label}</button>}
+          </>}
         </div>
       </section>}
       <div className="community-post-grid">
@@ -953,7 +961,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
               <button type="button" className="community-icon-button community-bookmark" aria-label="Beitrag speichern" aria-pressed={bookmarked}
                 onClick={() => setSaved(current => toggleItem(current, post.id).slice(-50))}><Bookmark size={19} fill={bookmarked ? 'currentColor' : 'none'} /></button>
             </footer>
-            {post.mediaUrl && post.text && <div className="community-post-copy community-photo-caption"><p><strong>{post.author}</strong> {post.text}</p></div>}
+            {post.mediaUrl && post.text && <div className="community-post-copy community-photo-caption"><p>{post.text}</p></div>}
           </article>
         })}
       </div>
