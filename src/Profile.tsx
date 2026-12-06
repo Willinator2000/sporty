@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { BadgeCheck, Camera, Check, ChevronRight, CircleHelp, ExternalLink, Eye, EyeOff, MapPin, MessageCircle, Monitor, Moon, Settings2, Sun, Terminal, UserRoundPen, X } from 'lucide-react'
 import { SportyMark, type SportyIcon } from './Brand'
 import { describeSport, type Sport } from './sports'
+import { coreSportLevels, getSportPresentation, sportRank } from './sportPersonalization'
 import { TrophyImage, TrophyViewer } from './TrophyViewer'
 import type { TrophyShape } from './trophyScene'
 import { api, errorMessage } from '../pilot/src/data'
@@ -292,12 +293,6 @@ function AchievementReview({ submissions, onDecision }: {
   </section>
 }
 
-const coreLevels = ['Anfänger', 'Intermediate', 'Fortgeschritten']
-const levelsBySport: Partial<Record<Sport, string[]>> = {
-  tennis: [...coreLevels, ...Array.from({ length: 25 }, (_, index) => `LK ${index + 1}`)],
-  bjj: [...coreLevels, 'Weißgurt', 'Blaugurt', 'Lilagurt', 'Braungurt', 'Schwarzgurt'],
-}
-
 type ProfileProps = {
   accountPanel?: ReactNode
   shared?: boolean
@@ -555,9 +550,16 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
         <div className="sp-profile-field-grid sp-profile-sport-levels">
           {visibleSports.map(({ id, label }) => {
             const level = levels[id] ?? ''
-            const defaults = levelsBySport[id] ?? coreLevels
+            const presentation = getSportPresentation(id)
+            const defaults = [...coreSportLevels, ...(sportRank(id)?.options ?? [])]
             const options = defaults.includes(level) || !level ? defaults : [level, ...defaults]
-            return <label key={id}>{id === 'bjj' ? 'BJJ-Niveau oder Gürtel' : `${label}-Niveau`}<select value={level} onChange={event => onLevel(id, event.target.value)}><option value="">Niveau auswählen</option>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+            const field = id === 'bjj' ? 'BJJ-Niveau oder Gürtel' : `${label} · ${presentation.level}`
+            return <label key={id}>{field}
+              <select value={level} onChange={event => onLevel(id, event.target.value)}>
+                <option value="">Auswählen</option>
+                {options.map(option => <option key={option}>{option}</option>)}
+              </select>
+            </label>
           })}
           <label>Im Überblick priorisieren<select value={primary ?? ''} onChange={event => onPrimary(event.target.value || null)}><option value="">Gleich gewichten</option>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
           <label>Beim Öffnen anzeigen<select value={defaultSport ?? ''} onChange={event => onDefault(event.target.value || null)}><option value="">Gemeinsamer Überblick</option>{selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>

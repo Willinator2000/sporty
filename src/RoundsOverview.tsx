@@ -95,12 +95,17 @@ function PersonalRounds({ sport }: { sport: Sport | null }) {
   </>
 }
 
-export function RoundsOverview({ sport, createHref, onInvite }: { sport: Sport | null; createHref: string; onInvite: () => void }) {
+export function RoundsOverview({ sport, heading = 'Runden', createHref, onInvite }: {
+  sport: Sport | null
+  heading?: string
+  createHref: string
+  onInvite: () => void
+}) {
   const supported = !sport || isFeaturedSport(sport)
   return <section className="rounds-overview" id="runden" aria-labelledby="rounds-heading">
     <header className="rounds-overview-heading">
       <div>
-        <h1 id="rounds-heading">Runden</h1>
+        <h1 id="rounds-heading">{heading}</h1>
         {sport && <p>{describeSport(sport).label}</p>}
       </div>
       {supported && <a className="btn primary compact" href={withRoundsReturn(createHref, sport)}><Plus size={17} aria-hidden="true" /> Neue Runde</a>}

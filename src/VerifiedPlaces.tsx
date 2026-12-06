@@ -4,6 +4,7 @@ import { withRoundsReturn } from '../pilot/src/data'
 import { berlinAddressSource, berlinFacilities, cities, sourceCheckDate, venues, type City, type Venue } from './discoveryData'
 import { rememberPlacesView, type PlaceFilter, type PlacesView } from './placesReturn'
 import { describeSport, isFeaturedSport, type Sport } from './sports'
+import { getSportPresentation } from './sportPersonalization'
 import './verifiedDiscovery.css'
 
 const SportMap = lazy(() => import('./SportMap'))
@@ -84,7 +85,7 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
   }, [applicable, filter, query])
 
   const active = matches.find((venue) => venue.id === selection?.id)
-  const title = sport === 'tennis' ? 'Tennisplätze & Vereine' : sport === 'bjj' ? 'BJJ-Gyms' : sport ? `${describeSport(sport).label} entdecken` : 'Sportstätten entdecken'
+  const title = sport === 'tennis' ? 'Tennisplätze & Vereine' : sport === 'bjj' ? 'BJJ-Gyms' : sport ? getSportPresentation(sport).place : 'Sportstätten entdecken'
 
   return <>
     <div className="spx-section-heading"><h2>{title}</h2><CitySelect city={city} onChange={(value) => { onCityChange(value); setSelection(null) }} /></div>

@@ -9,6 +9,7 @@ import { cities, equipment, sourceCheckDate, type City } from './discoveryData'
 import { OfficialRankings } from './OfficialRankings'
 import type { PlacesView } from './placesReturn'
 import { describeSport, isFeaturedSport, type Sport as SportId } from './sports'
+import { getSportPresentation } from './sportPersonalization'
 import { CitySelect, VerifiedPlaces } from './VerifiedPlaces'
 import './discover.css'
 
@@ -734,13 +735,14 @@ function OfficialEvents({ sport }: { sport: Sport | null }) {
   </>
 }
 
-export function Discover({ sport, city, section, onSection, onMessage, initialPlaceFilter, shared = false, roundsPath, restoredPlaces }: {
+export function Discover({ sport, city, section, onSection, onMessage, onInvite, initialPlaceFilter, shared = false, roundsPath, restoredPlaces }: {
   sport: SportId | null
   initialPlaceFilter?: PlaceFilter | 'Open Mat'
   city?: string
   section: ExploreSection
   onSection: (section: ExploreSection) => void
   onMessage: (name: string) => void
+  onInvite: () => void
   shared?: boolean
   roundsPath?: string
   restoredPlaces?: PlacesView
@@ -748,12 +750,22 @@ export function Discover({ sport, city, section, onSection, onMessage, initialPl
   const initialCity = supportedCity(city)
   const featuredSport = isFeaturedSport(sport) ? sport : null
   const unsupportedCatalog = sport && !featuredSport
+  const presentation = sport ? getSportPresentation(sport) : null
   return <section className="spx" aria-label="Entdecken">
     <div className="spx-section-nav" role="group" aria-label="Entdecken-Bereich">
-      {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section} onClick={() => onSection(id)}><Icon size={17} /><span>{label}</span></button>)}
+      {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section}
+        onClick={() => onSection(id)}><Icon size={17} /><span>{id === 'bookings' && unsupportedCatalog
+          ? presentation?.online ? 'Online spielen' : presentation?.place ?? label
+          : label}</span></button>)}
     </div>
     <div className="spx-section-content">
-      {section === 'bookings' && <Places sport={sport} initialCity={initialCity} initialFilter={initialPlaceFilter} shared={shared} roundsPath={roundsPath} restoredView={restoredPlaces} />}
+      {section === 'bookings' && (shared && presentation?.online
+        ? <section className="spx-online-entry">
+          <h2>Online spielen</h2>
+          <p>Verabrede dich im Feed und gib an, auf welcher Plattform und wann ihr euch trefft.</p>
+          <button type="button" className="btn primary" onClick={onInvite}>{presentation.invite}</button>
+        </section>
+        : <Places sport={sport} initialCity={initialCity} initialFilter={initialPlaceFilter} shared={shared} roundsPath={roundsPath} restoredView={restoredPlaces} />)}
       {section === 'market' && (unsupportedCatalog
         ? <div className="spx-empty"><ShoppingBag size={23} /> Für {describeSport(sport).label} ist noch keine Ausrüstung hinterlegt.</div>
         : <Market sport={featuredSport} city={initialCity} onMessage={onMessage} shared={shared} />)}

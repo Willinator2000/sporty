@@ -67,6 +67,9 @@ const groups = {
   ],
 } as const satisfies Record<string, ReadonlyArray<readonly [string, string, string?]>>
 
+export type SportCategory = keyof typeof groups
+export type CatalogSportId = (typeof groups)[SportCategory][number][0]
+
 export const sportsCatalog: SportInfo[] = Object.entries(groups).flatMap(([category, variants]) =>
   variants.map(([id, label, aliases]) => ({ id, label, category, aliases })),
 )

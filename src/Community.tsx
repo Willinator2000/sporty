@@ -11,6 +11,7 @@ import {
   type CommunityViewer, type SharedPost, type SharedPostKind,
 } from './communityApi'
 import { describeSport, isFeaturedSport, type FeaturedSport, type Sport } from './sports'
+import { getSportPresentation } from './sportPersonalization'
 import './community.css'
 
 type Tab = 'home' | 'matches' | 'discover' | 'profile' | 'more'
@@ -330,6 +331,8 @@ interface PostDraft {
   attachment?: File
 }
 
+type InvitationFields = { format?: string; focus?: string; meeting?: string }
+
 function PostComposer({ sport, sports, shared = false, needsName = false, initialKind = 'text', onPublish, onClose }: {
   sport: Sport
   sports: Sport[]
@@ -343,16 +346,31 @@ function PostComposer({ sport, sports, shared = false, needsName = false, initia
   const [kind, setKind] = useState<PostKind>(initialKind)
   const [name, setName] = useState('')
   const [text, setText] = useState('')
+  const [invitationDrafts, setInvitationDrafts] = useState<Map<Sport, InvitationFields>>(() => new Map())
   const [attachment, setAttachment] = useState<File>()
   const [previewUrl, setPreviewUrl] = useState<string>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const needsAttachment = kind === 'photo' || kind === 'video'
-  const canPublish = (needsAttachment ? Boolean(attachment) : Boolean(text.trim())) &&
-    (!needsName || name.trim().length >= 2)
-  const prompt = shared && postSport === 'tennis' && kind === 'invitation'
+  const presentation = getSportPresentation(postSport)
+  const showInvitationFields = shared && kind === 'invitation'
+  const invitation = invitationDrafts.get(postSport)
+  const details = showInvitationFields ? [
+    [presentation.format, invitation?.format],
+    [presentation.focus[0], invitation?.focus],
+    [presentation.meeting[0], invitation?.meeting],
+  ].flatMap(([label, value]) => value?.trim() ? [`${label} · ${value.trim()}`] : []) : []
+  const postText = [text.trim(), details.join('\n')].filter(Boolean).join('\n\n')
+  const tooLong = postText.length > 500
+  const canPublish = (needsAttachment ? Boolean(attachment) : Boolean(postText)) &&
+    !tooLong && (!needsName || name.trim().length >= 2)
+  const prompt = showInvitationFields && postSport === 'tennis'
     ? 'Z. B. Doppel am Samstag in Kreuzberg. Wer hat Zeit?'
     : shared && postSport === 'bjj' && kind === 'question' ? 'Z. B. Wie kommt ihr im No-Gi aus der Side Control?' : undefined
+
+  function changeDetail(field: keyof InvitationFields, value: string) {
+    setInvitationDrafts(current => new Map(current).set(postSport, { ...current.get(postSport), [field]: value }))
+  }
 
   useEffect(() => {
     if (!shared || kind !== 'photo' || !attachment) return
@@ -367,7 +385,7 @@ function PostComposer({ sport, sports, shared = false, needsName = false, initia
     setPending(true)
     setError('')
     try {
-      await onPublish({ sport: postSport, kind, text: text.trim(), name: name.trim(), attachment })
+      await onPublish({ sport: postSport, kind, text: postText, name: name.trim(), attachment })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Der Beitrag konnte nicht veröffentlicht werden.')
       setPending(false)
@@ -389,7 +407,7 @@ function PostComposer({ sport, sports, shared = false, needsName = false, initia
   }
 
   return (
-    <Sheet title="Beitrag erstellen" onClose={onClose}>
+    <Sheet title={shared && kind === 'question' ? presentation.question : 'Beitrag erstellen'} onClose={onClose}>
       <form className="community-form" onSubmit={publish}>
         {needsName && <label className="community-field">
           Öffentlicher Anzeigename
@@ -417,14 +435,33 @@ function PostComposer({ sport, sports, shared = false, needsName = false, initia
         <label className="community-field">
           {kind === 'question' ? 'Deine Frage' : kind === 'invitation' ? 'Wozu lädst du ein?' : shared && kind === 'photo' ? 'Bildunterschrift' : 'Dein Beitrag'}
           <textarea value={text} onChange={event => setText(event.target.value)} rows={4} maxLength={500}
-            placeholder={prompt ?? (shared ? undefined : 'Was möchtest du teilen?')} required={!needsAttachment} />
+            aria-describedby={tooLong ? 'community-post-limit' : undefined}
+            placeholder={prompt ?? (shared ? undefined : 'Was möchtest du teilen?')} required={!needsAttachment && details.length === 0} />
         </label>
+        {showInvitationFields && <fieldset className="community-invite-fields">
+          <legend>Angaben zur Einladung (freiwillig)</legend>
+          <label className="community-field">{presentation.format}
+            <select value={invitation?.format ?? ''} onChange={event => changeDetail('format', event.target.value)}>
+              <option value="">Auswählen</option>
+              {presentation.formats.map(format => <option key={format}>{format}</option>)}
+            </select>
+          </label>
+          <label className="community-field">{presentation.focus[0]}
+            <input maxLength={70} value={invitation?.focus ?? ''} placeholder={presentation.focus[1]}
+              onChange={event => changeDetail('focus', event.target.value)} />
+          </label>
+          <label className="community-field">{presentation.meeting[0]}
+            <input maxLength={90} value={invitation?.meeting ?? ''} placeholder={presentation.meeting[1]}
+              onChange={event => changeDetail('meeting', event.target.value)} />
+          </label>
+        </fieldset>}
         {needsAttachment && !shared && (
           <label className="community-field">
             {kind === 'photo' ? 'Foto' : 'Video'} auswählen
             <input key={kind} type="file" accept={kind === 'photo' ? 'image/*' : 'video/*'} onChange={event => chooseFile(event.currentTarget)} required />
           </label>
         )}
+        {tooLong && <p id="community-post-limit" className="community-form-error community-invite-limit" role="alert">Kürze deine Einladung. Text und Angaben dürfen zusammen bis zu 500 Zeichen lang sein.</p>}
         {error && <p className="community-form-error" role="alert">{error}</p>}
         <button type="submit" className="community-primary" disabled={pending || !canPublish}>
           <Send size={17} />{pending ? 'Wird gespeichert …' : 'Veröffentlichen'}
@@ -882,11 +919,12 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
       .filter(post => saved.includes(post.id) && (sports || post.sport === sport))
     : postId ? posts.filter(post => post.id === postId) : posts.filter(post => feedSports.includes(post.sport))
   const emptySport = feedSports.length === 1 ? feedSports[0] : null
+  const emptyWorld = emptySport ? getSportPresentation(emptySport) : null
   const emptyAction: { hint: string; label: string; mode: ComposerMode } = emptySport === 'tennis'
     ? { hint: 'Such jemanden fürs Einzel oder Doppel.', label: 'Spielpartner suchen', mode: 'invitation' }
     : emptySport === 'bjj'
       ? { hint: 'Frag nach einer Technik, die du gerade übst.', label: 'Technikfrage stellen', mode: 'question' }
-      : { hint: 'Teil ein Foto oder erzähl von deinem letzten Training.', label: 'Beitrag schreiben', mode: 'text' }
+      : { hint: emptyWorld?.firstPost ?? 'Teil ein Foto oder erzähl von deinem letzten Training.', label: 'Beitrag schreiben', mode: 'text' }
 
   return <div className="community community-shared">
     <section className="community-timeline" aria-labelledby={'community-timeline-' + sport}>

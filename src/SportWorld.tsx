@@ -1,10 +1,12 @@
 import { useId } from 'react'
 import {
-  ArrowRight, Building2, CalendarDays, ChevronRight, CircleDot, Dumbbell, Footprints, Gauge, Goal,
-  Layers3, MapPin, MessageCircle, Mountain, ShoppingBag, Snowflake, Ticket, Trophy,
-  UserRound, UsersRound, Waves, type LucideIcon,
+  ArrowRight, Bike, Building2, CalendarDays, ChevronRight, CircleDot, Dumbbell, Flag, Footprints, Gamepad2,
+  Gauge, Goal, Layers3, MapPin, MessageCircle, Mountain, Route, Sailboat, ShoppingBag, Snowflake,
+  Swords, Target, Ticket, Timer, Trophy, UserRound, UsersRound, Waves, type LucideIcon,
 } from 'lucide-react'
 import type { SportWorldConfig, WorldAction } from './sportWorlds'
+import { getSportPresentation } from './sportPersonalization'
+import { venues } from './discoveryData'
 import './world.css'
 
 const actionIcons: Record<WorldAction, LucideIcon> = {
@@ -36,7 +38,13 @@ const heroPhotos: Record<string, string> = {
   bjj: '/images/bjj-hero.webp',
 }
 
-export function SportWorld({ world, city, level, onAction, onLevel, compact = false, onFindOpenMat }: {
+const sportMotifs = new Map<string, LucideIcon>([
+  ['radfahren', Bike], ['mountainbike', Bike], ['wandern', Route], ['orientierungslauf', Route],
+  ['fechten', Swords], ['segeln', Sailboat], ['golf', Flag], ['bogenschiessen', Target],
+  ['darts', Target], ['schach', Timer], ['esports', Gamepad2], ['simracing', Gauge],
+])
+
+export function SportWorld({ world, city, level, onAction, onLevel, compact = false, onFindOpenMat, onCompose }: {
   world: SportWorldConfig
   city: string
   level?: string
@@ -44,6 +52,7 @@ export function SportWorld({ world, city, level, onAction, onLevel, compact = fa
   onLevel: () => void
   compact?: boolean
   onFindOpenMat?: () => void
+  onCompose?: (mode: 'invitation' | 'question') => void
 }) {
   const heading = useId()
   const SportIcon = sportIcons[world.tone]
@@ -55,26 +64,35 @@ export function SportWorld({ world, city, level, onAction, onLevel, compact = fa
   if (compact) {
     const tennis = world.id === 'tennis'
     const bjj = world.id === 'bjj'
-    const secondaryAction = tennis ? 'rankings' : bjj ? 'clubs' : 'training'
-    const secondary = world.links.find((link) => link.action === secondaryAction)
-    const context = tennis ? 'Sand & Halle' : bjj ? 'Gi und No-Gi' : world.eyebrow
-    const primaryLabel = tennis ? 'Platz finden' : bjj && onFindOpenMat ? 'Open Mats finden' : world.primary.label
-    return <section className="compact-sport" data-tone={world.tone} data-layout={world.layout} aria-labelledby={heading}>
-      <div className="compact-sport-identity" data-photo={Boolean(photo)}>
+    const pilot = tennis || bjj
+    const style = getSportPresentation(world.id)
+    const Motif = sportMotifs.get(world.id) ?? (style.theme === 'precision' ? Target : SportIcon)
+    const hasPlaces = venues.some((venue) => venue.city === city && venue.sports.includes(world.id))
+    const context = tennis ? 'Sandplätze, Halle und das nächste Doppel' : bjj ? 'Gi, No-Gi und die nächste Open Mat' : style.signature ?? world.eyebrow
+    const primaryLabel = tennis ? 'Platz finden' : bjj && onFindOpenMat ? 'Open Mats finden' : style.invite
+    const primary = onFindOpenMat ?? (() => pilot || !onCompose ? onAction(world.primary.action) : onCompose('invitation'))
+    const secondary = tennis ? { label: 'Ranglisten', action: () => onAction('rankings') }
+      : bjj ? { label: 'Alle Gyms', action: () => onAction('clubs') }
+      : hasPlaces ? { label: style.place, action: () => onAction('bookings') }
+      : style.theme === 'fitness' ? { label: 'Einheiten', action: () => onAction('training') }
+      : { label: 'Frage stellen', action: () => onCompose ? onCompose('question') : onAction('feed') }
+    return <section className="compact-sport" data-tone={world.tone} data-layout={world.layout} data-pilot={pilot || undefined} aria-labelledby={heading}>
+      <div className="compact-sport-identity" data-photo={Boolean(photo)} data-motif={!pilot || undefined}>
         <div className="compact-sport-title">
-          <p className="compact-sport-location"><MapPin size={13} aria-hidden="true" /> {city}</p>
+          <p className="compact-sport-location">{style.online ? 'Online' : <><MapPin size={13} aria-hidden="true" /> {city}</>}</p>
           <h1 id={heading}>{world.title}</h1>
           <p className="compact-sport-context">{context}</p>
         </div>
         {photo && <img className="compact-sport-photo" src={photo} alt="" decoding="async" />}
+        {!pilot && <span className="compact-sport-motif" aria-hidden="true"><Motif size={28} strokeWidth={1.4} /></span>}
       </div>
       <div className="compact-sport-actions">
-        <button type="button" className="compact-sport-primary" onClick={onFindOpenMat ?? (() => onAction(world.primary.action))}>
-          {primaryLabel}<ArrowRight size={16} aria-hidden="true" />
+        <button type="button" className="compact-sport-primary" onClick={primary}>
+          <span>{primaryLabel}</span><ArrowRight size={16} aria-hidden="true" />
         </button>
-        {secondary && <button type="button" onClick={() => onAction(secondary.action)}>{tennis ? 'Ranglisten' : bjj ? 'Alle Gyms' : secondary.label}</button>}
-        <button type="button" className="compact-sport-level" onClick={onLevel} aria-label={level ? `${level} bearbeiten` : world.levelLabel}>
-          {level ?? (bjj ? 'Gürtel' : tennis ? 'LK' : 'Niveau')}
+        <button type="button" className="compact-sport-secondary" onClick={secondary.action}>{secondary.label}</button>
+        <button type="button" className="compact-sport-level" onClick={onLevel} aria-label={level ? `${level} bearbeiten` : pilot ? world.levelLabel : `${style.level} ergänzen`}>
+          {level ?? style.level}
         </button>
       </div>
     </section>

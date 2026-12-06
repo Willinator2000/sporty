@@ -1,0 +1,311 @@
+.app.app--shared[data-sport-world='racket'] {
+  --category-light: #984224;
+  --category-dark: #f0ad8e;
+}
+.app.app--shared[data-sport-world='team'] {
+  --category-light: #245c3e;
+  --category-dark: #9adaae;
+}
+.app.app--shared[data-sport-world='combat'] {
+  --category-light: #374e72;
+  --category-dark: #b7cfff;
+}
+.app.app--shared[data-sport-world='endurance'] {
+  --category-light: #a33b17;
+  --category-dark: #ff9f74;
+}
+.app.app--shared[data-sport-world='fitness'] {
+  --category-light: #59540c;
+  --category-dark: #e2d873;
+}
+.app.app--shared[data-sport-world='water'] {
+  --category-light: #146275;
+  --category-dark: #8fd9e6;
+}
+.app.app--shared[data-sport-world='outdoor'] {
+  --category-light: #4a592d;
+  --category-dark: #becd91;
+}
+.app.app--shared[data-sport-world='winter'] {
+  --category-light: #335b8f;
+  --category-dark: #accef9;
+}
+.app.app--shared[data-sport-world='precision'] {
+  --category-light: #78541e;
+  --category-dark: #e6be7c;
+}
+
+.app.app--shared[data-sport-world]:not([data-sport='tennis'], [data-sport='bjj'], [data-sport-world='open']) {
+  --accent: var(--category-light);
+  --glass-tint: var(--category-light);
+  --canvas: color-mix(in srgb, var(--category-light) 4%, #faf9f6);
+  --line: color-mix(in srgb, var(--category-light) 18%, #e8e8e5);
+}
+
+:root[data-theme='dark'] .app.app--shared[data-sport-world]:not([data-sport='tennis'], [data-sport='bjj'], [data-sport-world='open']) {
+  --accent: var(--category-dark);
+  --glass-tint: var(--category-dark);
+  --canvas: color-mix(in srgb, var(--category-light) 12%, #151617);
+  --line: color-mix(in srgb, var(--category-dark) 19%, #292b2d);
+}
+
+.app--shared .compact-sport:not([data-pilot]) {
+  --sport-text: var(--ink);
+  --sport-fill: color-mix(in srgb, var(--accent) 10%, var(--canvas));
+  --sport-secondary: var(--accent);
+  --sport-edge: var(--line);
+  --motif-line: color-mix(in srgb, var(--sport-secondary) 40%, transparent);
+}
+.app--shared .compact-sport-identity[data-motif='true'] {
+  grid-template-columns: minmax(0, 1fr) clamp(2.75rem, 19%, 6.25rem);
+  min-height: 7rem;
+  gap: clamp(.55rem, 3vw, 1.75rem);
+}
+.compact-sport-identity[data-motif='true'] h1 {
+  margin-block: .22rem .35rem;
+  font-size: clamp(1.7rem, 7.3vw, 3rem);
+  line-height: 1;
+  letter-spacing: -.05em;
+}
+.compact-sport-motif {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: var(--sport-secondary);
+  overflow: hidden;
+}
+.compact-sport-motif::before,
+.compact-sport-motif::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+}
+.compact-sport-motif svg { position: relative; z-index: 1; }
+.app--shared .compact-sport:not([data-pilot]) .compact-sport-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 clamp(.5rem, 2.2vw, .9rem);
+}
+.app--shared .compact-sport:not([data-pilot]) .compact-sport-primary {
+  justify-self: start;
+  min-width: 44px;
+  max-width: 100%;
+}
+.app--shared .compact-sport:not([data-pilot]) .compact-sport-primary span { min-width: 0; }
+.app--shared .compact-sport:not([data-pilot]) .compact-sport-secondary { max-width: 7rem; }
+.app--shared .compact-sport:not([data-pilot]) .compact-sport-primary svg { width: .875rem; }
+.app--shared .compact-sport:not([data-pilot]) .compact-sport-level {
+  min-width: 44px;
+  max-width: 6rem;
+  margin-inline-start: 0;
+  text-align: center;
+  font-size: .79rem;
+}
+
+[data-sport-world='racket'] [data-motif] h1 {
+  font: 700 clamp(2.15rem, 9.5vw, 3.65rem)/.97 'Iowan Old Style', Palatino, Georgia, serif;
+  letter-spacing: -.035em;
+}
+[data-sport-world='racket'] .compact-sport-motif {
+  border: 1px solid var(--motif-line);
+  border-radius: 0 0 35% 0;
+  background: linear-gradient(90deg, transparent 49%, var(--motif-line) 50%, transparent 51%);
+}
+[data-sport-world='racket'] .compact-sport-motif::before {
+  inset: 20% 12%;
+  border-block: 1px solid var(--motif-line);
+}
+[data-sport-world='racket'] .compact-sport-motif::after {
+  inset: 43% 0;
+  border-block-start: 1px dashed var(--motif-line);
+}
+
+[data-sport-world='team'] .compact-sport:not([data-pilot]) {
+  --sport-fill: #163e2d;
+  --sport-text: #f1f8f2;
+  --sport-secondary: #a4e0b6;
+  --sport-edge: #49765d;
+}
+[data-sport-world='team'] [data-motif] h1,
+[data-sport-world='combat'] [data-motif] h1 {
+  font-family: 'Aptos Display', 'Arial Narrow', 'Helvetica Neue', system-ui, sans-serif;
+  font-weight: 850;
+  letter-spacing: -.045em;
+}
+[data-sport-world='team'] .compact-sport-motif {
+  border: 1px solid var(--motif-line);
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent 49%, var(--motif-line) 50%, transparent 51%),
+    repeating-linear-gradient(90deg, transparent 0 20%, #edf8ed0e 20% 40%);
+}
+[data-sport-world='team'] .compact-sport-motif::before {
+  inset: 28% -1px;
+  border: 1px solid var(--motif-line);
+}
+[data-sport-world='team'] .compact-sport-motif::after {
+  width: 52%;
+  aspect-ratio: 1;
+  border: 1px solid var(--motif-line);
+  border-radius: 50%;
+}
+[data-sport-world='team'] .compact-sport-actions { background: #102f22; }
+
+[data-sport-world='combat'] .compact-sport:not([data-pilot]) {
+  --sport-fill: #1b2537;
+  --sport-text: #f1f4fb;
+  --sport-secondary: #b9d1ff;
+  --sport-edge: #465672;
+}
+[data-sport-world='combat'] [data-motif] h1 { font-size: clamp(1.7rem, 7vw, 2.75rem); }
+[data-sport-world='combat'] .compact-sport-motif {
+  border: 1px solid var(--motif-line);
+  background: repeating-linear-gradient(90deg, #6a84b231 0 1px, transparent 1px 25%),
+    repeating-linear-gradient(0deg, #6a84b231 0 1px, transparent 1px 25%), #2b3950;
+}
+[data-sport-world='combat'] .compact-sport-motif::before {
+  inset: 16%;
+  border: 1px solid var(--motif-line);
+  transform: rotate(45deg);
+}
+
+[data-sport-world='endurance'] [data-motif] {
+  border-inline-start: .25rem solid var(--sport-secondary);
+}
+[data-sport-world='endurance'] .compact-sport-location,
+[data-sport-world='precision'] .compact-sport-location {
+  font: 680 .75rem/1.3 ui-monospace, Menlo, monospace;
+}
+[data-sport-world='endurance'] .compact-sport-motif::before {
+  inset: 13% -13%;
+  border: 1px solid var(--motif-line);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 5px var(--sport-fill), inset 0 0 0 6px var(--motif-line);
+  transform: rotate(-32deg);
+}
+[data-sport-world='endurance'] .compact-sport-motif::after {
+  width: 130%;
+  border-top: 1px dashed var(--motif-line);
+  transform: rotate(-32deg);
+}
+
+[data-sport-world='fitness'] [data-motif] h1 { font-weight: 900; }
+[data-sport-world='fitness'] .compact-sport-motif {
+  background: linear-gradient(145deg, var(--sport-edge), transparent);
+  border-radius: 4px;
+}
+[data-sport-world='fitness'] .compact-sport-motif::before {
+  inset: 10%;
+  border-radius: 50%;
+  border: 5px double var(--motif-line);
+}
+[data-sport-world='fitness'] .compact-sport-actions .compact-sport-primary {
+  box-shadow: inset 0 -3px var(--sport-secondary);
+}
+
+[data-sport-world='water'] .compact-sport:not([data-pilot]) {
+  --sport-fill: #0c3846;
+  --sport-text: #eef9fa;
+  --sport-secondary: #a8e9ef;
+  --sport-edge: #3e6974;
+}
+[data-sport-world='water'] [data-motif] h1 {
+  font-family: Avenir, 'Trebuchet MS', system-ui, sans-serif;
+  letter-spacing: -.055em;
+}
+[data-sport-world='water'] .compact-sport-motif {
+  border-radius: 45% 45% 5px 5px;
+  border-inline: 1px solid var(--motif-line);
+  background: repeating-linear-gradient(0deg, var(--motif-line) 0 1px, transparent 1px 20%);
+}
+[data-sport-world='water'] .compact-sport-motif::before {
+  inset: 26% 14%;
+  border: 1px solid var(--motif-line);
+  border-radius: 50%;
+}
+[data-sport-world='water'] .compact-sport-motif svg {
+  border-radius: 50%;
+  background: var(--sport-fill);
+}
+[data-sport-world='water'] .compact-sport-actions { border-block-start-style: dashed; }
+
+[data-sport-world='outdoor'] [data-motif] h1 {
+  font-family: Rockwell, Charter, Georgia, serif;
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+[data-sport-world='outdoor'] .compact-sport-motif {
+  border-radius: 8% 32% 15% 16%;
+  background: repeating-radial-gradient(ellipse at 86% 20%, transparent 0 8px, var(--motif-line) 8px 9px);
+}
+[data-sport-world='outdoor'] .compact-sport-motif svg {
+  background: var(--sport-fill);
+  border-radius: 5px;
+}
+[data-sport-world='outdoor'] .compact-sport-actions { border-block-start-style: dotted; }
+
+[data-sport-world='winter'] .compact-sport:not([data-pilot]) {
+  --sport-fill: color-mix(in srgb, var(--accent) 6%, var(--canvas));
+}
+[data-sport-world='winter'] [data-motif] h1 { font-weight: 620; }
+[data-sport-world='winter'] .compact-sport-motif::before {
+  inset: 20% -17%;
+  border-block: 1px solid var(--motif-line);
+  transform: rotate(-47deg);
+}
+[data-sport-world='winter'] .compact-sport-motif::after {
+  inset: 33% -17%;
+  border-block: 1px solid var(--motif-line);
+  transform: rotate(-47deg);
+}
+[data-sport-world='winter'] .compact-sport-motif svg { background: var(--sport-fill); }
+
+[data-sport-world='precision'] .compact-sport:not([data-pilot]) {
+  --sport-fill: #232322;
+  --sport-text: #f7f4ed;
+  --sport-secondary: #edc583;
+  --sport-edge: #655640;
+}
+[data-sport-world='precision'] .compact-sport-identity[data-motif='true'] {
+  grid-template-columns: minmax(0, 1fr) clamp(3rem, 23%, 6.5rem);
+}
+[data-sport-world='precision'] [data-motif] h1 {
+  font-family: Charter, Georgia, serif;
+  letter-spacing: -.025em;
+}
+[data-sport-world='precision'] .compact-sport-motif {
+  background: repeating-radial-gradient(circle, transparent 0 8px, var(--motif-line) 8px 9px);
+  border: 1px solid var(--sport-edge);
+  border-radius: 50%;
+}
+[data-sport-world='precision'] .compact-sport-motif svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: .18rem;
+  border-radius: 50%;
+  background: var(--sport-fill);
+}
+[data-sport-world='precision'] .compact-sport-actions { font-variant-numeric: tabular-nums; }
+
+.community-invite-fields {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid var(--community-line);
+  border-radius: .65rem;
+}
+.community-invite-fields legend { color: var(--community-muted); font-size: .8rem; }
+.community-invite-limit { margin: 0; }
+.spx-online-entry { display: grid; justify-items: start; gap: .6rem; padding: 1.25rem; }
+.spx-online-entry h2 { font-size: 1.2rem; }
+.spx-online-entry p { color: var(--muted); line-height: 1.4; }
+
+@media (min-width: 35rem) {
+  .app--shared .compact-sport:not([data-pilot]) .compact-sport-actions {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .app--shared .compact-sport:not([data-pilot]) .compact-sport-level { justify-self: end; }
+  .community-invite-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .community-invite-fields label:last-child { grid-column: 1 / -1; }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Activity, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock3, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { getSportPresentation } from './sportPersonalization'
 import './training.css'
 
 type TrainingSport = { id: string; label: string; category?: string }
@@ -210,6 +211,11 @@ function EntryEditor({ editor, sports, onSave, onClose }: {
   }
 
   const sportDetails = sport === entry.sport ? entry : null
+  const presentation = getSportPresentation(sport)
+  const savedFormat = sportDetails?.format
+  const trainingFormats = savedFormat && !presentation.formats.includes(savedFormat)
+    ? [savedFormat, ...presentation.formats]
+    : presentation.formats
   return <dialog
     ref={dialog}
     className="app-dialog training-dialog"
@@ -228,7 +234,7 @@ function EntryEditor({ editor, sports, onSave, onClose }: {
           <input
             ref={titleField}
             name="title"
-            placeholder={sport === 'tennis' ? 'z. B. Doppeltraining' : sport === 'bjj' ? 'z. B. Open Mat' : 'z. B. Abendtraining'}
+            placeholder={sport === 'tennis' ? 'z. B. Doppeltraining' : sport === 'bjj' ? 'z. B. Open Mat' : `z. B. ${presentation.formats[0]}`}
             defaultValue={entry.title}
             maxLength={100}
             required
@@ -261,27 +267,28 @@ function EntryEditor({ editor, sports, onSave, onClose }: {
           Dauer in Minuten
           <input type="number" inputMode="numeric" name="duration" defaultValue={entry.duration} min={1} max={1440} required />
         </label>
-        {(sport === 'tennis' || sport === 'bjj') && <fieldset key={sport} className="training-form-wide training-form-details">
-          <legend>{sport === 'tennis' ? 'Tennis-Details' : 'BJJ-Details'}</legend>
+        <fieldset key={sport} className="training-form-wide training-form-details">
+          <legend>{sport === 'bjj' ? 'BJJ-Details' : `${presentation.label}-Details`}</legend>
           <label>
-            Format
-            <select name="format" defaultValue={sportDetails?.format ?? ''}>
+            {sport === 'tennis' || sport === 'bjj' ? 'Format' : presentation.format}
+            <select name="format" defaultValue={savedFormat ?? ''}>
               <option value="">Auswählen</option>
-              {(sport === 'tennis' ? ['Einzel', 'Doppel'] : ['Gi', 'No-Gi']).map(format => <option key={format}>{format}</option>)}
+              {trainingFormats.map(format => <option key={format}>{format}</option>)}
             </select>
           </label>
-          {sport === 'tennis' ? <label>
-            Ergebnis
-            <input name="score" defaultValue={sportDetails?.score} maxLength={60} placeholder="z. B. 6:4, 7:5" />
-          </label> : <label>
+          {sport === 'bjj' ? <label>
             Runden
             <input type="number" inputMode="numeric" name="rounds" min={0} max={100} defaultValue={sportDetails?.rounds} />
+          </label> : <label>
+            {presentation.result[0]}
+            <input name="score" defaultValue={sportDetails?.score} maxLength={60} placeholder={presentation.result[1]} />
           </label>}
           <label className="training-form-wide">
-            {sport === 'tennis' ? 'Drills' : 'Technik'}
-            <input name="technique" defaultValue={sportDetails?.technique} maxLength={180} />
+            {sport === 'tennis' ? 'Drills' : presentation.focus[0]}
+            <input name="technique" defaultValue={sportDetails?.technique} maxLength={180}
+              placeholder={sport === 'tennis' ? 'z. B. Vorhand cross' : presentation.focus[1]} />
           </label>
-        </fieldset>}
+        </fieldset>
         <label className="training-form-wide">
           Notizen
           <textarea name="notes" rows={2} defaultValue={entry.notes} maxLength={600} />

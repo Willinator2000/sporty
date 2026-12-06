@@ -19,9 +19,11 @@ import { SportCatalog } from './SportCatalog'
 import { SportWorld } from './SportWorld'
 import { Training } from './Training'
 import { getSportWorld, type WorldAction } from './sportWorlds'
+import { coreSportLevels, getSportPresentation, sportRank } from './sportPersonalization'
 import { describeSport, isFeaturedSport, type Sport } from './sports'
 import './styles.css'
 import './app-shell.css'
+import './sport-personalization.css'
 
 type Tab = 'home' | 'training' | 'matches' | 'discover' | 'profile' | 'more'
 type Step = 'welcome' | 'interests' | 'location' | 'contacts' | 'guide'
@@ -372,22 +374,22 @@ function Overview({ state, onTraining, onMatches, onExplore }: {
 
 function LevelPicker({ sport, current, save }: { sport: Sport; current?: string; save: (value: string) => void }) {
   const [selection, setSelection] = useState(current ?? '')
-  const generalLevels = ['Anfänger', 'Intermediate', 'Fortgeschritten']
-  const specificLevels = sport === 'tennis'
-    ? Array.from({ length: 25 }, (_, index) => `LK ${index + 1}`)
-    : sport === 'bjj' ? ['Weißgurt', 'Blaugurt', 'Lilagurt', 'Braungurt', 'Schwarzgurt'] : []
+  const rank = sportRank(sport)
+  const freeRank = !rank && getSportPresentation(sport).level === 'Gürtel'
 
-  return <form className="level-form" onSubmit={(event) => { event.preventDefault(); if (selection) save(selection) }}>
-    <p>{sport === 'tennis' ? 'Wähle dein Niveau oder gib freiwillig deine Leistungsklasse an.' : sport === 'bjj' ? 'Wähle dein Niveau oder gib freiwillig deinen Gürtel an.' : 'Wähle dein aktuelles Niveau.'}</p>
+  return <form className="level-form" onSubmit={(event) => { event.preventDefault(); if (selection.trim()) save(selection.trim()) }}>
+    <p>{rank || freeRank ? 'Wähle deine Erfahrung oder ergänze deinen Rang freiwillig.' : 'Wähle, wie viel Erfahrung du in dieser Sportart hast.'}</p>
     <div className="choice-chips">
-      {generalLevels.map((level) => <button type="button" className="choice-chip" aria-pressed={selection === level} onClick={() => setSelection(level)} key={level}>{level}</button>)}
+      {coreSportLevels.map((level) => <button type="button" className="choice-chip" aria-pressed={selection === level} onClick={() => setSelection(level)} key={level}>{level}</button>)}
     </div>
-    {specificLevels.length > 0 && <><label htmlFor="sport-level">{sport === 'tennis' ? 'Leistungsklasse' : 'Gürtelgrad'}</label>
-    <select id="sport-level" value={specificLevels.includes(selection) ? selection : ''} onChange={(event) => setSelection(event.target.value)}>
+    {rank && <><label htmlFor="sport-level">{rank.label}</label>
+    <select id="sport-level" value={rank.options.includes(selection) ? selection : ''} onChange={(event) => setSelection(event.target.value)}>
       <option value="">Freiwillige Angabe</option>
-      {specificLevels.map((level) => <option key={level}>{level}</option>)}
+      {rank.options.map((level) => <option key={level}>{level}</option>)}
     </select></>}
-    <button className="btn primary" disabled={!selection}>Niveau speichern</button>
+    {freeRank && <label>Gürtelgrad (freiwillig)<input maxLength={40} placeholder="z. B. Gelbgurt"
+      value={coreSportLevels.includes(selection) ? '' : selection} onChange={event => setSelection(event.target.value)} /></label>}
+    <button className="btn primary" disabled={!selection.trim()}>Niveau speichern</button>
   </form>
 }
 
@@ -571,6 +573,8 @@ function App() {
   const active = sport ?? selectedSports[0] ?? 'tennis'
   const featured = isFeaturedSport(sport) ? sport : null
   const world = sport ? getSportWorld(sport) : null
+  const presentation = sport ? getSportPresentation(sport) : null
+  const alternateWorld = presentation && !featured && presentation.theme !== 'open'
   const roundUrl = active === 'bjj' ? `${publicRoundsPath}?sport=bjj` : publicRoundsPath
 
   function showMatches(selected: Sport) {
@@ -602,14 +606,14 @@ function App() {
   const showNudge = sport && nudgeReady && !state.defaultSport && !state.dismissed.includes(sport) && (state.interactions[sport] ?? 0) >= 3
   const links = [
     { label: sharedApp ? 'Feed' : world?.nav.home ?? 'Home', Icon: House, value: 'home' },
-    { label: sharedApp ? 'Runden' : world?.nav.matches ?? 'Mitspielen', Icon: Users, value: 'matches' },
+    { label: sharedApp && !alternateWorld ? 'Runden' : world?.nav.matches ?? 'Mitspielen', Icon: Users, value: 'matches' },
     { label: sharedApp ? (featured === 'bjj' ? 'BJJ' : world?.title ?? 'Alle') : 'Sport wechseln', Icon: Layers, value: 'sport' },
-    { label: sharedApp ? 'Entdecken' : world?.nav.discover ?? 'Entdecken', Icon: Compass, value: 'discover' },
+    { label: sharedApp && !alternateWorld ? 'Entdecken' : presentation?.online ? 'Online' : world?.nav.discover ?? 'Entdecken', Icon: Compass, value: 'discover' },
     { label: sharedApp ? 'Profil' : world?.nav.profile ?? 'Profil', Icon: UserRound, value: 'profile' },
   ] as const
   const activeTabIndex = links.findIndex(({ value }) => value === tab)
 
-  return <div className={sharedApp ? 'app app--shared' : 'app'} data-page={tab} data-sport={sport ?? 'all'} data-world-tone={world?.tone} data-world-layout={world?.layout}>
+  return <div className={sharedApp ? 'app app--shared' : 'app'} data-page={tab} data-sport={sport ?? 'all'} data-sport-world={presentation?.theme} data-world-tone={world?.tone} data-world-layout={world?.layout}>
     <header className="topbar" ref={scrollHeader}>
       <div className="topbar-inner">
         <button className="brand-button" aria-label={world ? `${world.title} Startseite` : 'Sporty-Übersicht öffnen'} onClick={() => navigate('home')}>
@@ -649,8 +653,9 @@ function App() {
       <main className="main-column" id="main" onClickCapture={markInteraction}>
         {tab === 'home' && <>
           {sport && world ? <>
-            <SportWorld world={world} city={state.city} level={state.levels[sport]} onAction={worldAction} compact={sharedApp}
+            <SportWorld key={sport} world={world} city={state.city} level={state.levels[sport]} onAction={worldAction} compact={sharedApp}
               onFindOpenMat={sharedApp && featured === 'bjj' ? () => explore('bookings', undefined, 'Open Mat') : undefined}
+              onCompose={compose}
               onLevel={() => { setWaitingLevel(sport); setModal('level') }} />
             {showNudge && <div className="inline-prompt">
               <span className="prompt-icon"><House size={21} /></span>
@@ -669,14 +674,16 @@ function App() {
           </div>
         </>}
         {tab === 'training' && <Training sports={selectedSports.map(describeSport)} initialSport={sport} />}
-        {tab === 'matches' && (sharedApp ? <RoundsOverview sport={sport} createHref={roundUrl ?? '/mitspielen'} onInvite={() => compose('invitation')} /> : <>
+        {tab === 'matches' && (sharedApp ? <RoundsOverview sport={sport} heading={alternateWorld ? world?.nav.matches : undefined}
+          createHref={roundUrl ?? '/mitspielen'} onInvite={() => compose('invitation')} /> : <>
           <Matches key={active} sport={active} onNavigate={navigate} onMessage={message} blocked={state.blocked}
             matchTitle={world?.nav.matches} matchDescription={world?.primary.action === 'matches' ? world.primary.detail : undefined} />
           {active === 'tennis' && sharedMatchAvailable && <a className="btn secondary compact shared-match-entry" href="?shared-match=1">Privates Testmatch mit Chat</a>}
         </>)}
         {tab === 'discover' && <Discover key={`${sport ?? 'all'}:${exploreCity ?? state.city}:${placeFilter ?? 'all'}`} sport={sport}
           shared={sharedApp} roundsPath={publicRoundsPath} restoredPlaces={restoredPlaces ?? undefined}
-          initialPlaceFilter={placeFilter} city={exploreCity ?? state.city} section={section} onSection={setSection} onMessage={message} />}
+          initialPlaceFilter={placeFilter} city={exploreCity ?? state.city} section={section} onSection={setSection}
+          onMessage={message} onInvite={() => compose('invitation')} />}
         {tab === 'profile' && <Profile shared={sharedApp} accountId={auth.session?.account?.id} sports={state.sports} focusSport={sport} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
           onChooseSports={() => setModal('catalog')} onPrimary={(primary) => patch({ primary })} onDefault={(defaultSport) => patch({ defaultSport })}
           onLevel={(item, level) => patch({ levels: { ...state.levels, [item]: level } })} onSettings={(lab) => patch({ lab })}
