@@ -868,6 +868,74 @@
 .community-shared .community-like[aria-pressed='true'] { color: #b32946; }
 :root[data-theme='dark'] .community-shared .community-like[aria-pressed='true'] { color: #ff8296; }
 
+.community-shared .community-post-actions .community-icon-button {
+  border-radius: 12px;
+  background-color: transparent;
+}
+
+.community-shared .community-post-actions .community-icon-button:not([aria-disabled='true']):active {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.community-shared .community-post-actions .community-icon-button[aria-busy='true'] {
+  cursor: progress;
+  opacity: .65;
+}
+
+.community-shared .community-like { gap: .22rem; }
+.community-like-count {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.community-feedback-region {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(85px + env(safe-area-inset-bottom, 0px));
+  z-index: 35;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.community-feedback-region .community-feedback-toast {
+  position: static;
+  border-radius: 999px;
+  font-weight: 640;
+  transform: none;
+}
+
+@media (hover: hover) {
+  .community-shared .community-post-actions .community-icon-button:hover {
+    background-color: color-mix(in srgb, currentColor 6%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .community-shared .community-post-actions .community-icon-button {
+    transition: color 140ms ease-out, background-color 140ms ease-out;
+  }
+
+  .community-shared .community-post-actions .community-icon-button svg {
+    transition: transform 165ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .community-shared .community-post-actions .community-icon-button:not([aria-disabled='true']):active svg {
+    transform: scale(.92);
+    transition-duration: 90ms;
+  }
+
+  .community-shared .community-feedback-toast {
+    animation: community-feedback-enter 190ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+}
+
+@keyframes community-feedback-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .community-shared-empty {
   border-top: 1px solid var(--community-line);
   margin-inline: calc(-1 * var(--feed-gutter));

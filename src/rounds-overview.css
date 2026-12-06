@@ -21,10 +21,11 @@
 .rounds-overview-row-copy { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
 .rounds-overview-row-copy > span:not(.rounds-overview-status, .rounds-overview-statuses) { color: var(--muted); font-size: .87rem; line-height: 1.4; }
 .rounds-overview-statuses { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin-top: .22rem; }
-.rounds-overview-count { color: var(--muted); font-size: .82rem; font-weight: 630; }
+.rounds-overview-count { color: var(--muted); font-size: .82rem; font-weight: 630; font-variant-numeric: tabular-nums; }
 .rounds-overview-status {
   display: inline-flex;
   align-items: center;
+  gap: .28rem;
   justify-self: start;
   min-height: 26px;
   margin-top: .12rem;
@@ -36,6 +37,7 @@
   background: var(--subtle);
 }
 .rounds-overview-statuses > .rounds-overview-status { margin-top: 0; }
+.rounds-overview-status > svg { flex: none; }
 .rounds-overview-status[data-tone='waiting'] { color: #513916; background: #faedce; }
 .rounds-overview-status[data-tone='confirmed'] { color: #15533d; background: #dcefe1; }
 .rounds-overview-status[data-tone='cancelled'] { color: #812c30; background: #fae7e5; }
@@ -43,3 +45,8 @@
 .rounds-overview-section > .rounds-overview-message { margin-top: .33rem; }
 .rounds-overview-fallback { display: grid; justify-items: start; gap: .55rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 .rounds-overview-fallback p { color: var(--muted); line-height: 1.5; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rounds-overview-row > svg { transition: transform 160ms ease-out; }
+  .rounds-overview-row:is(:focus-visible, :active) > svg { transform: translateX(3px); }
+}

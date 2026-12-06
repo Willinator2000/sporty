@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Plus } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, Clock3, Plus } from 'lucide-react'
 import { groupHref, roundHref, shortDate, timeLabel, useResource, withRoundsReturn, type Dashboard } from '../pilot/src/data'
 import { describeSport, isFeaturedSport, type Sport } from './sports'
 import './rounds-overview.css'
@@ -22,6 +22,7 @@ function HostRound({ group, sport }: { group: Dashboard['groups'][number]; sport
       {next && <span>{next.venue}</span>}
       {next && <span className="rounds-overview-statuses">
         {next.pendingCount > 0 && <span className="rounds-overview-status" data-tone="waiting">
+          <Clock3 size={14} aria-hidden="true" />
           {next.pendingCount === 1 ? '1 offene Anfrage' : `${next.pendingCount} offene Anfragen`}
         </span>}
         <span className="rounds-overview-count">{next.confirmedCount} von {next.capacity} {next.capacity === 1 ? 'Platz' : 'Plätzen'} bestätigt</span>
@@ -40,7 +41,11 @@ function GuestRound({ request, sport, now }: { request: Dashboard['requests'][nu
       <strong>{request.groupTitle}</strong>
       <span>{describeSport(request.sport).label} · {roundTime(request.startsAt)}</span>
       <span>{request.venue}</span>
-      <span className="rounds-overview-status" data-tone={status.tone}>{status.label}</span>
+      <span className="rounds-overview-status" data-tone={status.tone}>
+        {status.tone === 'confirmed' && <Check size={14} aria-hidden="true" />}
+        {status.tone === 'waiting' && <Clock3 size={14} aria-hidden="true" />}
+        {status.label}
+      </span>
     </span>
     <ChevronRight size={17} aria-hidden="true" />
   </a></li>

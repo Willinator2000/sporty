@@ -13,11 +13,12 @@
   --shell-width: 42rem;
   --header-height: calc(3.125rem + env(safe-area-inset-top, 0px));
   --glass-shadow: 0 12px 32px rgb(15 20 29 / 14%), inset 0 1px rgb(255 255 255 / 90%);
+  --glass-tint: #252a2d;
   background: var(--canvas);
 }
 
-.app.app--shared[data-sport='tennis'] { --canvas: #fbf8f3; --accent: #a74427; }
-.app.app--shared[data-sport='bjj'] { --canvas: #f4f6fa; --accent: #325578; }
+.app.app--shared[data-sport='tennis'] { --canvas: #fbf8f3; --accent: #a74427; --glass-tint: #ac553b; }
+.app.app--shared[data-sport='bjj'] { --canvas: #f4f6fa; --accent: #325578; --glass-tint: #396891; }
 
 :root[data-theme='dark'] .app.app--shared {
   --canvas: #151617;
@@ -29,7 +30,10 @@
   --accent: #f4f3ef;
   --accent-ink: #171819;
   --glass-shadow: 0 12px 32px rgb(0 0 0 / 35%), inset 0 1px rgb(255 255 255 / 13%);
+  --glass-tint: #e4e6ed;
 }
+:root[data-theme='dark'] .app.app--shared[data-sport='tennis'] { --glass-tint: #f0ad92; }
+:root[data-theme='dark'] .app.app--shared[data-sport='bjj'] { --glass-tint: #a1c9f0; }
 
 .app.app--shared .topbar {
   background: var(--canvas);
@@ -70,6 +74,10 @@
 .app--shared #world-feed { scroll-margin-top: var(--header-height); }
 
 .app.app--shared .glass-navigation {
+  --glass-padding: .3rem;
+  --glass-gap: .08rem;
+  --glass-item-height: 50px;
+  --glass-ease: cubic-bezier(.2, .9, .3, 1);
   position: fixed;
   z-index: 8;
   inset: auto max(.75rem, env(safe-area-inset-right, 0px)) max(.75rem, env(safe-area-inset-bottom, 0px)) max(.75rem, env(safe-area-inset-left, 0px));
@@ -77,16 +85,29 @@
   max-width: 27rem;
   min-height: 60px;
   margin-inline: auto;
-  padding: .2rem .3rem;
+  padding: .2rem var(--glass-padding);
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: .08rem;
+  gap: var(--glass-gap);
   align-items: center;
   background: var(--surface);
   color: var(--ink);
   border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
   border-radius: 999px;
   box-shadow: var(--glass-shadow);
+}
+
+.glass-selection {
+  position: absolute;
+  inset: 50% auto auto var(--glass-padding);
+  width: calc((100% - 2 * var(--glass-padding) - 4 * var(--glass-gap)) / 5);
+  height: var(--glass-item-height);
+  border-radius: 999px;
+  pointer-events: none;
+  background-color: color-mix(in srgb, var(--glass-tint) 13%, transparent);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--surface) 72%, transparent);
+  transform: translate(calc(var(--glass-index) * (100% + var(--glass-gap))), -50%);
+  transition: transform 260ms var(--glass-ease), background-color 200ms ease;
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -98,7 +119,7 @@
 }
 
 .app.app--shared .glass-navigation .nav-link {
-  min-height: 50px;
+  min-height: var(--glass-item-height);
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -112,7 +133,7 @@
   font-size: .73rem;
   line-height: 1.03;
   text-align: center;
-  transition: background-color .18s ease, color .18s ease, transform .18s ease;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms var(--glass-ease);
 }
 
 .app--shared .nav-icon { display: grid; place-items: center; }
@@ -120,21 +141,35 @@
 .app--shared .nav-label { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .app--shared .nav-sport-chevron { position: absolute; top: .7rem; left: calc(50% + 13px); }
 
-.app.app--shared .glass-navigation .nav-link:is([aria-current='page'], [aria-expanded='true']) {
+.app.app--shared .glass-navigation .nav-link[aria-current='page'] {
+  color: var(--ink);
+  background: transparent;
+}
+.app.app--shared .glass-navigation .nav-link[aria-expanded='true'] {
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 9%, transparent);
   box-shadow: inset 0 1px color-mix(in srgb, var(--surface) 64%, transparent);
 }
 .app.app--shared .glass-navigation .nav-link[data-tab='sport'] { color: var(--accent); }
-.app.app--shared .glass-navigation .nav-link:active { transform: scale(.93); background-color: var(--subtle); }
+.app.app--shared .glass-navigation .nav-link:active { transform: scale(.965); }
+.app.app--shared .glass-navigation .nav-link[data-tab='sport']:active { background-color: var(--subtle); }
+.app.app--shared .glass-navigation .nav-link:focus-visible { z-index: 1; }
 
 @media (min-width: 1120px) {
   .app.app--shared .glass-navigation {
+    --glass-padding: .35rem;
     inset: calc(var(--header-height) + 1.5rem) auto auto max(1.5rem, calc(50% - 32.5rem));
     width: 9.5rem;
     grid-template-columns: 1fr;
+    grid-auto-rows: var(--glass-item-height);
     border-radius: 1.6rem;
-    padding: .35rem;
+    padding: var(--glass-padding);
+  }
+
+  .glass-selection {
+    inset: var(--glass-padding) var(--glass-padding) auto;
+    width: auto;
+    transform: translateY(calc(var(--glass-index) * (100% + var(--glass-gap))));
   }
 
   .app.app--shared .glass-navigation .nav-link {
@@ -148,6 +183,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .glass-selection { transition: none; }
   .app.app--shared .glass-navigation .nav-link { transition: none; }
   .app.app--shared .glass-navigation .nav-link:active { transform: none; }
 }
@@ -162,8 +198,44 @@
 }
 
 @media (forced-colors: active) {
+  .glass-selection { display: none; }
   .app.app--shared .glass-navigation { background: Canvas; border: 1px solid CanvasText; backdrop-filter: none; }
   .app.app--shared .glass-navigation .nav-link:is([aria-current='page'], [aria-expanded='true']) { outline: 1px solid Highlight; }
+}
+
+.app-dialog.sport-switch-dialog { box-shadow: 0 18px 70px rgb(12 17 26 / 24%); }
+.sport-switch-dialog::backdrop { background: rgb(12 17 26 / 46%); }
+.sport-switch-dialog .dialog-content { padding: .95rem 1rem 1rem; }
+.sport-switch-dialog .dialog-head { margin-bottom: .65rem; }
+.sport-switch-dialog .dialog-head .icon-button { min-width: 44px; min-height: 44px; }
+.sport-switch-dialog .select-sport-row { grid-template-columns: 43px minmax(0, 1fr) 19px; }
+.sport-switch-dialog .select-sport-row > span:nth-child(2) { overflow-wrap: anywhere; }
+.sport-switch-dialog .select-sport-row[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--option-tint, var(--ink)) 24%, var(--line));
+  background: color-mix(in srgb, var(--option-tint, var(--ink)) 9%, var(--surface));
+}
+.sport-switch-dialog .select-sport-row[data-sport='tennis'] { --option-tint: #ac553b; }
+.sport-switch-dialog .select-sport-row[data-sport='bjj'] { --option-tint: #5086b4; }
+.sport-switch-dialog .select-sport-row > svg:last-child { color: var(--ink); }
+.sport-switch-dialog .sport-selector > .btn { min-height: 44px; }
+
+@media (max-width: 710px) {
+  .app-dialog.sport-switch-dialog { width: min(calc(100% - 1.5rem), 32rem); border-radius: 22px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sport-switch-dialog[open] { animation: sport-sheet-in 260ms cubic-bezier(.2, .9, .3, 1) both; }
+  .sport-switch-dialog[open]::backdrop { animation: sport-backdrop-in 200ms ease-out both; }
+}
+
+@keyframes sport-sheet-in {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes sport-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .compact-sport {

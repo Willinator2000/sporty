@@ -616,6 +616,16 @@ function linkedPostId() {
   return id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) ? id : null
 }
 
+function animateConfirmedLike(postId: string) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const icon = document.getElementById('post-' + postId)?.querySelector('.community-like svg')
+  icon?.animate?.([
+    { transform: 'scale(1)' },
+    { transform: 'scale(1.18)', offset: 0.4 },
+    { transform: 'scale(1)' },
+  ], { duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)' })
+}
+
 function SharedNameSheet({ onClose, onSave }: {
   onClose: () => void
   onSave: (name: string) => Promise<void>
@@ -818,6 +828,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
       const update = (current: SharedPost[]) => current.map(item => item.id === post.id ? { ...item, ...change } : item)
       setPosts(update)
       setOlderSaved(update)
+      if (change.liked && !post.liked) animateConfirmedLike(post.id)
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : 'Die Reaktion konnte nicht gespeichert werden.')
     } finally {
@@ -848,6 +859,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
   async function sharePost(post: SharedPost) {
     const url = new URL('/', location.origin)
     url.searchParams.set('post', post.id)
+    setActionError('')
     try {
       if (navigator.share) await navigator.share({ title: post.author + ' auf Sporty', url: url.href })
       else {
@@ -922,8 +934,10 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
             </div>}
             <footer className="community-post-actions">
               <button type="button" className="community-icon-button community-like" aria-label="Gefällt mir" aria-pressed={post.liked}
-                disabled={pendingId === post.id} onClick={() => viewer ? void setLike(post) : setNameForLike(post)}>
-                <Heart size={20} fill={post.liked ? 'currentColor' : 'none'} />{post.likes > 0 && <span>{post.likes}</span>}
+                aria-disabled={pendingId === post.id} aria-busy={pendingId === post.id}
+                onClick={() => viewer ? void setLike(post) : setNameForLike(post)}>
+                <Heart size={20} fill={post.liked ? 'currentColor' : 'none'} />
+                <span className="community-like-count">{post.likes || ''}</span>
               </button>
               {!post.own && onSharedMessage && <button type="button" className="community-icon-button" aria-label={'Nachricht an ' + post.author}
                 onClick={() => onSharedMessage({ id: post.authorId, name: post.author })}><MessageCircle size={19} /></button>}
@@ -936,7 +950,9 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onExplore, onShar
         })}
       </div>
     </section>
-    {notice && <p className="community-toast" role="status">{notice}</p>}
+    <div className="community-feedback-region" role="status" aria-atomic="true">
+      {notice && <p className="community-toast community-feedback-toast"><Check size={16} aria-hidden="true" />{notice}</p>}
+    </div>
     {composerMode && onCloseComposer && <PostComposer sport={sport} sports={feedSports} shared needsName={!viewer}
       initialKind={composerMode} onClose={onCloseComposer} onPublish={publish} />}
     {optionsPost && <Sheet title="Beitragsoptionen" onClose={() => setOptionsPost(null)}>

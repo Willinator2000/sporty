@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { CalendarDays, Check, CircleCheck, CircleX, Clock3, UserRoundPlus, Users } from 'lucide-react'
 import { isUpcoming, requestLabel, type Participation, type RoundView } from './data'
 import './participation.css'
@@ -15,23 +15,51 @@ type Props = {
   children?: ReactNode
 }
 
+function playConfirmation(element: HTMLElement | null, frames: Keyframe[]) {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    element?.animate?.(frames, { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' })
+  }
+}
+
 function HostParticipation({
-  round, requests, busy, onDecision, invite,
-}: Pick<RoundView, 'round' | 'requests'> & Pick<Props, 'busy' | 'onDecision' | 'invite'>) {
+  round, requests, busy, error, onDecision, invite,
+}: Pick<RoundView, 'round' | 'requests'> & Pick<Props, 'busy' | 'error' | 'onDecision' | 'invite'>) {
   const upcoming = isUpcoming(round)
   const accepted = requests.filter(request => request.status === 'accepted')
   const pending = requests.filter(request => request.status === 'pending')
   const closed = requests.filter(request => request.status === 'declined' || request.status === 'withdrawn')
   const cancelled = round.state === 'cancelled'
   const confirmed = `${accepted.length} von ${round.capacity} ${round.capacity === 1 ? 'Platz' : 'Plätzen'} bestätigt`
+  const capacityFilled = accepted.length / Math.max(1, round.capacity)
+  const capacityBar = useRef<HTMLSpanElement>(null)
+  const localConfirmation = useRef<{ id: string; previousFill: number }>(null)
+
+  useEffect(() => {
+    if (busy || !localConfirmation.current) return
+    const { id, previousFill } = localConfirmation.current
+    localConfirmation.current = null
+    if (!error && requests.some(request => request.id === id && request.status === 'accepted')) {
+      playConfirmation(capacityBar.current, [
+        { transform: `scaleX(${previousFill})` }, { transform: `scaleX(${capacityFilled})` },
+      ])
+    }
+  }, [busy, error, capacityFilled, requests])
+
+  function confirm(requestId: string) {
+    localConfirmation.current = { id: requestId, previousFill: capacityFilled }
+    onDecision(requestId, 'accept')
+  }
 
   return <>
-    <div className={`participation-summary${cancelled ? ' is-negative' : ''}`} role="status">
-      <Users size={20} aria-hidden="true" />
+    <div className={`participation-summary${cancelled ? ' is-negative' : ''}`} role="status" aria-atomic="true">
+      <span className="participation-mark" aria-hidden="true"><Users size={20} /></span>
       <p>
         <strong>{upcoming ? confirmed : cancelled ? 'Runde abgesagt' : 'Termin vergangen'}</strong>
         <span>{upcoming ? (round.openSpots === 0 ? 'Ausgebucht' : round.openSpots === 1 ? '1 Platz frei' : `${round.openSpots} Plätze frei`) : confirmed}</span>
       </p>
+      {upcoming && <div className="participation-meter" aria-hidden="true">
+        <span ref={capacityBar} style={{ transform: `scaleX(${capacityFilled})` }} />
+      </div>}
     </div>
     {invite}
 
@@ -55,7 +83,7 @@ function HostParticipation({
             <Clock3 size={18} aria-hidden="true" />
             <strong>{request.name}</strong>
             {upcoming && <div className="row-actions">
-              <button className="button primary small" disabled={busy || round.openSpots === 0} type="button" onClick={() => onDecision(request.id, 'accept')}>
+              <button className="button primary small" disabled={busy || round.openSpots === 0} type="button" onClick={() => confirm(request.id)}>
                 <Check size={16} aria-hidden="true" /> Zusagen
               </button>
               <button className="button secondary small" disabled={busy} type="button" onClick={() => onDecision(request.id, 'decline')}>Ablehnen</button>
@@ -78,7 +106,7 @@ function HostParticipation({
 }
 
 const requestStates = {
-  pending: { icon: Clock3, tone: 'waiting', title: 'Anfrage offen', copy: 'Die Bestätigung steht aus. Öffne diesen Link später im selben Browser.' },
+  pending: { icon: Clock3, tone: 'waiting', title: 'Anfrage offen', copy: 'Prüfe die Antwort später im selben Browser.' },
   accepted: { icon: CircleCheck, tone: 'positive', title: 'Du bist dabei', copy: 'Dein Platz ist bestätigt.' },
   declined: { icon: CircleX, tone: 'negative', title: 'Anfrage abgelehnt', copy: 'Der Gastgeber hat deine Anfrage abgelehnt.' },
   withdrawn: { icon: Users, tone: 'neutral', title: 'Teilnahme zurückgezogen', copy: '' },
@@ -93,22 +121,36 @@ function getGuestState(round: RoundView['round'], request: Participation | null,
 }
 
 function GuestParticipation({
-  round, myRequest, busy, onRequest, onDecision, children,
-}: Pick<RoundView, 'round' | 'myRequest'> & Pick<Props, 'busy' | 'onRequest' | 'onDecision' | 'children'>) {
+  round, myRequest, busy, error, onRequest, onDecision, children,
+}: Pick<RoundView, 'round' | 'myRequest'> & Pick<Props, 'busy' | 'error' | 'onRequest' | 'onDecision' | 'children'>) {
   const upcoming = isUpcoming(round)
   const canRequest = upcoming && round.openSpots > 0 && (!myRequest || myRequest.status === 'withdrawn')
   const status = getGuestState(round, myRequest, upcoming)
   const StatusIcon = status.icon
+  const mark = useRef<HTMLSpanElement>(null)
+  const requestedLocally = useRef(false)
+
+  useEffect(() => {
+    if (busy || !requestedLocally.current) return
+    requestedLocally.current = false
+    if (!error && (status.tone === 'waiting' || status.tone === 'positive')) {
+      playConfirmation(mark.current, [
+        { transform: 'translateY(3px) scale(.94)', opacity: .7 }, { transform: 'none', opacity: 1 },
+      ])
+    }
+  }, [busy, error, status.tone])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
+    requestedLocally.current = true
     onRequest(name)
   }
 
   return <>
-    <div className={`participation-summary is-${status.tone}`} role="status">
-      <StatusIcon size={23} aria-hidden="true" />
+    <div className={`participation-summary participation-summary--guest is-${status.tone}`} role="status" aria-atomic="true">
+      <span ref={mark} className="participation-mark" aria-hidden="true"><StatusIcon size={22} /></span>
       <p><strong>{status.title}</strong>{status.copy && <span>{status.copy}</span>}</p>
     </div>
     {canRequest && <form className="guest-form" onSubmit={submit}>
@@ -123,13 +165,44 @@ function GuestParticipation({
 
 export function ParticipationPanel({ data, busy, error, onRequest, onDecision, invite, children }: Props) {
   const { isHost, round, requests, myRequest } = data
-  return <section className="card participation" aria-labelledby="participation-heading">
-    <h2 id="participation-heading">{isHost ? 'Teilnehmende' : 'Deine Teilnahme'}</h2>
+  const panel = useRef<HTMLElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const actionOrigin = useRef<HTMLElement>(null)
+
+  function rememberKeyboardFocus() {
+    const active = document.activeElement
+    if (active instanceof HTMLElement && panel.current?.contains(active) && active.matches(':focus-visible')) {
+      actionOrigin.current = active
+    }
+  }
+
+  useEffect(() => {
+    if (busy || !actionOrigin.current) return
+    const origin = actionOrigin.current
+    actionOrigin.current = null
+    if (document.activeElement !== document.body) return
+
+    if (origin.isConnected) origin.focus({ preventScroll: true })
+    else heading.current?.focus()
+  }, [busy, data])
+
+  function requestPlace(name: string) {
+    rememberKeyboardFocus()
+    onRequest(name)
+  }
+
+  function decide(requestId: string, decision: Decision) {
+    rememberKeyboardFocus()
+    onDecision(requestId, decision)
+  }
+
+  return <section ref={panel} className="card participation" aria-labelledby="participation-heading">
+    <h2 ref={heading} id="participation-heading" tabIndex={-1}>{isHost ? 'Teilnehmende' : 'Deine Teilnahme'}</h2>
     {error && <p className="alert" role="alert">{error}</p>}
     {isHost ? <>
-      <HostParticipation round={round} requests={requests} busy={busy} onDecision={onDecision} invite={invite} />
+      <HostParticipation round={round} requests={requests} busy={busy} error={error} onDecision={decide} invite={invite} />
       {children}
-    </> : <GuestParticipation round={round} myRequest={myRequest} busy={busy} onRequest={onRequest} onDecision={onDecision}>
+    </> : <GuestParticipation round={round} myRequest={myRequest} busy={busy} error={error} onRequest={requestPlace} onDecision={decide}>
       {children}
     </GuestParticipation>}
   </section>

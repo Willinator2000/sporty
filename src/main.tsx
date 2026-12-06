@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import {
   ArrowLeft, CalendarDays, Check, ChevronDown, CircleHelp,
   Clapperboard, Compass, Flag, Globe, House, Layers, MapPin, MessageCircle,
@@ -24,7 +24,7 @@ import './app-shell.css'
 
 type Tab = 'home' | 'training' | 'matches' | 'discover' | 'profile' | 'more'
 type Step = 'welcome' | 'interests' | 'location' | 'contacts' | 'guide'
-type Modal = 'sports' | 'catalog' | 'inbox' | 'guide' | 'admin' | 'reset' | 'level' | null
+type Modal = 'sports' | 'sport-catalog' | 'catalog' | 'inbox' | 'guide' | 'admin' | 'reset' | 'level' | null
 
 const STORAGE_KEY = 'sporty.app.v1'
 const publicRoundsPath = import.meta.env.VITE_SPORTY_ROUNDS_PATH as string | undefined
@@ -248,7 +248,13 @@ function Onboarding({ state, auth, onChange, onComplete }: {
   </div>
 }
 
-function ModalPanel({ title, children, onClose, className = '' }: { title: string; children: ReactNode; onClose: () => void; className?: string }) {
+function ModalPanel({ title, children, onClose, className = '', returnFocus }: {
+  title: string
+  children: ReactNode
+  onClose: () => void
+  className?: string
+  returnFocus?: RefObject<HTMLButtonElement | null>
+}) {
   const element = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = element.current
@@ -256,8 +262,14 @@ function ModalPanel({ title, children, onClose, className = '' }: { title: strin
     dialog.showModal()
     const before = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { dialog.close(); document.body.style.overflow = before }
-  }, [])
+    return () => {
+      dialog.close()
+      document.body.style.overflow = before
+      if (returnFocus) window.requestAnimationFrame(() => {
+        if (!document.querySelector('dialog[open]')) returnFocus.current?.focus({ preventScroll: true })
+      })
+    }
+  }, [returnFocus])
 
   return <dialog ref={element} className={`app-dialog ${className}`} onCancel={(event) => { event.preventDefault(); onClose() }}
     onClick={(event) => { if (event.target === event.currentTarget) onClose() }} aria-label={title}>
@@ -278,12 +290,12 @@ function SportSelector({ state, current, onSelect, onManage }: {
     <button className="select-sport-row" onClick={() => onSelect(null)} aria-pressed={!current}>
       <span className="selector-symbol"><House size={21} /></span>
       <span><strong>Übersicht</strong><small>Alle deine Sportarten</small></span>
-      {!current && <Check size={19} />}
+      {!current && <Check size={19} aria-hidden="true" />}
     </button>
-    {state.sports.map((sport) => <button className="select-sport-row" key={sport} onClick={() => onSelect(sport)} aria-pressed={sport === current}>
+    {state.sports.map((sport) => <button className="select-sport-row" key={sport} onClick={() => onSelect(sport)} aria-pressed={sport === current} data-sport={sport}>
       <SportyMark size={43} sport={isFeaturedSport(sport) ? sport : 'sporty'} />
       <span><strong>{describeSport(sport).label}</strong><small>{state.primary === sport ? 'Priorisierte Sportart' : sharedApp ? getSportWorld(sport).eyebrow : 'Sportwelt öffnen'}</small></span>
-      {sport === current && <Check size={19} />}
+      {sport === current && <Check size={19} aria-hidden="true" />}
     </button>)}
     <button className="btn secondary" onClick={onManage}><Plus size={17} /> Sportarten bearbeiten</button>
   </div>
@@ -386,6 +398,7 @@ function App() {
   const [nudgeReady, setNudgeReady] = useState(false)
   const [waitingLevel, setWaitingLevel] = useState<Sport | null>(null)
   const [composerMode, setComposerMode] = useState<ComposerMode | null>(null)
+  const sportTrigger = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch { /* Allows the demo to run without browser storage. */ }
@@ -535,6 +548,7 @@ function App() {
     { label: sharedApp ? 'Entdecken' : world?.nav.discover ?? 'Entdecken', Icon: Compass, value: 'discover' },
     { label: sharedApp ? 'Profil' : world?.nav.profile ?? 'Profil', Icon: UserRound, value: 'profile' },
   ] as const
+  const activeTabIndex = links.findIndex(({ value }) => value === tab)
 
   return <div className={sharedApp ? 'app app--shared' : 'app'} data-page={tab} data-sport={sport ?? 'all'} data-world-tone={world?.tone} data-world-layout={world?.layout}>
     <header className="topbar">
@@ -552,7 +566,9 @@ function App() {
     </header>
     <div className="app-layout">
       <nav className={sharedApp ? 'navigation glass-navigation' : 'navigation'} aria-label="Hauptnavigation">
-        {links.map(({ value, label, Icon }) => <button key={value} className="nav-link" aria-current={tab === value ? 'page' : undefined}
+        {sharedApp && <span className="glass-selection" aria-hidden="true" hidden={activeTabIndex < 0}
+          style={{ '--glass-index': activeTabIndex } as CSSProperties} />}
+        {links.map(({ value, label, Icon }) => <button key={value} ref={value === 'sport' ? sportTrigger : undefined} className="nav-link" aria-current={tab === value ? 'page' : undefined}
           data-tab={value} aria-label={value === 'sport' ? 'Sport wechseln' : undefined}
           aria-description={sharedApp && value === 'sport' ? `Aktuell: ${world?.title ?? 'Alle deine Sportarten'}` : undefined}
           aria-haspopup={value === 'sport' ? 'dialog' : undefined} aria-expanded={value === 'sport' ? modal === 'sports' : undefined}
@@ -630,8 +646,10 @@ function App() {
     </div>
 
     {!sharedApp && <SportReminders />}
-    {modal === 'sports' && <ModalPanel title="Sport wechseln" onClose={() => setModal(null)}><SportSelector state={state} current={sport} onSelect={switchSport} onManage={() => setModal('catalog')} /></ModalPanel>}
-    {modal === 'catalog' && <ModalPanel title="Deine Sportarten" onClose={() => setModal(null)}>
+    {modal === 'sports' && <ModalPanel title="Sport wechseln" className={sharedApp ? 'sport-switch-dialog' : ''} returnFocus={sportTrigger} onClose={() => setModal(null)}>
+      <SportSelector state={state} current={sport} onSelect={switchSport} onManage={() => setModal('sport-catalog')} />
+    </ModalPanel>}
+    {(modal === 'catalog' || modal === 'sport-catalog') && <ModalPanel title="Deine Sportarten" returnFocus={modal === 'sport-catalog' ? sportTrigger : undefined} onClose={() => setModal(null)}>
       <SportCatalog selected={state.sports} onChange={updateSports} requireSport />
       <button className="btn primary dialog-action" onClick={() => setModal(null)}>Fertig</button>
     </ModalPanel>}
