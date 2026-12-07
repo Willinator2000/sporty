@@ -1,4 +1,12 @@
 export type CommunityViewer = { id: string; name: string }
+export type CommunityProfilePage = {
+  profile: CommunityViewer & { showcase: string[] }
+  posts: SharedPost[]
+}
+
+export function communityProfilePath(id: string) {
+  return '/?profil=' + encodeURIComponent(id)
+}
 export type SharedPostKind = 'text' | 'question' | 'invitation' | 'photo'
 
 export type SharedPost = {

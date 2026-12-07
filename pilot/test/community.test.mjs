@@ -212,7 +212,7 @@ test('only configured Google moderators can award another account an official tr
   assert.deepEqual((await guest(achievements)).data, { claims: [], reviewer: false })
   assert.equal((await guest(claims, 'POST', request)).status, 401)
   const judgeBefore = await judge(achievements)
-  assert.deepEqual(judgeBefore.data, { claims: [], reviewer: true, submissions: [] })
+  assert.deepEqual(judgeBefore.data, { claims: [], showcase: [], reviewer: true, submissions: [] })
   assert.equal((await appleAccount(achievements)).data.reviewer, false)
   assert.equal((await athlete(claims, 'POST', { ...request, source: 'https://ibjjf.com.example.com/results' })).status, 400)
   assert.equal((await athlete(claims, 'POST', { ...request, source: 'http://ibjjf.com/events/3061/results' })).status, 400)
@@ -257,4 +257,47 @@ test('repeating a pending trophy request is idempotent and a rejected claim need
   assert.equal(replacement.data.claim.status, 'pending')
   assert.equal((await judge(`${claims}/${claim.id}`, 'PATCH', { decision: 'approved' })).status, 409)
   assert.deepEqual((await member('/api/achievements')).data.claims, [replacement.data.claim])
+})
+
+test('only the owner can present their approved trophies and the public profile withholds review data', async (t) => {
+  const { env, sqlite } = database(t)
+  const { accountId, sessions: [owner, secondDevice] } = addAccount(sqlite, env, 'google', 2)
+  const { accountId: judgeId, sessions: [judge] } = addAccount(sqlite, env, 'google')
+  const { sessions: [other] } = addAccount(sqlite, env, 'google')
+  env.SPORTY_MODERATOR_ACCOUNT_IDS = judgeId
+  const anonymous = browser(env)
+  const { data: { viewer } } = await setProfile(owner, 'Beispielprofil')
+  const path = route + '/profiles/' + viewer.id
+  const showcase = '/api/achievements/showcase'
+  const claims = '/api/achievements/claims'
+  const first = { badgeId: 'wimbledon-men-2026', source: 'https://www.wimbledon.com/en_GB/example-confirmed-result' }
+  const second = { badgeId: 'us-women-2026', source: 'https://www.usopen.org/en_US/example-confirmed-result' }
+  const ownPost = (await owner(route + '/posts', 'POST', { kind: 'text', sport: 'tennis', text: 'Heute am Netz trainiert.' })).data.post
+  const request = { badges: [first.badgeId] }
+  assert.equal((await anonymous(showcase, 'PUT', request)).status, 401)
+  assert.equal((await owner(claims, 'POST', { ...first, source: second.source })).status, 400)
+  for (const [index, fields] of [first, second].entries()) {
+    const submission = await owner(claims, 'POST', fields)
+    assert.equal(submission.status, 201)
+    assert.equal((await owner(showcase, 'PUT', { badges: [fields.badgeId] })).status, 400)
+    if (index === 0) {
+      assert.equal((await judge(claims + '/' + submission.data.claim.id, 'PATCH', { decision: 'approved' })).status, 200)
+    }
+  }
+  assert.equal((await other(showcase, 'PUT', request)).status, 400)
+  assert.equal((await owner(showcase, 'PUT', { badges: [first.badgeId, first.badgeId] })).status, 400)
+  assert.equal((await owner(showcase, 'PUT', { badges: [first.badgeId, ' ' + first.badgeId] })).status, 400)
+  assert.equal((await owner(showcase, 'PUT', request, 'https://foreign.example')).status, 403)
+  assert.equal((await owner(showcase, 'PUT', request)).status, 200)
+  assert.deepEqual((await secondDevice('/api/achievements')).data.showcase, request.badges)
+  const { data } = await anonymous(path)
+  assert.deepEqual(data.profile, { ...viewer, showcase: request.badges })
+  assert.equal(data.posts[0].id, ownPost.id)
+  assert.ok(!JSON.stringify(data).includes(first.source))
+  assert.ok(!JSON.stringify(data).includes(accountId))
+  const { data: { viewer: otherViewer } } = await setProfile(other, 'Weiteres Profil')
+  await owner(route + '/blocks', 'POST', { profileId: otherViewer.id, blocked: true })
+  assert.equal((await other(path)).status, 404)
+  assert.equal((await secondDevice(showcase, 'PUT', { badges: [] })).status, 200)
+  assert.deepEqual((await anonymous(path)).data.profile.showcase, [])
 })

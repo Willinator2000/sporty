@@ -1,5 +1,6 @@
 import { currentAccount } from './accounts.js'
 import { ApiError, body, json, line } from './http.js'
+import { officialTrophies } from '../../src/officialTrophies.ts'
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const featuredSources = new Map([
@@ -11,6 +12,7 @@ const featuredSources = new Map([
   ['bjj-podium', []],
   ['first-openmat', []],
   ['bjj-ranking', ['ibjjf.com', 'ibjjfdb.com']],
+  ...officialTrophies.map(trophy => [trophy.id, [trophy.host]]),
 ])
 const genericBadge = /^(.*):(first-event|result|ranking)$/
 const sportSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -58,17 +60,46 @@ function forClient(row) {
 
 const columns = 'id, badge_id, source, status, created_at'
 
+export async function visibleTrophyIds(db, accountId) {
+  if (!accountId) return []
+  const { results } = await db.prepare(`SELECT claim.badge_id
+    FROM sporty_trophy_showcase showcase JOIN json_each(showcase.badges) selection
+    JOIN sporty_achievement_claims claim ON claim.account_id = showcase.account_id AND claim.badge_id = selection.value
+    WHERE showcase.account_id = ? AND claim.status = 'approved'
+    ORDER BY selection.key`).bind(accountId).all()
+  return results.map(row => row.badge_id)
+}
+
 async function overview(db, account, reviewer) {
   if (!account) return { claims: [], reviewer: false }
   const { results } = await db.prepare(`SELECT ${columns} FROM sporty_achievement_claims
     WHERE account_id = ? ORDER BY created_at DESC, id DESC`).bind(account.id).all()
   const claims = results.map(forClient)
-  if (!reviewer) return { claims, reviewer }
+  const showcase = await visibleTrophyIds(db, account.id)
+  if (!reviewer) return { claims, reviewer, showcase }
   const pending = await db.prepare(`SELECT c.id, c.badge_id, c.source, c.status, c.created_at, p.name AS display_name
     FROM sporty_achievement_claims c LEFT JOIN community_profiles p ON p.account_id = c.account_id
     WHERE c.status = 'pending' AND c.account_id <> ?
     ORDER BY c.created_at, c.id LIMIT 100`).bind(account.id).all()
-  return { claims, reviewer, submissions: pending.results.map(forClient) }
+  return { claims, reviewer, showcase, submissions: pending.results.map(forClient) }
+}
+
+async function saveShowcase(db, accountId, badges) {
+  if (!Array.isArray(badges) || badges.length > 3) {
+    throw new ApiError(400, 'Wähle bis zu drei verschiedene Trophäen.')
+  }
+  const ids = badges.map(badgeId)
+  if (new Set(ids).size !== ids.length) throw new ApiError(400, 'Wähle jede Trophäe nur einmal.')
+  const row = await db.prepare(`INSERT INTO sporty_trophy_showcase (account_id, badges)
+    SELECT ?, ? WHERE NOT EXISTS (
+      SELECT 1 FROM json_each(?) selected WHERE NOT EXISTS (
+        SELECT 1 FROM sporty_achievement_claims claim
+        WHERE claim.account_id = ? AND claim.badge_id = selected.value AND claim.status = 'approved'
+      )
+    ) ON CONFLICT (account_id) DO UPDATE SET badges = excluded.badges
+    RETURNING account_id`).bind(accountId, JSON.stringify(ids), JSON.stringify(ids), accountId).first()
+  if (!row) throw new ApiError(400, 'Du kannst nur deine bestätigten Trophäen ausstellen.')
+  return { showcase: ids }
 }
 
 async function submitClaim(db, accountId, fields, now) {
@@ -109,10 +140,12 @@ export async function handleAchievements(request, url, path, env, now) {
   const [resource, id] = path
   const isSubmission = request.method === 'POST' && path.length === 1 && resource === 'claims'
   const isReview = request.method === 'PATCH' && path.length === 2 && resource === 'claims' && uuid.test(id)
-  if (!isSubmission && !isReview) throw new ApiError(404, 'Diese Trophäen-Aktion wurde nicht gefunden.')
+  const isShowcase = request.method === 'PUT' && path.length === 1 && resource === 'showcase'
+  if (!isSubmission && !isReview && !isShowcase) throw new ApiError(404, 'Diese Trophäen-Aktion wurde nicht gefunden.')
   if (!account) throw new ApiError(401, 'Melde dich für einen Trophäen-Beleg mit deinem Sporty-Konto an.')
   if (isReview && !reviewer) throw new ApiError(403, 'Dein Konto hat keine Berechtigung zur Prüfung.')
   const fields = await body(request, url)
+  if (isShowcase) return json(await saveShowcase(db, account.id, fields.badges))
   return isSubmission
     ? json(await submitClaim(db, account.id, fields, now), 201)
     : json(await reviewClaim(db, account.id, id, fields.decision, now))

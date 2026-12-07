@@ -1,4 +1,5 @@
 import { currentAccount } from './accounts.js'
+import { visibleTrophyIds } from './achievements.js'
 import { ApiError, body, json, line, session, verifyOrigin } from './http.js'
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
@@ -123,6 +124,17 @@ async function feed(db, url, viewer) {
   const rows = await all(db, `${postDetails} WHERE ${canView('p.author_id')} ${matchSport}
     ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, id, id, id, ...sports)
   return { posts: rows.map((row) => postForViewer(row, id)), viewer }
+}
+
+async function publicProfile(db, id, viewerId) {
+  const member = await first(db, `SELECT p.id, p.name, p.account_id FROM community_profiles p
+    WHERE p.id = ? AND ${canView('p.id')}`, id, viewerId, viewerId)
+  if (!member) throw missing()
+  const [rows, showcase] = await Promise.all([
+    all(db, `${postDetails} WHERE p.author_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, viewerId, id),
+    visibleTrophyIds(db, member.account_id),
+  ])
+  return { profile: { id: member.id, name: member.name, showcase }, posts: rows.map(row => postForViewer(row, viewerId)) }
 }
 
 async function addPost(db, viewerId, fields, now) {
@@ -257,6 +269,7 @@ export async function handleCommunity(request, url, path, db, now) {
   const viewerId = viewer?.id ?? null
   if (method === 'GET') {
     if (path.length === 1 && resource === 'profile') return json({ viewer })
+    if (path.length === 2 && resource === 'profiles' && uuid.test(id)) return json(await publicProfile(db, id, viewerId))
     if (path.length === 1 && resource === 'feed') return json(await feed(db, url, viewer))
     if (path.length === 1 && resource === 'messages') return json(await messages(db, url, viewer))
     if (path.length === 1 && resource === 'blocks') {

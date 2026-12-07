@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { withRoundsReturn } from '../pilot/src/data'
 import {
-  communityFeedPath, communityRequest, encodeCommunityImage, saveCommunityProfile, validCommunityImage,
+  communityFeedPath, communityProfilePath, communityRequest, encodeCommunityImage, saveCommunityProfile, validCommunityImage,
   type CommunityViewer, type SharedPost, type SharedPostKind,
 } from './communityApi'
 import { describeSport, isFeaturedSport, type FeaturedSport, type Sport } from './sports'
@@ -964,7 +964,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
             <header className="community-post-header">
               <Avatar name={post.author} />
               <div className="community-post-byline">
-                <strong>{post.author}</strong>
+                <strong><a className="community-author-link" href={communityProfilePath(post.authorId)}>{post.author}</a></strong>
                 <span>{describeSport(post.sport).label} · <time dateTime={post.createdAt}>{formatPostAge(post.createdAt)}</time></span>
               </div>
               <button type="button" className="community-icon-button" aria-label="Beitragsoptionen" aria-haspopup="dialog"

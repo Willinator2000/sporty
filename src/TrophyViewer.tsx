@@ -1,23 +1,26 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { RotateCcw, RotateCw, View } from 'lucide-react'
-import { createTrophyScene, type TrophyShape } from './trophyScene'
+import type { createTrophyScene, TrophyShape } from './trophyScene'
 
-const initialAngle = { yaw: -.38, pitch: .13 }
+function initialAngle(shape: TrophyShape) {
+  return shape === 'wimbledon-women' || shape === 'pan-medal' ? { yaw: -.23, pitch: .075 } : { yaw: -.36, pitch: .14 }
+}
 const turnStep = Math.PI / 8
 const fullTurn = Math.PI * 2
 
 export function TrophyImage({ shape }: { shape: TrophyShape }) {
-  return <img alt="" src={`/images/trophy-${shape}.webp`} width={320} height={320} draggable={false} />
+  return <img alt="" src={`/images/trophy-${shape}.webp`} width={360} height={360} decoding="async" draggable={false} />
 }
 
 export function TrophyViewer({ shape, title }: { shape: TrophyShape; title: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof createTrophyScene>>(null)
-  const angle = useRef({ ...initialAngle })
+  const angle = useRef(initialAngle(shape))
   const frame = useRef(0)
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
   const instructions = useId()
-  const [ready, setReady] = useState(false)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'still'>('loading')
+  const ready = status === 'ready'
   const [dragging, setDragging] = useState(false)
 
   function draw() {
@@ -31,18 +34,21 @@ export function TrophyViewer({ shape, title }: { shape: TrophyShape; title: stri
   useEffect(() => {
     const element = canvas.current
     if (!element) return
+    let active = true
 
     function setup() {
-      if (!element) return
-      scene.current = createTrophyScene(element, shape)
-      setReady(Boolean(scene.current))
-      draw()
+      void import('./trophyScene').then(({ createTrophyScene }) => {
+        if (!active || !element) return
+        scene.current = createTrophyScene(element, shape)
+        setStatus(scene.current ? 'ready' : 'still')
+        draw()
+      }).catch(() => { if (active) setStatus('still') })
     }
 
     function loseContext(event: Event) {
       event.preventDefault()
       scene.current = null
-      setReady(false)
+      setStatus('still')
     }
 
     const resize = new ResizeObserver(draw)
@@ -51,6 +57,7 @@ export function TrophyViewer({ shape, title }: { shape: TrophyShape; title: stri
     element.addEventListener('webglcontextlost', loseContext)
     element.addEventListener('webglcontextrestored', setup)
     return () => {
+      active = false
       resize.disconnect()
       cancelAnimationFrame(initialize)
       cancelAnimationFrame(frame.current)
@@ -69,7 +76,7 @@ export function TrophyViewer({ shape, title }: { shape: TrophyShape; title: stri
   }
 
   function reset() {
-    angle.current = { ...initialAngle }
+    angle.current = initialAngle(shape)
     draw()
   }
 
@@ -126,7 +133,7 @@ export function TrophyViewer({ shape, title }: { shape: TrophyShape; title: stri
         />
       </div>
       <figcaption className="sp-trophy-controls">
-        <p id={instructions}>{ready ? 'Ziehen oder Pfeiltasten zum Drehen' : 'Standbild · 3D-Ansicht auf diesem Gerät nicht verfügbar'}</p>
+        <p id={instructions}>{ready ? 'Ziehen oder Pfeiltasten zum Drehen' : status === 'loading' ? '3D-Ansicht wird geladen …' : 'Standbild · 3D-Ansicht auf diesem Gerät nicht verfügbar'}</p>
         {ready && <div>
           <button type="button" aria-label="Nach links drehen" onClick={() => rotate(-turnStep)}><RotateCcw size={19} /></button>
           <button type="button" aria-label="Nach rechts drehen" onClick={() => rotate(turnStep)}><RotateCw size={19} /></button>

@@ -11,7 +11,7 @@ import { SportyMark, sportyIconUrl } from './Brand'
 import { Matches, resetCommunityAttachments, SportFeed, SportReminders, type ComposerMode } from './Community'
 import { Discover, type ExploreSection } from './Discover'
 import { placesHash, readPlacesView } from './placesReturn'
-import { AdminTerminal, Profile, baseLab, type LabSettings } from './Profile'
+import { AdminTerminal, Profile, PublicProfilePage, baseLab, type LabSettings } from './Profile'
 import { RoundsOverview } from './RoundsOverview'
 import { SharedInbox, type MessagePeer } from './SharedInbox'
 import { SharedMatch, hasConnection as sharedMatchAvailable } from './SharedMatch'
@@ -432,6 +432,26 @@ function Inbox({ state, target, onTarget, onChange }: {
   </div>
 }
 
+function useAppTheme(setting: LabSettings['theme']) {
+  useEffect(() => {
+    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const theme = setting === 'system' ? (scheme.matches ? 'dark' : 'light') : setting
+      document.documentElement.dataset.theme = theme
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#151413' : '#f7f6f3')
+    }
+    apply()
+    scheme.addEventListener('change', apply)
+    return () => scheme.removeEventListener('change', apply)
+  }, [setting])
+}
+
+function PublicProfileEntry({ id }: { id: string }) {
+  const [savedTheme] = useState(() => readState().lab.theme)
+  useAppTheme(savedTheme)
+  return <PublicProfilePage id={id} />
+}
+
 function App() {
   const [state, setState] = useState(readState)
   const auth = useSportyAccount(Boolean(publicRoundsPath))
@@ -468,17 +488,7 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [sport])
 
-  useEffect(() => {
-    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => {
-      const theme = state.lab.theme === 'system' ? (scheme.matches ? 'dark' : 'light') : state.lab.theme
-      document.documentElement.dataset.theme = theme
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#151413' : '#f7f6f3')
-    }
-    apply()
-    scheme.addEventListener('change', apply)
-    return () => scheme.removeEventListener('change', apply)
-  }, [state.lab.theme])
+  useAppTheme(state.lab.theme)
 
   useEffect(() => {
     document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute('href', sportyIconUrl(state.lab.icon))
@@ -684,7 +694,7 @@ function App() {
           shared={sharedApp} roundsPath={publicRoundsPath} restoredPlaces={restoredPlaces ?? undefined}
           initialPlaceFilter={placeFilter} city={exploreCity ?? state.city} section={section} onSection={setSection}
           onMessage={message} onInvite={() => compose('invitation')} />}
-        {tab === 'profile' && <Profile shared={sharedApp} accountId={auth.session?.account?.id} sports={state.sports} focusSport={sport} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
+        {tab === 'profile' && <Profile shared={sharedApp} showAccountOnEntry={Boolean(auth.outcome)} accountId={auth.session?.account?.id} sports={state.sports} focusSport={sport} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
           onChooseSports={() => setModal('catalog')} onPrimary={(primary) => patch({ primary })} onDefault={(defaultSport) => patch({ defaultSport })}
           onLevel={(item, level) => patch({ levels: { ...state.levels, [item]: level } })} onSettings={(lab) => patch({ lab })}
           onAdmin={() => setModal('admin')} onGuide={() => setModal('guide')} onMessage={() => message('')} onReset={() => setModal('reset')}
@@ -743,7 +753,10 @@ if (publicRoundsPath && 'serviceWorker' in navigator) {
 }
 if (element) {
   const entry = new URL(window.location.href)
-  if (publicRoundsPath && entry.hash === '#meine-runden') {
+  const publicProfileId = entry.searchParams.get('profil')
+  if (publicRoundsPath && publicProfileId) {
+    createRoot(element).render(<PublicProfileEntry id={publicProfileId} />)
+  } else if (publicRoundsPath && entry.hash === '#meine-runden') {
     window.location.replace(`${publicRoundsPath}${entry.search}${entry.hash}`)
   } else if (!publicRoundsPath && entry.searchParams.get('shared-match') === '1') {
     entry.searchParams.delete('shared-match')
