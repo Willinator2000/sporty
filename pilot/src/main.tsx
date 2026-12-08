@@ -79,7 +79,7 @@ function Shell({ children }: { children: ReactNode }) {
     <a className="skip-link" href="#hauptinhalt">Zum Inhalt</a>
     <header className="masthead">
       <div className="wrap header-inner">
-        <a className="brand" href="/" aria-label="Sporty Startseite"><img src="/app-icon-192.png" width="36" height="36" alt="" /><span>Sporty<span className="brand-dot">.</span></span></a>
+        <a className="brand" href="/" aria-label="Sporty Startseite"><img src="/app-icon-192.png?v=4" width="36" height="36" alt="" /><span>Sporty<span className="brand-dot">.</span></span></a>
         <nav className="header-links" aria-label="Hauptnavigation">
           <a className="header-dashboard" href={cameFromRounds ? returnToRounds : '/mitspielen#meine-runden'}>Meine Runden</a>
           <InstallHelp />

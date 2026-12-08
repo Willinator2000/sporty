@@ -34,13 +34,12 @@ const appIndex = path.join(community, 'index.html')
 const appHtml = await readFile(appIndex, 'utf8')
 await writeFile(appIndex, appHtml.replace('</head>', [
   '<link rel="manifest" href="/manifest.webmanifest" />',
-  '<link rel="apple-touch-icon" href="/app-icon-192.png" />',
+  '<link rel="apple-touch-icon" sizes="192x192" href="/app-icon-192.png?v=4" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
   '<meta name="robots" content="noindex, nofollow" />',
   '</head>',
 ].join('\n    ')))
 await Promise.all([
-  copyFile(path.join(project, 'public/images/sporty-icon.png'), path.join(client, 'app-icon-512.png')),
   copyFile(path.join(project, 'public/images/tennis-hero.webp'), path.join(client, 'sporty-tennis.webp')),
   copyFile(path.join(project, 'public/images/bjj-hero.webp'), path.join(client, 'sporty-bjj.webp')),
 ])
