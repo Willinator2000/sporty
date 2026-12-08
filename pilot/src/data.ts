@@ -23,6 +23,7 @@ export type RoundView = {
   myRequest: Participation | null
   requests: Participation[]
   nextRound: Round | null
+  feedPostId?: string | null
 }
 export type GroupView = { group: Group; isHost: boolean; rounds: Round[] }
 export type Dashboard = {

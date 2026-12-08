@@ -9,4 +9,9 @@ Veröffentliche jede fertiggestellte und erfolgreich getestete Änderung an der 
 3. Öffne den Quell-Checkout des öffentlichen Projekts über den Sites-Workflow. Übertrage den geprüften Stand und seine Migrationen aus `drizzle/`. Die Hosting-Konfiguration der öffentlichen Seite bleibt in ihrem eigenen Checkout. Speichere und veröffentliche eine Site-Version aus dem getesteten Build.
 4. Prüfe auf der veröffentlichten Adresse den App-Einstieg und die vom Update betroffenen Funktionen. Gib den Live-Link zurück.
 
-GitHub-Checks prüfen jede Änderung auf dem Funktionsbranch. Die Veröffentlichung auf Sites erfolgt über den Codex-Arbeitsablauf.
+## Änderungen auf GitHub sichern
+
+- Sichere jede fertiggestellte, lokal geprüfte Sporty-Änderung im selben Auftrag als aussagekräftigen Commit in `Willinator2000/sporty`. Nutze die für dieses Repository konfigurierte GitHub-Commit-Adresse und die tatsächlichen Commit-Daten. Erstelle keine leeren Commits.
+- Pushe den Funktionsbranch `codex/sporty-functional` zu GitHub und prüfe den Workflow `Verify Sporty`. Aktualisiere einen passenden Pull Request gegen den Standardbranch `main` oder erstelle bei Bedarf einen neuen. Enthält der Funktionsbranch bereits größere Änderungen, führe kleine Änderungen für einen eigenständigen Merge bei Bedarf auf einem separaten, von `main` ausgehenden Branch.
+- Kleine Änderungen nach erfolgreichen GitHub-Checks in `main` mergen. Bei größeren Designänderungen zuerst die Handy-Vorschau zeigen und die Freigabe für den GitHub-Merge abwarten. Die oben beschriebene Veröffentlichung auf Sites ist unabhängig vom GitHub-Merge.
+- Bestätige im Abschluss, was auf GitHub angekommen ist, und verlinke den Pull Request, falls vorhanden.

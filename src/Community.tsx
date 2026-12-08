@@ -5,10 +5,10 @@ import {
   Clock3, Ellipsis, FileText, Flag, Globe2, Heart, ImagePlus, ListFilter, MapPin, MessageCircle, Plus, RotateCw, Send,
   ShoppingBag, Trash2, Trophy, UserRoundPlus, Users, Video, X,
 } from 'lucide-react'
-import { withRoundsReturn } from '../pilot/src/data'
+import { requestLabel, roundHref, shortDate, timeLabel, withRoundsReturn } from '../pilot/src/data'
 import {
-  communityFeedPath, communityProfilePath, communityRequest, encodeCommunityImage, saveCommunityProfile, validCommunityImage,
-  type CommunityViewer, type SharedPost, type SharedPostKind,
+  CommunityError, communityFeedPath, communityProfilePath, communityRequest, encodeCommunityImage, saveCommunityProfile, validCommunityImage,
+  type CommunityViewer, type SharedPost, type SharedPostKind, type SharedRound,
 } from './communityApi'
 import { describeSport, isFeaturedSport, type FeaturedSport, type Sport } from './sports'
 import { getSportPresentation } from './sportPersonalization'
@@ -258,19 +258,28 @@ async function getAsset(id: string) {
   }
 }
 
-function Sheet({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+function Sheet({ title, children, onClose, focusEditor = false }: {
+  title: string; children: ReactNode; onClose: () => void; focusEditor?: boolean
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     const node = dialog.current
-    if (node && !node.open) node.showModal()
-    return () => node?.close()
-  }, [])
+    if (!node) return
+    const trigger = document.activeElement
+    if (!node.open) node.showModal()
+    const desktopEditor = focusEditor && window.matchMedia('(min-width: 60rem)').matches
+    if (desktopEditor) node.querySelector<HTMLElement>('input[autocomplete="nickname"], textarea')?.focus()
+    return () => {
+      node.close()
+      if (desktopEditor && trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true })
+    }
+  }, [focusEditor])
 
   return (
     <dialog
       ref={dialog}
-      className="community-sheet"
+      className={focusEditor ? 'community-sheet community-editor-sheet' : 'community-sheet'}
       aria-label={title}
       onCancel={event => { event.preventDefault(); onClose() }}
       onClick={event => { if (event.currentTarget === event.target) onClose() }}
@@ -407,8 +416,8 @@ function PostComposer({ sport, sports, shared = false, needsName = false, initia
   }
 
   return (
-    <Sheet title={shared && kind === 'question' ? presentation.question : 'Beitrag erstellen'} onClose={onClose}>
-      <form className="community-form" onSubmit={publish}>
+    <Sheet title={shared && kind === 'question' ? presentation.question : 'Beitrag erstellen'} onClose={onClose} focusEditor={shared}>
+      <form className="community-form" onSubmit={publish} aria-busy={pending}>
         {needsName && <label className="community-field">
           Öffentlicher Anzeigename
           <input value={name} onChange={event => setName(event.target.value)} autoComplete="nickname" minLength={2} maxLength={40} required />
@@ -463,9 +472,12 @@ function PostComposer({ sport, sports, shared = false, needsName = false, initia
         )}
         {tooLong && <p id="community-post-limit" className="community-form-error community-invite-limit" role="alert">Kürze deine Einladung. Text und Angaben dürfen zusammen bis zu 500 Zeichen lang sein.</p>}
         {error && <p className="community-form-error" role="alert">{error}</p>}
-        <button type="submit" className="community-primary" disabled={pending || !canPublish}>
-          <Send size={17} />{pending ? 'Wird gespeichert …' : 'Veröffentlichen'}
-        </button>
+        <div className="community-composer-footer">
+          <span className="community-character-count" aria-hidden="true">{postText.length}/500</span>
+          <button type="submit" className="community-primary" disabled={pending || !canPublish}>
+            <Send size={17} aria-hidden="true" />{pending ? 'Wird veröffentlicht …' : 'Veröffentlichen'}
+          </button>
+        </div>
       </form>
     </Sheet>
   )
@@ -654,6 +666,33 @@ function formatPostAge(createdAt: string) {
   return postDate.format(date)
 }
 
+function RoundFeedCard({ round }: { round: SharedRound }) {
+  const spots = round.openSpots === 1 ? '1 Platz frei' : `${round.openSpots} Plätze frei`
+  const availability = round.state === 'cancelled' ? 'Runde abgesagt'
+    : !round.upcoming ? 'Termin vorbei'
+    : round.openSpots === 0 ? 'Ausgebucht' : spots
+  const participation = round.isHost ? 'Deine Runde'
+    : round.myStatus === 'accepted' ? 'Du bist dabei'
+    : round.myStatus ? requestLabel[round.myStatus] : ''
+  const canRequest = !round.isHost && round.upcoming && round.openSpots > 0 &&
+    (!round.myStatus || round.myStatus === 'withdrawn')
+  return <div className="community-round-card">
+    <span className="community-tag"><Users size={14} aria-hidden="true" /> Einladung</span>
+    <h3>{round.title}</h3>
+    <div className="community-round-facts">
+      <span><CalendarDays size={16} aria-hidden="true" /> <time dateTime={round.startsAt}>{shortDate(round.startsAt)} · {timeLabel(round.startsAt)}</time></span>
+      <span><MapPin size={16} aria-hidden="true" /> {round.venue}</span>
+    </div>
+    <div className="community-round-actions">
+      <span>{availability}{participation && round.upcoming && ' · ' + participation}</span>
+      <a className={canRequest ? "community-secondary" : "community-text-button"} href={roundHref(round.id)}>
+        {round.isHost && round.upcoming ? 'Runde verwalten' : canRequest ? 'Platz anfragen' : 'Runde ansehen'}
+        <ArrowUpRight size={16} aria-hidden="true" />
+      </a>
+    </div>
+  </div>
+}
+
 function linkedPostId() {
   const id = new URLSearchParams(location.search).get('post')
   return id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) ? id : null
@@ -761,6 +800,13 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
   const [reportTarget, setReportTarget] = useState<SharedPost | null>(null)
   const [pendingId, setPendingId] = useState('')
   const [ready, setReady] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [hasNewPosts, setHasNewPosts] = useState(false)
+  const knownPosts = useRef(new Set<string>())
+  const [savedLoaded, setSavedLoaded] = useState('')
+  const [savedError, setSavedError] = useState(false)
+  const [likeError, setLikeError] = useState<{ id: string; liked: boolean; message: string } | null>(null)
+  const [shareLink, setShareLink] = useState('')
   const [loadError, setLoadError] = useState('')
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
@@ -772,7 +818,8 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
 
   useEffect(() => {
     let flight: AbortController | undefined
-    function load() {
+    let loaded = false
+    function load(background = false) {
       if (document.visibilityState === 'hidden') return
       flight?.abort()
       flight = new AbortController()
@@ -784,7 +831,16 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
         : communityRequest<{ posts: SharedPost[]; viewer: CommunityViewer | null }>(feedPath, { signal })
       void request.then(result => {
         if (signal.aborted || snapshot !== revision.current) return
-        setPosts(result.posts)
+        if (background && loaded && !postId) {
+          const latest = new Map(result.posts.map(post => [post.id, post]))
+          setHasNewPosts(result.posts.some(post => !knownPosts.current.has(post.id)))
+          setPosts(current => current.flatMap(post => latest.get(post.id) ?? []))
+        } else {
+          knownPosts.current = new Set(result.posts.map(post => post.id))
+          setHasNewPosts(false)
+          setPosts(result.posts)
+        }
+        loaded = true
         setViewer(result.viewer)
         setLoadError('')
         setReady(true)
@@ -793,15 +849,21 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
           setLoadError(reason instanceof Error ? reason.message : 'Der Feed konnte nicht geladen werden.')
           setReady(true)
         }
+      }).finally(() => {
+        if (!signal.aborted) {
+          flight = undefined
+          setRefreshing(false)
+        }
       })
     }
+    const checkForUpdates = () => { if (!flight) load(true) }
     load()
-    const timer = window.setInterval(load, 30_000)
-    document.addEventListener('visibilitychange', load)
+    const timer = window.setInterval(checkForUpdates, 30_000)
+    document.addEventListener('visibilitychange', checkForUpdates)
     return () => {
       flight?.abort()
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', load)
+      document.removeEventListener('visibilitychange', checkForUpdates)
     }
   }, [feedPath, postId, refresh])
 
@@ -812,10 +874,14 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
       communityRequest<{ post: SharedPost }>('/posts/' + encodeURIComponent(id), { signal: abort.signal }),
     )).then(results => {
       if (abort.signal.aborted) return
-      setOlderSaved(results.flatMap(result => result.status === 'fulfilled' ? [result.value.post] : []))
+      const available = results.flatMap(result => result.status === 'fulfilled' ? [result.value.post] : [])
+      setOlderSaved(available)
+      setSavedError(results.some(result => result.status === 'rejected' &&
+        (!(result.reason instanceof CommunityError) || result.reason.status !== 404)))
+      setSavedLoaded(savedIds)
     })
     return () => abort.abort()
-  }, [savedIds])
+  }, [savedIds, refresh])
 
   const pinnedLoaded = Boolean(postId && posts.some(post => post.id === postId))
   useEffect(() => {
@@ -827,6 +893,16 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     const timeout = window.setTimeout(() => setNotice(''), 3500)
     return () => window.clearTimeout(timeout)
   }, [notice])
+
+  function refreshFeed() {
+    setRefreshing(true)
+    setRefresh(value => value + 1)
+  }
+
+  function bookmark(post: SharedPost, bookmarked: boolean) {
+    setSaved(current => toggleItem(current, post.id).slice(-50))
+    setNotice(bookmarked ? 'Aus Gespeichert entfernt.' : 'Beitrag gespeichert.')
+  }
 
   function exitLinkedPost() {
     const url = new URL(location.href)
@@ -851,6 +927,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     })
     revision.current += 1
     if (postId) exitLinkedPost()
+    knownPosts.current.add(post.id)
     setPosts(current => [post, ...current.filter(item => item.id !== post.id)])
     setReady(true)
     setLoadError('')
@@ -859,13 +936,13 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     setNotice('Beitrag veröffentlicht.')
   }
 
-  async function setLike(post: SharedPost) {
+  async function setLike(post: SharedPost, liked = !post.liked) {
     if (pendingId) return
     setPendingId(post.id)
-    setActionError('')
+    setLikeError(null)
     try {
       const change = await communityRequest<{ likes: number; liked: boolean }>('/posts/' + post.id + '/like', {
-        method: 'PATCH', body: { liked: !post.liked },
+        method: 'PATCH', body: { liked },
       })
       revision.current += 1
       const update = (current: SharedPost[]) => current.map(item => item.id === post.id ? { ...item, ...change } : item)
@@ -873,7 +950,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
       setOlderSaved(update)
       if (change.liked && !post.liked) animateConfirmedLike(post.id)
     } catch (reason) {
-      setActionError(reason instanceof Error ? reason.message : 'Die Reaktion konnte nicht gespeichert werden.')
+      setLikeError({ id: post.id, liked, message: reason instanceof Error ? reason.message : 'Die Reaktion konnte nicht gespeichert werden.' })
     } finally {
       setPendingId('')
     }
@@ -902,7 +979,6 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
   async function sharePost(post: SharedPost) {
     const url = new URL('/', location.origin)
     url.searchParams.set('post', post.id)
-    setActionError('')
     try {
       if (navigator.share) await navigator.share({ title: post.author + ' auf Sporty', url: url.href })
       else {
@@ -910,7 +986,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
         setNotice('Beitragslink kopiert.')
       }
     } catch (reason) {
-      if (!(reason instanceof DOMException && reason.name === 'AbortError')) setActionError('Teilen ist in diesem Browser gerade nicht verfügbar.')
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) setShareLink(url.href)
     }
   }
 
@@ -918,6 +994,8 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     ? [...posts, ...olderSaved.filter(post => !posts.some(item => item.id === post.id))]
       .filter(post => saved.includes(post.id) && (sports || post.sport === sport))
     : postId ? posts.filter(post => post.id === postId) : posts.filter(post => feedSports.includes(post.sport))
+  const savedLoading = Boolean(savedIds && savedLoaded !== savedIds)
+  const savedFailed = savedOnly && Boolean(savedIds) && !savedLoading && savedError
   const emptySport = feedSports.length === 1 ? feedSports[0] : null
   const emptyWorld = emptySport ? getSportPresentation(emptySport) : null
   const emptyAction: { hint: string; label: string; mode: ComposerMode } = emptySport === 'tennis'
@@ -931,18 +1009,28 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
       <h2 className="sr-only" id={'community-timeline-' + sport}>{feedTitle}</h2>
       {!postId && <>
         <div className="community-feed-filters" role="group" aria-label="Feed-Filter">
-          <button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)}>Neu</button>
-          <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(true)}>Gespeichert</button>
-          <button type="button" className="community-icon-button community-shared-refresh" aria-label="Feed aktualisieren" onClick={() => setRefresh(value => value + 1)}>
-            <RotateCw size={17} />
+          <button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)}>Beiträge</button>
+          <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(true)}><Bookmark size={15} aria-hidden="true" /> Gespeichert</button>
+          <button type="button" className="community-icon-button community-shared-refresh"
+            aria-label="Feed aktualisieren" title="Feed aktualisieren" disabled={refreshing} aria-busy={refreshing} onClick={refreshFeed}>
+            <RotateCw size={17} aria-hidden="true" />
           </button>
         </div>
       </>}
       {postId && <button className="community-text-button" type="button" onClick={exitLinkedPost}>Zum Feed</button>}
-      {loadError && <p className="community-form-error" role="alert">{loadError}</p>}
-      {actionError && !deleteTarget && <p className="community-form-error" role="alert">{actionError}</p>}
-      {!ready && <p className="community-empty" role="status">Beiträge werden geladen …</p>}
-      {ready && !loadError && !visible.length && <section className="community-shared-empty">
+      {hasNewPosts && !savedOnly && !postId && !loadError && <button type="button" className="community-secondary community-new-posts"
+        disabled={refreshing} onClick={refreshFeed}>Neue Beiträge anzeigen</button>}
+      {(loadError || savedFailed) && <div className="community-feed-error">
+        <p role="alert">{loadError || 'Einige gespeicherte Beiträge konnten nicht geladen werden.'}</p>
+        <button type="button" className="community-secondary" disabled={refreshing} onClick={refreshFeed}>
+          {refreshing ? 'Wird geladen …' : 'Erneut versuchen'}
+        </button>
+      </div>}
+      {(!ready || savedLoading) && <p className="community-feed-loading" role="status">
+        {savedLoading ? 'Gespeicherte Beiträge werden geladen …' : 'Beiträge werden geladen …'}
+      </p>}
+      <span className="sr-only" role="status">{refreshing ? 'Feed wird aktualisiert …' : hasNewPosts && !savedOnly ? 'Neue Beiträge verfügbar.' : ''}</span>
+      {ready && !loadError && !savedFailed && !savedLoading && !visible.length && <section className="community-shared-empty">
         <div className="community-empty-copy">
           <h3>{savedOnly ? 'Noch nichts gespeichert' : postId ? 'Beitrag nicht verfügbar' : 'Noch keine Beiträge'}</h3>
           {savedOnly ? <>
@@ -967,13 +1055,14 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
                 <strong><a className="community-author-link" href={communityProfilePath(post.authorId)}>{post.author}</a></strong>
                 <span>{describeSport(post.sport).label} · <time dateTime={post.createdAt}>{formatPostAge(post.createdAt)}</time></span>
               </div>
-              <button type="button" className="community-icon-button" aria-label="Beitragsoptionen" aria-haspopup="dialog"
+              <button type="button" className="community-icon-button" aria-label="Beitragsoptionen" title="Beitragsoptionen" aria-haspopup="dialog"
                 onClick={() => setOptionsPost(post)}><Ellipsis size={22} strokeWidth={1.7} /></button>
             </header>
             {post.mediaUrl && <a className="community-post-media" href={post.mediaUrl} target="_blank" rel="noopener" aria-label="Originalfoto öffnen (neuer Tab)">
               <img src={post.mediaUrl} alt="Foto zum Beitrag" loading={post.id === visible[0].id ? 'eager' : 'lazy'} decoding="async" />
             </a>}
-            {!post.mediaUrl && (post.text || post.kind === 'invitation') && <div className="community-post-copy">
+            {post.round && <RoundFeedCard round={post.round} />}
+            {!post.round && !post.mediaUrl && (post.text || post.kind === 'invitation') && <div className="community-post-copy">
               {post.kind === 'question' && <span className="community-tag"><CircleHelp size={14} />Frage</span>}
               {post.kind === 'invitation' && <span className="community-tag"><Users size={14} />Einladung</span>}
               {post.text && <p>{post.text}</p>}
@@ -987,18 +1076,22 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
               </div>}
             </div>}
             <footer className="community-post-actions">
-              <button type="button" className="community-icon-button community-like" aria-label="Gefällt mir" aria-pressed={post.liked}
+              <button type="button" className="community-icon-button community-like" aria-label="Gefällt mir" title="Gefällt mir" aria-pressed={post.liked}
                 aria-disabled={pendingId === post.id} aria-busy={pendingId === post.id}
                 onClick={() => viewer ? void setLike(post) : setNameForLike(post)}>
                 <Heart size={20} fill={post.liked ? 'currentColor' : 'none'} />
                 <span className="community-like-count">{post.likes || ''}</span>
               </button>
-              {!post.own && onSharedMessage && <button type="button" className="community-icon-button" aria-label={'Nachricht an ' + post.author}
+              {!post.own && onSharedMessage && <button type="button" className="community-icon-button" aria-label={'Nachricht an ' + post.author} title={'Nachricht an ' + post.author}
                 onClick={() => onSharedMessage({ id: post.authorId, name: post.author })}><MessageCircle size={19} /></button>}
-              <button type="button" className="community-icon-button" aria-label="Beitrag teilen" onClick={() => { void sharePost(post) }}><Send size={18} /></button>
-              <button type="button" className="community-icon-button community-bookmark" aria-label="Beitrag speichern" aria-pressed={bookmarked}
-                onClick={() => setSaved(current => toggleItem(current, post.id).slice(-50))}><Bookmark size={19} fill={bookmarked ? 'currentColor' : 'none'} /></button>
+              <button type="button" className="community-icon-button" aria-label="Beitrag teilen" title="Beitrag teilen" onClick={() => { void sharePost(post) }}><Send size={18} /></button>
+              <button type="button" className="community-icon-button community-bookmark" aria-label="Beitrag speichern" title={bookmarked ? 'Aus Gespeichert entfernen' : 'Beitrag speichern'} aria-pressed={bookmarked}
+                onClick={() => bookmark(post, bookmarked)}><Bookmark size={19} fill={bookmarked ? 'currentColor' : 'none'} /></button>
             </footer>
+            {likeError?.id === post.id && <div className="community-feed-error community-post-error">
+              <p role="alert">{likeError.message}</p>
+              <button type="button" className="community-secondary" disabled={Boolean(pendingId)} onClick={() => void setLike(post, likeError.liked)}>Erneut versuchen</button>
+            </div>}
             {post.mediaUrl && post.text && <div className="community-post-copy community-photo-caption"><p>{post.text}</p></div>}
           </article>
         })}
@@ -1007,6 +1100,13 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     <div className="community-feedback-region" role="status" aria-atomic="true">
       {notice && <p className="community-toast community-feedback-toast"><Check size={16} aria-hidden="true" />{notice}</p>}
     </div>
+    {shareLink && <Sheet title="Beitrag teilen" onClose={() => setShareLink('')}>
+      <div className="community-form">
+        <label className="community-field">Link zum Beitrag
+          <input readOnly value={shareLink} onFocus={event => event.currentTarget.select()} />
+        </label>
+      </div>
+    </Sheet>}
     {composerMode && onCloseComposer && <PostComposer sport={sport} sports={feedSports} shared needsName={!viewer}
       initialKind={composerMode} onClose={onCloseComposer} onPublish={publish} />}
     {optionsPost && <Sheet title="Beitragsoptionen" onClose={() => setOptionsPost(null)}>

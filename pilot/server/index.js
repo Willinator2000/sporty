@@ -1,11 +1,14 @@
 import { handleApi } from './api.js'
 import { handleAccount } from './accounts.js'
+import { handlePreviewAccess, hasPreviewAccess, previewAccessRedirect } from './previewAccess.js'
 
 const headers = {
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self'",
 }
+
+const communityEntryParams = ['anmeldung', 'post', 'profil', 'rundensport', 'admin']
 
 function responseWithHeaders(response, community = false) {
   const merged = new Headers(response.headers)
@@ -46,17 +49,38 @@ function staticAsset(asset, request, immutable) {
 export function createWorker(assets) {
   return {
     async fetch(request, env) {
-      const { pathname } = new URL(request.url)
+      const url = new URL(request.url)
+      const { pathname } = url
       if (pathname === '/api/account' || pathname.startsWith('/api/account/')) {
         return responseWithHeaders(await handleAccount(request, env))
       }
       if (pathname.startsWith('/api/')) return responseWithHeaders(await handleApi(request, env))
+      if (pathname === '/dev-access') {
+        return responseWithHeaders(await handlePreviewAccess(request, env, url), true)
+      }
 
       const isRead = request.method === 'GET' || request.method === 'HEAD'
       if (!isRead) return responseWithHeaders(new Response('Methode nicht erlaubt.', { status: 405, headers: { Allow: 'GET, HEAD' } }))
 
-      if (pathname === '/' || pathname === '/index.html') {
-        return responseWithHeaders(staticAsset(assets['/community/index.html'], request, false), true)
+      const isPublicLanding = pathname === '/' && url.origin === env.SPORTY_AUTH_CUSTOM_ORIGIN
+      if (isPublicLanding && communityEntryParams.some((param) => url.searchParams.has(param))) {
+        return responseWithHeaders(new Response(null, {
+          status: 302,
+          headers: { Location: '/app' + url.search, 'Cache-Control': 'no-store' },
+        }))
+      }
+      if (isPublicLanding || /^\/coming-soon\/?$/.test(pathname)) {
+        return responseWithHeaders(staticAsset(assets['/coming-soon/index.html'], request, false))
+      }
+      const developerEntry = /^\/app\/?$/.test(pathname)
+        || (url.origin === env.SPORTY_AUTH_CUSTOM_ORIGIN && ['/index.html', '/community/index.html'].includes(pathname))
+      if (developerEntry && !await hasPreviewAccess(request, env, url.origin)) {
+        return responseWithHeaders(previewAccessRedirect(url.search))
+      }
+      if (developerEntry || pathname === '/' || pathname === '/index.html') {
+        const response = staticAsset(assets['/community/index.html'], request, false)
+        if (developerEntry) response.headers.set('Cache-Control', 'private, no-store')
+        return responseWithHeaders(response, true)
       }
       if (/^\/mitspielen\/?$/.test(pathname) || /^\/(?:r|g)\/[a-zA-Z0-9_-]+\/?$/.test(pathname)) {
         const response = staticAsset(assets['/index.html'], request, false)

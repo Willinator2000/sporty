@@ -1,5 +1,6 @@
 import { handleAchievements } from './achievements.js'
 import { handleCommunity } from './community.js'
+import { acceptedCount, openSpots } from './roundAvailability.js'
 import { ApiError, body, forbidden, json, line, session } from './http.js'
 
 const utc = () => new Date().toISOString()
@@ -55,11 +56,9 @@ const roundForViewer = (row, now) => ({
   level: row.level,
   capacity: row.capacity,
   costCents: row.cost_cents,
-  openSpots: row.state === 'scheduled' && row.starts_at > now ? Math.max(0, row.capacity - row.accepted) : 0,
+  openSpots: openSpots(row, now),
   state: row.state,
 })
-
-const acceptedCount = `(SELECT count(*) FROM pilot_requests q WHERE q.round_id = r.id AND q.status = 'accepted')`
 
 async function myActivity(db, hash, now) {
   if (!hash) return { groups: [], requests: [] }
@@ -107,13 +106,14 @@ async function findRound(db, roundId) {
 async function roundPage(db, roundId, hash, now) {
   const record = await findRound(db, roundId)
   const isHost = hash === record.owner_hash
-  const [mine, requests, next] = await Promise.all([
+  const [mine, requests, next, feedPost] = await Promise.all([
     hash && !isHost ? first(db, 'SELECT id, name, status FROM pilot_requests WHERE round_id = ? AND visitor_hash = ?', roundId, hash) : null,
     isHost ? all(db, `SELECT id, name, status FROM pilot_requests WHERE round_id = ?
       ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END, created_at LIMIT 100`, roundId) : [],
     first(db, `SELECT r.*, ${acceptedCount} AS accepted FROM pilot_rounds r
       WHERE r.group_id = ? AND r.state = 'scheduled' AND r.starts_at > ? AND r.starts_at > ?
       ORDER BY r.starts_at LIMIT 1`, record.group_id, record.starts_at, now),
+    isHost ? first(db, 'SELECT id FROM community_posts WHERE round_id = ?', roundId) : null,
   ])
   return {
     group: groupForViewer({ ...record, id: record.group_id }),
@@ -122,6 +122,7 @@ async function roundPage(db, roundId, hash, now) {
     myRequest: requestForViewer(mine),
     requests: requests.map(requestForViewer),
     nextRound: next ? roundForViewer(next, now) : null,
+    ...(isHost ? { feedPostId: feedPost?.id ?? null } : {}),
   }
 }
 

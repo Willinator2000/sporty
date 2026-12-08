@@ -24,6 +24,7 @@ import { describeSport, isFeaturedSport, type Sport } from './sports'
 import './styles.css'
 import './app-shell.css'
 import './sport-personalization.css'
+import './desktop.css'
 
 type Tab = 'home' | 'training' | 'matches' | 'discover' | 'profile' | 'more'
 type Step = 'welcome' | 'interests' | 'location' | 'contacts' | 'guide'
@@ -339,12 +340,12 @@ function SportSelector({ state, current, onSelect, onManage }: {
   onManage: () => void
 }) {
   return <div className="sport-selector">
-    <button className="select-sport-row" onClick={() => onSelect(null)} aria-pressed={!current}>
+    <button type="button" className="select-sport-row" onClick={() => onSelect(null)} aria-pressed={!current}>
       <span className="selector-symbol"><House size={21} /></span>
       <span><strong>Übersicht</strong><small>Alle deine Sportarten</small></span>
       {!current && <Check size={19} aria-hidden="true" />}
     </button>
-    {state.sports.map((sport) => <button className="select-sport-row" key={sport} onClick={() => onSelect(sport)} aria-pressed={sport === current} data-sport={sport}>
+    {state.sports.map((sport) => <button type="button" className="select-sport-row" key={sport} onClick={() => onSelect(sport)} aria-pressed={sport === current} data-sport={sport}>
       <SportyMark size={43} sport={isFeaturedSport(sport) ? sport : 'sporty'} />
       <span><strong>{describeSport(sport).label}</strong><small>{state.primary === sport ? 'Priorisierte Sportart' : sharedApp ? getSportWorld(sport).eyebrow : 'Sportwelt öffnen'}</small></span>
       {sport === current && <Check size={19} aria-hidden="true" />}
@@ -510,7 +511,7 @@ function App() {
     window.scrollTo(0, 0)
   }
 
-  function compose(mode: ComposerMode = 'photo') {
+  function compose(mode: ComposerMode = 'text') {
     if (tab !== 'home') navigate('home')
     setComposerMode(mode)
   }
@@ -632,13 +633,19 @@ function App() {
           </span> : <Wordmark size={sharedApp ? 29 : 34} />}
         </button>
         <div className="topbar-actions">
-          {sharedApp && <button className="icon-button compose-trigger" type="button" aria-label="Beitrag erstellen" aria-haspopup="dialog" onClick={() => compose()}><SquarePlus size={23} strokeWidth={1.7} /></button>}
-          <button className="icon-button inbox-trigger" type="button" aria-label="Nachrichten öffnen" aria-haspopup="dialog" onClick={() => message('')}><MessageCircle size={22} strokeWidth={1.7} /></button>
+          {sharedApp && <button className="icon-button compose-trigger" type="button" aria-label="Beitrag erstellen" aria-haspopup="dialog" title="Beitrag erstellen" onClick={() => compose()}><SquarePlus size={23} strokeWidth={1.7} /></button>}
+          <button className="icon-button inbox-trigger" type="button" aria-label="Nachrichten öffnen" aria-haspopup="dialog" title="Nachrichten öffnen" onClick={() => message('')}><MessageCircle size={22} strokeWidth={1.7} /></button>
         </div>
       </div>
     </header>
     <div className="app-layout">
+      {sharedApp && <a className="desktop-skip-link" href="#main">Zum Inhalt springen</a>}
       <nav className={sharedApp ? 'navigation glass-navigation' : 'navigation'} aria-label="Hauptnavigation">
+        {sharedApp && <div className="desktop-nav-brand">
+          <button type="button" className="brand-button" aria-label="Sporty-Übersicht öffnen" onClick={() => navigate('home')}>
+            <Wordmark size={35} />
+          </button>
+        </div>}
         {sharedApp && <span className="glass-selection" aria-hidden="true" hidden={activeTabIndex < 0}
           style={{ '--glass-index': activeTabIndex } as CSSProperties} />}
         {links.map(({ value, label, Icon }) => <button key={value} ref={value === 'sport' ? sportTrigger : undefined} className="nav-link" aria-current={tab === value ? 'page' : undefined}
@@ -651,16 +658,24 @@ function App() {
             else navigate(value)
           }}>
           <span className="nav-icon"><Icon size={22} strokeWidth={tab === value ? 2.15 : 1.75} /></span>
-          <span className="nav-label">{label}</span>
+          <span className="nav-label">{sharedApp && value === 'sport' && <span className="desktop-sport-label" aria-hidden="true">Sport · </span>}{label}</span>
           {sharedApp && value === 'sport' && <ChevronDown className="nav-sport-chevron" size={12} aria-hidden="true" />}
         </button>)}
+        {sharedApp && <div className="desktop-nav-actions">
+          <button type="button" className="nav-link" aria-haspopup="dialog" onClick={() => message('')}>
+            <MessageCircle size={21} strokeWidth={1.75} aria-hidden="true" /> <span>Nachrichten</span>
+          </button>
+          <button type="button" className="desktop-post-button" aria-haspopup="dialog" onClick={() => compose()}>
+            <SquarePlus size={19} aria-hidden="true" /> <span>Beitrag erstellen</span>
+          </button>
+        </div>}
         {!sharedApp && <div className="desktop-nav-tail">
           <button className="nav-link" onClick={() => setModal('guide')}><CircleHelp size={21} /><span>Kurzanleitung</span></button>
           <span className="demo-indicator">Sporty-Prototyp</span>
         </div>}
       </nav>
 
-      <main className="main-column" id="main" onClickCapture={markInteraction}>
+      <main className="main-column" id="main" tabIndex={sharedApp ? -1 : undefined} onClickCapture={markInteraction}>
         {tab === 'home' && <>
           {sport && world ? <>
             <SportWorld key={sport} world={world} city={state.city} level={state.levels[sport]} onAction={worldAction} compact={sharedApp}
@@ -673,7 +688,7 @@ function App() {
               <div className="prompt-actions"><button className="btn primary compact" onClick={() => patch({ defaultSport: sport })}>Festlegen</button>
                 <button className="btn plain compact" onClick={() => patch({ dismissed: [...state.dismissed, sport] })}>Nicht jetzt</button></div>
             </div>}
-          </> : sharedApp ? <h1 className="sr-only">Dein Feed</h1>
+          </> : sharedApp ? <h1 className="sr-only desktop-page-heading">Dein Feed</h1>
             : <Overview state={state} onTraining={() => navigate('training')} onMatches={() => showMatches(active)} onExplore={explore} />}
           <div id="world-feed">
             <SportFeed key={`${sport ?? 'all'}:${auth.session?.account?.id ?? 'guest'}`} sport={active} sports={sport ? undefined : selectedSports} onNavigate={navigate} onMessage={message}
@@ -707,6 +722,17 @@ function App() {
         {tab === 'more' && <div className="launch-grid">{destinations.map(({ label, section: item, Icon }) => <button key={item} onClick={() => explore(item)}><Icon size={20} />{label}</button>)}</div>}
       </main>
 
+      {sharedApp && tab === 'home' && <aside className="desktop-discovery" aria-label="Schnellzugriff auf Entdecken">
+        <div className="desktop-discovery-head"><span><Compass size={21} aria-hidden="true" /></span>
+          <div><h2>Entdecken</h2><p>{state.city}</p></div>
+        </div>
+        <div className="desktop-discovery-links">
+          <button type="button" onClick={() => explore('bookings')}><MapPin size={18} aria-hidden="true" /><span>{presentation?.place ?? 'Sportstätten'}</span></button>
+          <button type="button" onClick={() => explore('events')}><CalendarDays size={18} aria-hidden="true" /><span>Turniere</span></button>
+          <button type="button" onClick={() => explore('rankings')}><Trophy size={18} aria-hidden="true" /><span>Bestenlisten</span></button>
+        </div>
+      </aside>}
+
       {!sharedApp && <aside className="right-column">
         <div className="rail-card">
           <div className="rail-heading"><MapPin size={18} /><h2>{world?.nav.discover ?? 'Deine Region'}</h2></div>
@@ -732,7 +758,7 @@ function App() {
       <button className="btn primary dialog-action" onClick={() => setModal(null)}>Fertig</button>
     </ModalPanel>}
     {modal === 'guide' && <ModalPanel title="Kurzanleitung" onClose={() => setModal(null)}><GuideContent /><button className="btn primary dialog-action" onClick={() => setModal(null)}>Verstanden</button></ModalPanel>}
-    {modal === 'inbox' && <ModalPanel title="Nachrichten" onClose={() => setModal(null)}>
+    {modal === 'inbox' && <ModalPanel title="Nachrichten" className={sharedApp ? 'desktop-inbox-dialog' : ''} onClose={() => setModal(null)}>
       {sharedApp ? <SharedInbox target={messagePeer} onTarget={setMessagePeer} /> : <Inbox state={state} target={target} onTarget={setTarget} onChange={patch} />}
     </ModalPanel>}
     {modal === 'admin' && <ModalPanel title="Admin-Terminal" className="admin-dialog" onClose={() => setModal(null)}><AdminTerminal settings={state.lab} onClose={() => setModal(null)} /></ModalPanel>}

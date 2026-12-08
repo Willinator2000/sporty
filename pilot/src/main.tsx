@@ -17,7 +17,7 @@ import { ParticipationPanel } from './ParticipationPanel'
 const navigationParams = new URLSearchParams(location.search)
 const cameFromRounds = navigationParams.get('von') === 'runden'
 const roundsScope = navigationParams.get('rundensport')
-const returnToRounds = '/' + (roundsScope ? '?' + new URLSearchParams({ rundensport: roundsScope }) : '') + roundsOverviewHash
+const returnToRounds = '/app' + (roundsScope ? '?' + new URLSearchParams({ rundensport: roundsScope }) : '') + roundsOverviewHash
 
 type InstallEvent = Event & {
   prompt: () => Promise<void>
@@ -87,7 +87,7 @@ function Shell({ children }: { children: ReactNode }) {
       </div>
     </header>
     <main id="hauptinhalt" className="wrap">{children}</main>
-    <footer className="site-footer"><div className="wrap footer-inner"><a className="text-link" href="/">Feed & Sportwelten</a><span><MapPin size={15} aria-hidden="true" /> Pilot in Berlin</span></div></footer>
+    <footer className="site-footer"><div className="wrap footer-inner"><a className="text-link" href="/app">Feed & Sportwelten</a><span><MapPin size={15} aria-hidden="true" /> Pilot in Berlin</span></div></footer>
   </div>
 }
 
@@ -190,7 +190,7 @@ function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: 
       </fieldset>
     </details>
     {error && <Alert>{error}</Alert>}
-    <button type="submit" className="button primary" disabled={busy}>{busy ? 'Wird gespeichert …' : group ? 'Termin einstellen' : 'Runde erstellen'}</button>
+    <button type="submit" className="button primary round-submit" aria-busy={busy} disabled={busy}>{busy ? 'Wird gespeichert …' : group ? 'Termin einstellen' : 'Runde erstellen'}</button>
     <p className="fine-print">Teile den Einladungslink mit deiner Gruppe. Wer den Link hat, sieht den Termin und deinen Anzeigenamen. Verwalte die Runde im selben Browser.</p>
   </form>
 }
@@ -228,7 +228,7 @@ function Home() {
     if (window.location.hash === '#meine-runden') document.getElementById('meine-runden')?.scrollIntoView()
   }, [])
   return <>
-    {selectedVenue && navigationParams.get('quelle') === 'sportstaetten' && <BackLink href={'/' + placesHash}>Zurück zu den Sportstätten</BackLink>}
+    {selectedVenue && navigationParams.get('quelle') === 'sportstaetten' && <BackLink href={'/app' + placesHash}>Zurück zu den Sportstätten</BackLink>}
     <div className="home-grid">
       <section className="card create-card" id="runde-erstellen" aria-labelledby="runde-erstellen-titel">
         <h1 id="runde-erstellen-titel">Runde erstellen</h1>
@@ -309,6 +309,49 @@ function ShareLink({ id }: { id: string }) {
   </div>
 }
 
+function RoundFeedShare({ id, postId, canShare, refresh }: {
+  id: string
+  postId?: string | null
+  canShare: boolean
+  refresh: () => Promise<void>
+}) {
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function publish() {
+    setBusy(true)
+    setError('')
+    try {
+      await api('/community/rounds/' + encodeURIComponent(id) + '/share', {
+        method: 'POST', data: {},
+      })
+      setConfirm(false)
+      await refresh()
+    } catch (reason) {
+      setError(errorMessage(reason))
+    } finally { setBusy(false) }
+  }
+
+  if (postId) return <div className="round-feed-share">
+    <p className="muted" role="status">Im Sport-Feed geteilt.</p>
+    <a className="button secondary small" href={'/app?post=' + encodeURIComponent(postId)}>Zum Beitrag</a>
+  </div>
+  if (!canShare) return null
+  return <div className="round-feed-share">
+    {confirm ? <>
+      <p className="muted">Sporty veröffentlicht den Namen, Termin und Treffpunkt der Runde und verlinkt die Rundenseite. Dein Anzeigename ist dabei sichtbar.</p>
+      <div className="row-actions">
+        <button className="button primary small" type="button" disabled={busy} onClick={() => void publish()}>
+          {busy ? 'Wird geteilt …' : 'Jetzt im Feed teilen'}
+        </button>
+        <button className="button secondary small" type="button" disabled={busy} onClick={() => { setConfirm(false); setError('') }}>Zurück</button>
+      </div>
+    </> : <button className="button secondary small" type="button" onClick={() => setConfirm(true)}>Im Sport-Feed teilen</button>}
+    {error && <Alert>{error}</Alert>}
+  </div>
+}
+
 function RoundDetails({ group, round }: { group: Group; round: Round }) {
   const maps = 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: round.address })
   return <div className="round-facts">
@@ -369,7 +412,10 @@ function RoundPage({ id }: { id: string }) {
     {error && <Alert>{error}</Alert>}
     <div className="detail-grid round-detail-grid">
       <ParticipationPanel data={data} busy={busy} error={actionError}
-        invite={isHost && upcoming ? <ShareLink id={round.id} /> : undefined}
+        invite={isHost ? <>
+          {upcoming && <ShareLink id={round.id} />}
+          <RoundFeedShare id={round.id} postId={data.feedPostId} canShare={upcoming} refresh={refresh} />
+        </> : undefined}
         onRequest={name => void action('/requests', 'POST', { name })}
         onDecision={(requestId, decision) => void requestAction(requestId, decision)}>
         {isHost ? <>

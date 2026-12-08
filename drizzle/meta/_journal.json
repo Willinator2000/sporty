@@ -6,6 +6,7 @@
     { "idx": 1, "version": "6", "when": 1796246587000, "tag": "0001_sporty_accounts", "breakpoints": true },
     { "idx": 2, "version": "6", "when": 1796332800000, "tag": "0002_sporty_community", "breakpoints": true },
     { "idx": 3, "version": "6", "when": 1796342400000, "tag": "0003_sporty_achievements", "breakpoints": true },
-    { "idx": 4, "version": "6", "when": 1796630400000, "tag": "0004_sporty_trophy_showcase", "breakpoints": true }
+    { "idx": 4, "version": "6", "when": 1796630400000, "tag": "0004_sporty_trophy_showcase", "breakpoints": true },
+    { "idx": 5, "version": "6", "when": 1796764800000, "tag": "0005_sporty_feed_rounds", "breakpoints": true }
   ]
 }

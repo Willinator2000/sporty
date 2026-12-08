@@ -98,42 +98,46 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
         {option === 'all' ? 'Alle' : option === 'club' ? 'Vereine' : option}
       </button>)}
     </div>}
-    <div ref={mapSection} className="spx-map-area">
-      <Suspense fallback={<div className="spx-real-map spx-map-loading" role="status">Karte wird geladen …</div>}>
-        <SportMap city={city} venues={matches} selected={active} selection={selection} onSelect={selectVenue} />
-      </Suspense>
-    </div>
-    <span className="sr-only" role="status">{active && `${active.name} ausgewählt`}</span>
-    {active && <div className="spx-active-venue">
-      <div className="spx-active-venue-title"><MapPin size={18} /><h3>{active.name}</h3></div>
-      <VenueDetails venue={active} sport={sport} roundsPath={roundsPath} onPlan={() => rememberVenue(active.id)} />
-    </div>}
-    <div className="spx-list-header spx-venue-header">
-      <h3 aria-live="polite">{matches.length === 1 ? '1 geprüfter Ort' : `${matches.length} geprüfte Orte`}</h3>
-      {applicable.length > 0 && <span>Geprüft am {sourceCheckDate}</span>}
-    </div>
-    {matches.length === 0 && <div className="spx-empty spx-venue-empty">
-      <MapPin size={22} />
-      <div>{applicable.length > 0 ? <>
-        <p>Für deine Suche gibt es keine Treffer.</p>
-        <button className="spx-compact" type="button" onClick={() => { setFilter('all'); setQuery(''); setSelection(null) }}>Filter zurücksetzen</button>
-      </> : <>
-        <p>Für diese Sportart sind in {city} noch keine geprüften Orte hinterlegt.</p>
-        {city === 'Berlin' && <a className="spx-source-link" href={berlinFacilities} target="_blank" rel="noopener noreferrer">Berliner Sportstättenportal <ExternalLink size={14} /></a>}
-      </>}</div>
-    </div>}
-    <div className="spx-place-list">{matches.map((venue) => <article className="spx-verified-venue" key={venue.id} data-focused={active?.id === venue.id}>
-      <div className="spx-verified-venue-head">
-        <div><p>{venue.district}{!sport && ` · ${venue.sports.map((item) => describeSport(item).label).join(' · ')}`}</p><h4>{venue.name}</h4></div>
-        <button className="spx-compact" type="button" aria-pressed={active?.id === venue.id} aria-label={`${venue.name} auf der Karte zeigen`} onClick={() => {
-          selectVenue(venue.id)
-          mapSection.current?.scrollIntoView({ block: 'start' })
-        }}><MapPin size={15} /> Karte</button>
+    <div className="spx-map-layout">
+      <div ref={mapSection} className="spx-map-area">
+        <Suspense fallback={<div className="spx-real-map spx-map-loading" role="status">Karte wird geladen …</div>}>
+          <SportMap city={city} venues={matches} selected={active} selection={selection} onSelect={selectVenue} />
+        </Suspense>
       </div>
-      <VenueDetails venue={venue} sport={sport} roundsPath={roundsPath} onPlan={() => rememberVenue(venue.id)} />
-    </article>)}</div>
-    {applicable.length > 0 && <p className="spx-source-note">
-      Zeiten, Preise und freie Termine findest du beim Anbieter. <a href={berlinAddressSource} target="_blank" rel="noopener noreferrer">Amtliche Berliner Adressdaten</a>
-    </p>}
+      <div className="spx-venue-results">
+        <span className="sr-only" role="status">{active && `${active.name} ausgewählt`}</span>
+        {active && <div className="spx-active-venue">
+          <div className="spx-active-venue-title"><MapPin size={18} /><h3>{active.name}</h3></div>
+          <VenueDetails venue={active} sport={sport} roundsPath={roundsPath} onPlan={() => rememberVenue(active.id)} />
+        </div>}
+        <div className="spx-list-header spx-venue-header">
+          <h3 aria-live="polite">{matches.length === 1 ? '1 geprüfter Ort' : `${matches.length} geprüfte Orte`}</h3>
+          {applicable.length > 0 && <span>Geprüft am {sourceCheckDate}</span>}
+        </div>
+        {matches.length === 0 && <div className="spx-empty spx-venue-empty">
+          <MapPin size={22} />
+          <div>{applicable.length > 0 ? <>
+            <p>Für deine Suche gibt es keine Treffer.</p>
+            <button className="spx-compact" type="button" onClick={() => { setFilter('all'); setQuery(''); setSelection(null) }}>Filter zurücksetzen</button>
+          </> : <>
+            <p>Für diese Sportart sind in {city} noch keine geprüften Orte hinterlegt.</p>
+            {city === 'Berlin' && <a className="spx-source-link" href={berlinFacilities} target="_blank" rel="noopener noreferrer">Berliner Sportstättenportal <ExternalLink size={14} /></a>}
+          </>}</div>
+        </div>}
+        <div className="spx-place-list">{matches.map((venue) => <article className="spx-verified-venue" key={venue.id} data-focused={active?.id === venue.id}>
+          <div className="spx-verified-venue-head">
+            <div><p>{venue.district}{!sport && ` · ${venue.sports.map((item) => describeSport(item).label).join(' · ')}`}</p><h4>{venue.name}</h4></div>
+            <button className="spx-compact" type="button" aria-pressed={active?.id === venue.id} aria-label={`${venue.name} auf der Karte zeigen`} onClick={() => {
+              selectVenue(venue.id)
+              mapSection.current?.scrollIntoView({ block: 'start' })
+            }}><MapPin size={15} /> Karte</button>
+          </div>
+          <VenueDetails venue={venue} sport={sport} roundsPath={roundsPath} onPlan={() => rememberVenue(venue.id)} />
+        </article>)}</div>
+        {applicable.length > 0 && <p className="spx-source-note">
+          Zeiten, Preise und freie Termine findest du beim Anbieter. <a href={berlinAddressSource} target="_blank" rel="noopener noreferrer">Amtliche Berliner Adressdaten</a>
+        </p>}
+      </div>
+    </div>
   </>
 }

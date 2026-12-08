@@ -80,7 +80,7 @@ function PersonalRounds({ sport }: { sport: Sport | null }) {
     {data && (isEmpty ? <section className="rounds-overview-section" aria-labelledby="rounds-empty">
       <h2 id="rounds-empty">{sport ? 'Noch keine Runden in dieser Sportart' : 'Noch keine Runden'}</h2>
       <p className="rounds-overview-message">Erstelle eine Runde oder öffne einen Einladungslink. Nutze für Rückmeldungen denselben Browser, in dem du die Runde erstellt oder deinen Platz angefragt hast.</p>
-    </section> : <>
+    </section> : <div className="rounds-overview-split">
       <section className="rounds-overview-section" aria-labelledby="rounds-organizing">
         <h2 id="rounds-organizing">Ich organisiere</h2>
         {groups.length ? <ul>{groups.map(group => <HostRound key={group.id} group={group} sport={sport} />)}</ul>
@@ -91,7 +91,7 @@ function PersonalRounds({ sport }: { sport: Sport | null }) {
         {requests.length ? <ul>{requests.map(request => <GuestRound key={request.id} request={request} sport={sport} now={now} />)}</ul>
           : <p className="rounds-overview-message">Deine Platzanfragen erscheinen hier.</p>}
       </section>
-    </>)}
+    </div>)}
   </>
 }
 

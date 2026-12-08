@@ -5,10 +5,81 @@ import test from 'node:test'
 import { exportJWK, exportPKCS8, generateKeyPair, jwtVerify, SignJWT } from 'jose'
 import { handleAccount } from '../server/accounts.js'
 import { handleApi } from '../server/api.js'
+import { createWorker } from '../server/index.js'
 
 const origin = 'https://sporty.test'
-const migrations = ['0000_pilot', '0001_sporty_accounts'].map((name) =>
-  readFileSync(new URL('../../drizzle/' + name + '.sql', import.meta.url), 'utf8'))
+const journal = JSON.parse(readFileSync(new URL('../../drizzle/meta/_journal.json', import.meta.url), 'utf8'))
+const migrations = journal.entries.map(({ tag }) =>
+  readFileSync(new URL('../../drizzle/' + tag + '.sql', import.meta.url), 'utf8'))
+
+test('public landing preserves the Sporty app, OAuth returns and shared routes', async () => {
+  const customOrigin = 'https://sporty-app.de'
+  const assets = Object.fromEntries(Object.entries({
+    '/coming-soon/index.html': 'Coming soon',
+    '/community/index.html': 'Sporty community',
+    '/index.html': 'Sporty rounds',
+  }).map(([path, text]) => [path, { type: 'text/html', size: text.length, body: btoa(text) }]))
+  const worker = createWorker(assets)
+  const env = { SPORTY_AUTH_CUSTOM_ORIGIN: customOrigin }
+  const get = (path, site = customOrigin) => worker.fetch(new Request(site + path), env)
+
+  assert.equal(await (await get('/?utm_source=linkedin')).text(), 'Coming soon')
+  assert.equal(await (await get('/', origin)).text(), 'Sporty community')
+  assert.equal((await get('/app')).headers.get('Location'), '/dev-access?next=%2Fapp')
+  for (const search of ['?anmeldung=ok', '?post=123', '?profil=user', '?rundensport=tennis']) {
+    const response = await get('/' + search)
+    assert.equal(response.status, 302)
+    assert.equal(response.headers.get('Location'), '/app' + search)
+  }
+  assert.equal(await (await get('/r/example')).text(), 'Sporty rounds')
+  assert.equal(await (await get('/mitspielen')).text(), 'Sporty rounds')
+})
+
+test('developer preview requires a password and a valid host-bound session', async () => {
+  const customOrigin = 'https://sporty-app.de'
+  const html = 'Sporty community'
+  const worker = createWorker({
+    '/community/index.html': { type: 'text/html', size: html.length, body: btoa(html) },
+  })
+  const env = {
+    SPORTY_AUTH_CUSTOM_ORIGIN: customOrigin,
+    SPORTY_DEV_PASSWORD: 'preview-test-password',
+    SPORTY_DEV_ACCESS_KEY: 'test-only-worker-signing-key',
+  }
+  const get = (path, cookie = '', site = customOrigin, config = env) =>
+    worker.fetch(new Request(site + path, { headers: { Cookie: cookie } }), config)
+  const login = (password, refererOrigin = customOrigin) => worker.fetch(new Request(customOrigin + '/dev-access', {
+    method: 'POST', headers: { Origin: refererOrigin },
+    body: new URLSearchParams({ password, next: '/app?post=123' }),
+  }), env)
+
+  const locked = await get('/app?post=123')
+  assert.equal(locked.status, 303)
+  assert.equal(locked.headers.get('Location'), '/dev-access?next=%2Fapp%3Fpost%3D123')
+  for (const alternate of ['/index.html', '/community/index.html']) {
+    assert.equal((await get(alternate)).status, 303)
+  }
+  for (const query of ['//example.com', '/app?x="<svg>']) {
+    const form = await get('/dev-access?' + new URLSearchParams({ next: query }))
+    const page = await form.text()
+    assert.match(page, /type="password"/)
+    assert.doesNotMatch(page, /example\.com|<svg>|preview-test-password/)
+  }
+  assert.equal((await login('wrong')).status, 401)
+  assert.equal((await login(env.SPORTY_DEV_PASSWORD, origin)).status, 403)
+  const unlocked = await login(env.SPORTY_DEV_PASSWORD)
+  assert.equal(unlocked.status, 303)
+  assert.equal(unlocked.headers.get('Location'), '/app?post=123')
+  const session = unlocked.headers.get('Set-Cookie')
+  assert.match(session, /__Host-sporty-preview=.*; Path=\/; Max-Age=43200; Secure; HttpOnly; SameSite=Lax/)
+  const cookie = session.split(';')[0]
+  const allowed = await get('/app', cookie)
+  assert.equal(await allowed.text(), html)
+  assert.equal(allowed.headers.get('Cache-Control'), 'private, no-store')
+  assert.equal((await get('/app', cookie, origin)).status, 303)
+  assert.equal((await get('/app', cookie + 'a')).status, 303)
+  assert.equal((await get('/app', cookie, customOrigin, { ...env, SPORTY_DEV_PASSWORD: 'rotated' })).status, 303)
+})
 
 function testDatabase(t) {
   const sqlite = new DatabaseSync(':memory:')

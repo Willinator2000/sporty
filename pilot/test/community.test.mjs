@@ -301,3 +301,58 @@ test('only the owner can present their approved trophies and the public profile 
   assert.equal((await secondDevice(showcase, 'PUT', { badges: [] })).status, 200)
   assert.deepEqual((await anonymous(path)).data.profile.showcase, [])
 })
+
+test('only a host can explicitly share a round and the feed reflects the existing participation', async (t) => {
+  const { env } = database(t)
+  const host = browser(env)
+  const guest = browser(env)
+  const stranger = browser(env)
+  const tennisFeed = route + '/feed?sport=tennis'
+  const created = await host('/api/groups', 'POST', {
+    title: 'Tennis am Samstag', hostName: 'Alex', sport: 'tennis',
+    startsAt: new Date(Date.now() + 86400000).toISOString(),
+    durationMinutes: 60, venue: 'Testplatz', address: 'Teststraße 1',
+    level: 'Anfänger', capacity: 1, costCents: 0,
+  })
+  assert.equal(created.status, 201)
+  const { roundId } = created.data
+  const round = '/api/rounds/' + roundId
+  const share = route + '/rounds/' + roundId + '/share'
+
+  assert.equal((await stranger(round)).status, 200)
+  assert.deepEqual((await stranger(tennisFeed)).data.posts, [])
+  assert.equal((await guest(share, 'POST', {})).status, 404)
+  assert.equal((await host(share, 'POST', {}, 'https://other.example')).status, 403)
+
+  const shared = await host(share, 'POST', {})
+  assert.equal(shared.status, 200)
+  const { postId } = shared.data
+  assert.equal((await host(share, 'POST', {})).data.postId, postId)
+  assert.equal((await host(round)).data.feedPostId, postId)
+  assert.equal(Object.hasOwn((await guest(round)).data, 'feedPostId'), false)
+  assert.deepEqual((await stranger(route + '/feed?sport=bjj')).data.posts, [])
+  const { posts } = (await stranger(tennisFeed)).data
+  assert.equal(posts.length, 1)
+  assert.equal(posts[0].author, 'Alex')
+  assert.deepEqual(posts[0].round, {
+    id: roundId, title: 'Tennis am Samstag', startsAt: (await stranger(round)).data.round.startsAt,
+    venue: 'Testplatz', state: 'scheduled', upcoming: true, openSpots: 1, isHost: false, myStatus: null,
+  })
+  assert.equal((await host(tennisFeed)).data.posts[0].round.isHost, true)
+
+  const ask = await guest(round + '/requests', 'POST', { name: 'Spielpartner' })
+  assert.equal(ask.status, 201)
+  assert.equal((await guest(tennisFeed)).data.posts[0].round.myStatus, 'pending')
+  assert.equal((await stranger(tennisFeed)).data.posts[0].round.myStatus, null)
+  const requestId = (await host(round)).data.requests[0].id
+  assert.equal((await host(round + '/requests/' + requestId, 'PATCH', { action: 'accept' })).status, 200)
+  const linked = (await guest(route + '/posts/' + postId)).data.post.round
+  assert.equal(linked.myStatus, 'accepted')
+  assert.equal(linked.openSpots, 0)
+  assert.equal((await host(round + '/cancel', 'POST', {})).status, 200)
+  assert.equal((await stranger(tennisFeed)).data.posts[0].round.state, 'cancelled')
+  assert.equal((await host(route + '/posts/' + postId, 'DELETE')).status, 200)
+  assert.deepEqual((await stranger(tennisFeed)).data.posts, [])
+  assert.equal((await host(share, 'POST', {})).status, 409)
+  assert.equal((await stranger(round)).status, 200)
+})

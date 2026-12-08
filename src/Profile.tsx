@@ -394,7 +394,7 @@ export function PublicProfilePage({ id }: { id: string }) {
     }
   }
   return <div className="app app--shared sp-profile-public"><main className="sp-profile">
-    <header className="sp-public-header"><a href="/" aria-label="Zum Feed"><ArrowLeft size={22} /> Sporty</a></header>
+    <header className="sp-public-header"><a href="/app" aria-label="Zum Feed"><ArrowLeft size={22} /> Sporty</a></header>
     {profile && <>
       <section className="sp-profile-hero">
         <ProfileAvatar name={profile.name} />

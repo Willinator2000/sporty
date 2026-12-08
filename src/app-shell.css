@@ -193,33 +193,6 @@
 .app.app--shared .glass-navigation .nav-link[data-tab='sport']:active { background-color: var(--subtle); }
 .app.app--shared .glass-navigation .nav-link:focus-visible { z-index: 1; }
 
-@media (min-width: 1120px) {
-  .app.app--shared .glass-navigation {
-    --glass-padding: .35rem;
-    inset: calc(var(--header-height) + 1.5rem) auto auto max(1.5rem, calc(50% - 32.5rem));
-    width: 9.5rem;
-    grid-template-columns: 1fr;
-    grid-auto-rows: var(--glass-item-height);
-    border-radius: 1.6rem;
-    padding: var(--glass-padding);
-  }
-
-  .glass-selection {
-    inset: var(--glass-padding) var(--glass-padding) auto;
-    width: auto;
-    transform: translateY(calc(var(--glass-index) * (100% + var(--glass-gap))));
-  }
-
-  .app.app--shared .glass-navigation .nav-link {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: .65rem;
-    padding-inline: .8rem;
-    font-size: .88rem;
-  }
-  .app--shared .nav-sport-chevron { position: static; flex-shrink: 0; margin-left: auto; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .glass-selection { transition: none; }
   .app.app--shared .glass-navigation .nav-link { transition: none; }
@@ -417,6 +390,14 @@
   overflow-wrap: anywhere;
 }
 .app--shared .sport-selector > .btn { margin-top: .6rem; }
+.app--shared .btn.compact { min-height: 44px; }
+.app--shared .btn.primary:hover:not(:disabled) {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 89%, var(--ink));
+}
+.shared-chat-compose { grid-template-columns: minmax(0, 1fr) auto; }
+.shared-chat-compose .btn { min-width: 6.8rem; padding-inline: .62rem; }
+.shared-chat-compose input { min-width: 0; }
 
 .shared-inbox { display: grid; gap: .75rem; min-width: 0; }
 .shared-inbox-peer { display: flex; align-items: center; gap: .65rem; }

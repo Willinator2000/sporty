@@ -752,6 +752,7 @@ export function Discover({ sport, city, section, onSection, onMessage, onInvite,
   const unsupportedCatalog = sport && !featuredSport
   const presentation = sport ? getSportPresentation(sport) : null
   return <section className="spx" aria-label="Entdecken">
+    {shared && <h1 className="sr-only desktop-page-heading">Entdecken</h1>}
     <div className="spx-section-nav" role="group" aria-label="Entdecken-Bereich">
       {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={id === section}
         onClick={() => onSection(id)}><Icon size={17} /><span>{id === 'bookings' && unsupportedCatalog

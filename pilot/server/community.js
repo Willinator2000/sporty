@@ -1,5 +1,6 @@
 import { currentAccount } from './accounts.js'
 import { visibleTrophyIds } from './achievements.js'
+import { acceptedCount, openSpots, roundIsUpcoming } from './roundAvailability.js'
 import { ApiError, body, json, line, session, verifyOrigin } from './http.js'
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
@@ -90,10 +91,15 @@ const canView = (author) => `NOT EXISTS (
 )`
 const postDetails = `SELECT p.*, author.name AS author_name,
   (SELECT count(*) FROM community_likes l WHERE l.post_id = p.id) AS likes,
-  EXISTS (SELECT 1 FROM community_likes l WHERE l.post_id = p.id AND l.profile_id = ?) AS liked
-  FROM community_posts p JOIN community_profiles author ON author.id = p.author_id`
+  EXISTS (SELECT 1 FROM community_likes l WHERE l.post_id = p.id AND l.profile_id = ?) AS liked,
+  r.starts_at, r.venue, r.state, r.capacity, g.title AS round_title,
+  g.owner_hash AS round_owner_hash, mine.status AS round_request_status, ${acceptedCount} AS accepted
+  FROM community_posts p JOIN community_profiles author ON author.id = p.author_id
+  LEFT JOIN pilot_rounds r ON r.id = p.round_id
+  LEFT JOIN pilot_groups g ON g.id = r.group_id
+  LEFT JOIN pilot_requests mine ON mine.round_id = r.id AND mine.visitor_hash = ?`
 
-function postForViewer(row, viewerId) {
+function postForViewer(row, viewerId, roundHash, now) {
   if (!row) throw missing()
   return {
     id: row.id,
@@ -106,35 +112,76 @@ function postForViewer(row, viewerId) {
     likes: row.likes,
     liked: Boolean(row.liked),
     own: row.author_id === viewerId,
+    ...(row.round_id ? { round: {
+      id: row.round_id,
+      title: row.round_title,
+      startsAt: row.starts_at,
+      venue: row.venue,
+      state: row.state,
+      upcoming: roundIsUpcoming(row, now),
+      openSpots: openSpots(row, now),
+      isHost: roundHash === row.round_owner_hash,
+      myStatus: row.round_request_status,
+    } } : {}),
     ...(row.kind === 'photo' ? { mediaUrl: `/api/community/posts/${row.id}/image` } : {}),
   }
 }
 
-async function readPost(db, id, viewerId) {
-  const row = await first(db, `${postDetails} WHERE p.id = ? AND ${canView('p.author_id')}`, viewerId, id, viewerId, viewerId)
-  return postForViewer(row, viewerId)
+async function readPost(db, id, viewerId, roundHash = null, now = new Date().toISOString()) {
+  const row = await first(db, `${postDetails} WHERE p.id = ? AND ${canView('p.author_id')}`, viewerId, roundHash, id, viewerId, viewerId)
+  return postForViewer(row, viewerId, roundHash, now)
 }
 
-async function feed(db, url, viewer) {
+async function feed(db, url, viewer, roundHash, now) {
   const filters = url.searchParams.getAll('sport')
   if (filters.length > 24) throw new ApiError(400, 'Wähle höchstens 24 Sportarten für den Feed.')
   const sports = [...new Set(filters.map(sportId))]
   const matchSport = sports.length > 0 ? `AND p.sport IN (${sports.map(() => '?').join(',')})` : ''
   const id = viewer?.id ?? null
   const rows = await all(db, `${postDetails} WHERE ${canView('p.author_id')} ${matchSport}
-    ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, id, id, id, ...sports)
-  return { posts: rows.map((row) => postForViewer(row, id)), viewer }
+    ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, id, roundHash, id, id, ...sports)
+  return { posts: rows.map((row) => postForViewer(row, id, roundHash, now)), viewer }
 }
 
-async function publicProfile(db, id, viewerId) {
+async function publicProfile(db, id, viewerId, roundHash, now) {
   const member = await first(db, `SELECT p.id, p.name, p.account_id FROM community_profiles p
     WHERE p.id = ? AND ${canView('p.id')}`, id, viewerId, viewerId)
   if (!member) throw missing()
   const [rows, showcase] = await Promise.all([
-    all(db, `${postDetails} WHERE p.author_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, viewerId, id),
+    all(db, `${postDetails} WHERE p.author_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, viewerId, roundHash, id),
     visibleTrophyIds(db, member.account_id),
   ])
-  return { profile: { id: member.id, name: member.name, showcase }, posts: rows.map(row => postForViewer(row, viewerId)) }
+  return { profile: { id: member.id, name: member.name, showcase }, posts: rows.map(row => postForViewer(row, viewerId, roundHash, now)) }
+}
+
+async function shareRound(db, request, url, id, now) {
+  verifyOrigin(request, url)
+  const { hash } = await session(request, url)
+  const round = hash && await first(db, `SELECT r.state, r.starts_at, p.id AS post_id
+    FROM pilot_rounds r JOIN pilot_groups g ON g.id = r.group_id
+    LEFT JOIN community_posts p ON p.round_id = r.id
+    WHERE r.id = ? AND g.owner_hash = ?`, id, hash)
+  if (!round) throw missing()
+  if (round.post_id) return { postId: round.post_id }
+  const inactive = () => new ApiError(409, 'Du kannst nur bevorstehende Runden im Feed teilen.')
+  if (!roundIsUpcoming(round, now)) throw inactive()
+
+  const { column, key } = await profileIdentity(request, url, db)
+  // Recheck ownership and the schedule when writing, in case the round changed.
+  const shareable = `FROM pilot_rounds r JOIN pilot_groups g ON g.id = r.group_id
+    WHERE r.id = ? AND g.owner_hash = ? AND r.state = 'scheduled' AND r.starts_at > ?`
+  await db.batch([
+    stmt(db, `INSERT INTO community_profiles (id, ${column}, name)
+      SELECT ?, ?, g.host_name ${shareable} ON CONFLICT (${column}) DO NOTHING`,
+    crypto.randomUUID(), key, id, hash, now),
+    stmt(db, `INSERT INTO community_posts (id, author_id, sport, kind, text, created_at, round_id)
+      SELECT ?, (SELECT id FROM community_profiles WHERE ${column} = ?), g.sport, 'invitation', g.title, ?, r.id
+      ${shareable} ON CONFLICT (round_id) DO NOTHING`,
+    crypto.randomUUID(), key, now, id, hash, now),
+  ])
+  const post = await first(db, 'SELECT id FROM community_posts WHERE round_id = ?', id)
+  if (!post) throw inactive()
+  return { postId: post.id }
 }
 
 async function addPost(db, viewerId, fields, now) {
@@ -265,12 +312,17 @@ export async function handleCommunity(request, url, path, db, now) {
     return saveProfile(request, url, db, await body(request, url))
   }
 
+  if (method === 'POST' && path.length === 3 && resource === 'rounds' && uuid.test(id) && action === 'share') {
+    return json(await shareRound(db, request, url, id, now))
+  }
+
   const viewer = await signedProfile(request, url, db)
   const viewerId = viewer?.id ?? null
   if (method === 'GET') {
+    const { hash } = await session(request, url)
     if (path.length === 1 && resource === 'profile') return json({ viewer })
-    if (path.length === 2 && resource === 'profiles' && uuid.test(id)) return json(await publicProfile(db, id, viewerId))
-    if (path.length === 1 && resource === 'feed') return json(await feed(db, url, viewer))
+    if (path.length === 2 && resource === 'profiles' && uuid.test(id)) return json(await publicProfile(db, id, viewerId, hash, now))
+    if (path.length === 1 && resource === 'feed') return json(await feed(db, url, viewer, hash, now))
     if (path.length === 1 && resource === 'messages') return json(await messages(db, url, viewer))
     if (path.length === 1 && resource === 'blocks') {
       const blocked = viewerId ? await all(db, `SELECT p.id, p.name FROM community_blocks b
@@ -278,7 +330,7 @@ export async function handleCommunity(request, url, path, db, now) {
         ORDER BY p.name, p.id`, viewerId) : []
       return json({ blocked })
     }
-    if (postRoute && path.length === 2) return json({ post: await readPost(db, id, viewerId), viewer })
+    if (postRoute && path.length === 2) return json({ post: await readPost(db, id, viewerId, hash, now), viewer })
     if (postRoute && path.length === 3 && action === 'image') return postImage(db, id, viewerId)
     throw missing()
   }

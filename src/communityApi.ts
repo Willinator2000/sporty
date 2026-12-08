@@ -1,3 +1,12 @@
+import type { Participation, Round } from '../pilot/src/data'
+
+export type SharedRound = Pick<Round, 'id' | 'startsAt' | 'venue' | 'openSpots' | 'state'> & {
+  title: string
+  upcoming: boolean
+  isHost: boolean
+  myStatus: Participation['status'] | null
+}
+
 export type CommunityViewer = { id: string; name: string }
 export type CommunityProfilePage = {
   profile: CommunityViewer & { showcase: string[] }
@@ -21,12 +30,17 @@ export type SharedPost = {
   liked: boolean
   own: boolean
   mediaUrl?: string
+  round?: SharedRound
 }
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   body?: Record<string, unknown>
   signal?: AbortSignal
+}
+
+export class CommunityError extends Error {
+  constructor(message: string, public readonly status: number) { super(message) }
 }
 
 export async function communityRequest<T>(path: string, { method = 'GET', body, signal }: RequestOptions = {}): Promise<T> {
@@ -39,7 +53,7 @@ export async function communityRequest<T>(path: string, { method = 'GET', body, 
   })
   const payload = await response.json().catch(() => undefined)
   if (!response.ok || !payload) {
-    throw new Error(typeof payload?.error === 'string' ? payload.error : 'Die Community ist gerade nicht erreichbar.')
+    throw new CommunityError(typeof payload?.error === 'string' ? payload.error : 'Die Community ist gerade nicht erreichbar.', response.status)
   }
   return payload as T
 }
