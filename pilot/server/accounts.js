@@ -171,7 +171,8 @@ async function finishSignIn(request, env, url, provider, settings) {
 export async function handleAccount(request, env) {
   const url = new URL(request.url)
   const method = request.method
-  const sameOrigin = url.protocol === 'https:' && url.origin === env.SPORTY_AUTH_ORIGIN
+  const sameOrigin = url.protocol === 'https:' &&
+    (url.origin === env.SPORTY_AUTH_ORIGIN || url.origin === env.SPORTY_AUTH_CUSTOM_ORIGIN)
   const googleSettings = sameOrigin ? providerSettings('google', env) : null
   const appleSettings = sameOrigin ? providerSettings('apple', env) : null
 

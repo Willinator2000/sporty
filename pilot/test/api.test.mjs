@@ -115,12 +115,14 @@ function updateRequest(actor, roundPath, requestId, action) {
 }
 
 test('real provider tokens establish isolated Sporty accounts and sign-out revokes the session', async (t) => {
+  const customOrigin = 'https://app.sporty.test'
   const providerKeys = await generateKeyPair('RS256', { extractable: true })
   const appleClient = await generateKeyPair('ES256', { extractable: true })
   const jwk = { ...await exportJWK(providerKeys.publicKey), alg: 'RS256', kid: 'provider-key', use: 'sig' }
   const env = {
     DB: testDatabase(t),
     SPORTY_AUTH_ORIGIN: origin,
+    SPORTY_AUTH_CUSTOM_ORIGIN: customOrigin,
     GOOGLE_CLIENT_ID: 'sporty-google-client',
     GOOGLE_CLIENT_SECRET: 'test-secret',
     APPLE_SERVICES_ID: 'test.sporty.web',
@@ -140,8 +142,8 @@ test('real provider tokens establish isolated Sporty accounts and sign-out revok
     assert.ok(attempt)
     assert.equal(redeemed.has(code), false)
     redeemed.add(code)
-    const { provider, authorization, otherNonce } = attempt
-    const expectedRedirect = origin + path + '/' + provider + '/callback'
+    const { provider, authorization, otherNonce, siteOrigin } = attempt
+    const expectedRedirect = siteOrigin + path + '/' + provider + '/callback'
     assert.equal(fields.get('redirect_uri'), expectedRedirect)
     assert.equal(fields.get('client_id'), authorization.searchParams.get('client_id'))
     let issuer
@@ -175,14 +177,14 @@ test('real provider tokens establish isolated Sporty accounts and sign-out revok
   })
 
   function request(route, options = {}) {
-    const { method = 'GET', cookies = [], initiator = origin } = options
+    const { method = 'GET', cookies = [], siteOrigin = origin, initiator = siteOrigin } = options
     const headers = { Cookie: cookies.map((value) => value.split(';', 1)[0]).join('; ') }
     if (method === 'POST') headers.Origin = initiator
-    return handleAccount(new Request(origin + path + route, { headers, method }), env)
+    return handleAccount(new Request(siteOrigin + path + route, { headers, method }), env)
   }
 
-  async function begin(provider, otherNonce = false) {
-    const start = await request('/' + provider + '/start', { method: 'POST' })
+  async function begin(provider, otherNonce = false, siteOrigin = origin) {
+    const start = await request('/' + provider + '/start', { method: 'POST', siteOrigin })
     assert.equal(start.status, 200)
     const authorization = new URL((await start.json()).url)
     const cookies = start.headers.getSetCookie()
@@ -192,20 +194,20 @@ test('real provider tokens establish isolated Sporty accounts and sign-out revok
     assert.equal(authorization.searchParams.get('scope'), provider === 'google' ? 'openid' : null)
     assert.equal(authorization.origin, provider === 'google' ? 'https://accounts.google.com' : 'https://appleid.apple.com')
     const code = crypto.randomUUID()
-    requests.set(code, { provider, authorization, otherNonce })
+    requests.set(code, { provider, authorization, otherNonce, siteOrigin })
     const callback = '/' + provider + '/callback?' + new URLSearchParams({ code, state: authorization.searchParams.get('state') })
     return { callback, cookies }
   }
 
-  async function complete(provider) {
-    const { callback, cookies } = await begin(provider)
-    const response = await request(callback, { cookies })
+  async function complete(provider, siteOrigin = origin) {
+    const { callback, cookies } = await begin(provider, false, siteOrigin)
+    const response = await request(callback, { cookies, siteOrigin })
     assert.equal(response.status, 303)
     assert.equal(response.headers.get('Location'), '/?anmeldung=ok')
     const accountCookies = response.headers.getSetCookie().filter((entry) => entry.startsWith('__Host-sporty_account='))
     assert.equal(accountCookies.length, 1)
     assert.match(accountCookies[0], /SameSite=Lax; Secure; HttpOnly$/)
-    const status = await request('', { cookies: accountCookies })
+    const status = await request('', { cookies: accountCookies, siteOrigin })
     assert.match(status.headers.get('Cache-Control'), /no-store/)
     const { account } = await status.json()
     assert.equal(account.provider, provider)
@@ -214,6 +216,8 @@ test('real provider tokens establish isolated Sporty accounts and sign-out revok
 
   assert.deepEqual(await (await request('')).json(), { providers: { apple: true, google: true }, account: null })
   assert.equal((await request('/google/start', { method: 'POST', initiator: 'https://other.test' })).status, 403)
+  assert.equal((await request('/google/start', { method: 'POST', siteOrigin: customOrigin, initiator: origin })).status, 403)
+  assert.equal((await request('/google/start', { method: 'POST', siteOrigin: 'https://unrelated.test' })).status, 403)
   const badNonce = await begin('google', true)
   const noCookie = await request(badNonce.callback)
   assert.equal(noCookie.headers.get('Location'), '/?anmeldung=expired')
@@ -223,7 +227,9 @@ test('real provider tokens establish isolated Sporty accounts and sign-out revok
 
   const firstGoogle = await complete('google')
   const secondGoogle = await complete('google')
+  const customGoogle = await complete('google', customOrigin)
   assert.equal(firstGoogle.id, secondGoogle.id)
+  assert.equal(firstGoogle.id, customGoogle.id)
   assert.notEqual(firstGoogle.cookies[0], secondGoogle.cookies[0])
   const apple = await complete('apple')
   assert.notEqual(firstGoogle.id, apple.id)
