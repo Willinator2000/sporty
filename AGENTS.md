@@ -15,3 +15,12 @@ Veröffentliche jede fertiggestellte und erfolgreich getestete Änderung an der 
 - Pushe den Funktionsbranch `codex/sporty-functional` zu GitHub und prüfe den Workflow `Verify Sporty`. Aktualisiere einen passenden Pull Request gegen den Standardbranch `main` oder erstelle bei Bedarf einen neuen. Enthält der Funktionsbranch bereits größere Änderungen, führe kleine Änderungen für einen eigenständigen Merge bei Bedarf auf einem separaten, von `main` ausgehenden Branch.
 - Kleine Änderungen nach erfolgreichen GitHub-Checks in `main` mergen. Bei größeren Designänderungen zuerst die Handy-Vorschau zeigen und die Freigabe für den GitHub-Merge abwarten. Die oben beschriebene Veröffentlichung auf Sites ist unabhängig vom GitHub-Merge.
 - Bestätige im Abschluss, was auf GitHub angekommen ist, und verlinke den Pull Request, falls vorhanden.
+
+## Zusammenarbeit mit anderen KI-Agenten
+
+Gemini übernimmt vorrangig Web-Frontend und visuelle Iterationen. Claude prüft
+Entwürfe und Code und liefert bei Bedarf eigene Korrekturen. Codex integriert,
+testet und veröffentlicht nach den Regeln oben. Für Schreibaufträge an externe
+Agenten getrennte Arbeitskopien aus dem aktuellen Commit verwenden. Der
+[Ablauf mit Startbefehlen und erstem Auftrag](docs/ai-collaboration.md) beschreibt
+die Übergabe, die Figma-Referenz und die Überprüfung der Änderungen.
