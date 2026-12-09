@@ -454,6 +454,7 @@ function AchievementReview({ submissions, onDecision }: {
 
 type ProfileProps = {
   accountPanel?: ReactNode
+  onCookieSettings?: () => void
   showAccountOnEntry?: boolean
   shared?: boolean
   accountId?: string
@@ -487,7 +488,7 @@ const profileSections = [
   { value: 'settings', label: 'Einstellungen', Icon: Settings2 },
 ] as const
 
-export function Profile({ sports, focusSport, city, primary, defaultSport, settings, levels, onSettings, onChooseSports, onPrimary, onDefault, onLevel, onAdmin, onGuide, onMessage, onReset, accountPanel, showAccountOnEntry, shared = false, accountId }: ProfileProps) {
+export function Profile({ sports, focusSport, city, primary, defaultSport, settings, levels, onSettings, onChooseSports, onPrimary, onDefault, onLevel, onAdmin, onGuide, onMessage, onReset, accountPanel, onCookieSettings, showAccountOnEntry, shared = false, accountId }: ProfileProps) {
   const [profile, setProfile] = useState(() => {
     const fallback = { ...initialProfile, city: city ?? initialProfile.city }
     return { ...fallback, ...readLocal(profileKey, fallback) }
@@ -789,6 +790,7 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
           <button type="button" onClick={() => setVisibility(!visibility)} aria-expanded={visibility}><Eye size={17} /><span>Profilsichtbarkeit</span><ChevronRight size={17} /></button>
           {visibility && <div className="sp-profile-visibility"><p>{shared ? 'Diese Einstellungen gelten auf diesem Gerät. Im öffentlichen Profil erscheinen dein Anzeigename, deine veröffentlichten Beiträge und die ausgewählten Trophäen.' : 'Name, Nutzername und gewählte Sportarten sind im Demo-Profil sichtbar. Die übrigen Angaben lassen sich einzeln ausblenden.'}</p>{visibilityOptions.filter(([key]) => !shared || key !== 'showBadges').map(([key, label]) => <label key={key}>{profile[key] ? <Eye size={15} /> : <EyeOff size={15} />}<span>{label}</span><input type="checkbox" role="switch" checked={profile[key]} onChange={event => setProfile({ ...profile, [key]: event.target.checked })} /></label>)}</div>}
           <button type="button" onClick={onMessage}><MessageCircle size={17} /><span>Nachrichten</span><ChevronRight size={17} /></button>
+          {onCookieSettings && <button type="button" onClick={onCookieSettings}><Settings2 size={17} aria-hidden="true" /><span>Cookie-Einstellungen</span><ChevronRight size={17} aria-hidden="true" /></button>}
           <button type="button" onClick={onGuide}><CircleHelp size={17} /><span>Kurzanleitung</span><ChevronRight size={17} /></button>
           {!shared && <button type="button" onClick={onAdmin}><Terminal size={17} /><span>Admin-Terminal</span><ChevronRight size={17} /></button>}
           <button type="button" onClick={onReset}><Settings2 size={17} /><span>{shared ? 'Geräteeinstellungen zurücksetzen' : 'Demo neu starten'}</span><ChevronRight size={17} /></button>

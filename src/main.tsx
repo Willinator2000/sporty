@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import {
-  ArrowLeft, CalendarDays, Check, ChevronDown, ChevronRight, CircleHelp,
+  ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, CircleHelp,
   Clapperboard, Compass, Flag, Globe, House, Layers, MapPin, MessageCircle,
   Plus, Send, Shield, ShoppingBag, SquarePlus, Trophy, UserRound, Users, X,
 } from 'lucide-react'
@@ -9,6 +9,8 @@ import { AccountOptions, AccountPanel, useSportyAccount, type SportyAccount } fr
 import { roundsOverviewHash } from '../pilot/src/data'
 import { SportyMark, sportyIconUrl } from './Brand'
 import { Matches, resetCommunityAttachments, SportFeed, SportReminders, type ComposerMode } from './Community'
+import { CookieDialog } from './CookieDialog'
+import { readCookieChoice, saveCookieChoice, type CookieChoice } from './cookiePreferences'
 import { Discover, type ExploreSection } from './Discover'
 import { placesHash, readPlacesView } from './placesReturn'
 import { AdminTerminal, Profile, PublicProfilePage, baseLab, type LabSettings } from './Profile'
@@ -26,6 +28,7 @@ import './styles.css'
 import './app-shell.css'
 import './sport-personalization.css'
 import './desktop.css'
+import './welcome.css'
 
 type Tab = 'home' | 'training' | 'matches' | 'discover' | 'profile' | 'more'
 type Step = 'welcome' | 'interests' | 'location' | 'contacts' | 'guide'
@@ -128,11 +131,39 @@ function Welcome({ proceed, auth }: { proceed: () => void; auth: SportyAccount }
   </div>
 }
 
-function Onboarding({ state, auth, onChange, onComplete }: {
+function SportyWelcome({ auth, proceed, onCookies }: {
+  auth: SportyAccount
+  proceed: () => void
+  onCookies: () => void
+}) {
+  const [showAccount, setShowAccount] = useState(Boolean(auth.outcome))
+  return <main className="sporty-welcome" aria-labelledby="sporty-welcome-title">
+    <div className="sporty-welcome-content">
+      <div className="sporty-welcome-brand"><Wordmark size={49} /></div>
+      <h1 id="sporty-welcome-title">Dein Sport.<br /><span>Deine Leute.</span></h1>
+      <p>Teile, was du spielst. Finde Menschen, die deinen Sport lieben.</p>
+      <div className="sporty-welcome-actions">
+        <button className="btn primary" type="button" onClick={proceed}>Sporty öffnen <ArrowRight size={19} aria-hidden="true" /></button>
+        {auth.enabled && <button className="btn plain" type="button" aria-expanded={showAccount}
+          aria-controls="welcome-account" onClick={() => setShowAccount(!showAccount)}>
+          Anmelden oder registrieren
+        </button>}
+        {auth.enabled && <div id="welcome-account" hidden={!showAccount}><AccountOptions auth={auth} /></div>}
+      </div>
+    </div>
+    <footer className="sporty-welcome-footer">
+      {publicRoundsPath && <a href={publicRoundsPath}>Spielrunden</a>}
+      <button type="button" onClick={onCookies}>Cookie-Einstellungen</button>
+    </footer>
+  </main>
+}
+
+function Onboarding({ state, auth, onChange, onComplete, onCookies }: {
   state: SportyState
   auth: SportyAccount
   onChange: (state: Partial<SportyState>) => void
   onComplete: () => void
+  onCookies: () => void
 }) {
   const [step, setStep] = useState<Step>('welcome')
   const [manual, setManual] = useState(false)
@@ -184,7 +215,8 @@ function Onboarding({ state, auth, onChange, onComplete }: {
   }
 
   if (step === 'welcome') {
-    return <Welcome auth={auth} proceed={() => setStep('interests')} />
+    const proceed = () => setStep('interests')
+    return sharedApp ? <SportyWelcome auth={auth} proceed={proceed} onCookies={onCookies} /> : <Welcome auth={auth} proceed={proceed} />
   }
 
   function changeStep(next: Step) {
@@ -445,6 +477,8 @@ function PublicProfileEntry({ id }: { id: string }) {
 
 function App() {
   const [state, setState] = useState(readState)
+  const [cookieChoice, setCookieChoice] = useState(() => sharedApp ? readCookieChoice() : null)
+  const [cookieSettings, setCookieSettings] = useState(false)
   const auth = useSportyAccount(Boolean(publicRoundsPath))
   const openRounds = sharedApp && location.hash === roundsOverviewHash
   const openPlaces = sharedApp && location.hash === placesHash
@@ -563,11 +597,23 @@ function App() {
     window.scrollTo(0, 0)
   }
 
-  if (!state.complete) return <Onboarding state={state} auth={auth} onChange={patch} onComplete={() => {
-    patch({ complete: true })
-    if (openPlaces) switchSport(placeScope, 'discover')
-    else switchSport(openRounds ? roundScope : state.sports.length === 1 ? state.sports[0] : null, openRounds ? 'matches' : 'home')
-  }} />
+  function chooseCookies(choice: CookieChoice) {
+    saveCookieChoice(choice)
+    setCookieChoice(choice)
+    setCookieSettings(false)
+  }
+
+  const cookieDialog = sharedApp && (!cookieChoice || cookieSettings) &&
+    <CookieDialog current={cookieChoice} onChoose={chooseCookies} onClose={() => setCookieSettings(false)} />
+
+  if (!state.complete) return <>
+    <Onboarding state={state} auth={auth} onChange={patch} onCookies={() => setCookieSettings(true)} onComplete={() => {
+      patch({ complete: true })
+      if (openPlaces) switchSport(placeScope, 'discover')
+      else switchSport(openRounds ? roundScope : state.sports.length === 1 ? state.sports[0] : null, openRounds ? 'matches' : 'home')
+    }} />
+    {cookieDialog}
+  </>
 
   const selectedSports = state.primary && state.sports.includes(state.primary)
     ? [state.primary, ...state.sports.filter((item) => item !== state.primary)] : state.sports
@@ -706,6 +752,7 @@ function App() {
         {tab === 'profile' && <Profile shared={sharedApp} showAccountOnEntry={Boolean(auth.outcome)} accountId={auth.session?.account?.id} sports={state.sports} focusSport={sport} city={state.city} primary={state.primary} defaultSport={state.defaultSport} settings={state.lab} levels={state.levels}
           onChooseSports={() => setModal('catalog')} onPrimary={(primary) => patch({ primary })} onDefault={(defaultSport) => patch({ defaultSport })}
           onLevel={(item, level) => patch({ levels: { ...state.levels, [item]: level } })} onSettings={(lab) => patch({ lab })}
+          onCookieSettings={sharedApp ? () => setCookieSettings(true) : undefined}
           onAdmin={() => setModal('admin')} onGuide={() => setModal('guide')} onMessage={() => message('')} onReset={() => setModal('reset')}
           accountPanel={auth.enabled && <>
             <AccountPanel auth={auth} />
@@ -743,6 +790,7 @@ function App() {
       </aside>}
     </div>
 
+    {cookieDialog}
     {!sharedApp && <SportReminders />}
     {modal === 'sports' && <ModalPanel title="Sport wechseln" className={sharedApp ? 'sport-switch-dialog' : ''} returnFocus={sportTrigger} onClose={() => setModal(null)}>
       <SportSelector state={state} current={sport} onSelect={switchSport} onManage={() => setModal('sport-catalog')} />

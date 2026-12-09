@@ -10,6 +10,7 @@ import {
   CommunityError, communityFeedPath, communityProfilePath, communityRequest, encodeCommunityImage, saveCommunityProfile, validCommunityImage,
   type CommunityViewer, type SharedPost, type SharedPostKind, type SharedRound,
 } from './communityApi'
+import { readSavedFeedPreference, saveFeedPreference } from './cookiePreferences'
 import { describeSport, isFeaturedSport, type FeaturedSport, type Sport } from './sports'
 import { getSportPresentation } from './sportPersonalization'
 import './community.css'
@@ -791,7 +792,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
   const [posts, setPosts] = useState<SharedPost[]>([])
   const [viewer, setViewer] = useState<CommunityViewer | null>(null)
   const [saved, setSaved] = useLocal<string[]>('sporty:shared-saved-posts-v1', [])
-  const [savedOnly, setSavedOnly] = useState(false)
+  const [savedOnly, setSavedOnly] = useState(readSavedFeedPreference)
   const [olderSaved, setOlderSaved] = useState<SharedPost[]>([])
   const [postId, setPostId] = useState(linkedPostId)
   const [optionsPost, setOptionsPost] = useState<SharedPost | null>(null)
@@ -814,7 +815,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
   const revision = useRef(0)
   const feedSports = sports?.length ? sports : [sport]
   const feedPath = communityFeedPath(feedSports)
-  const savedIds = savedOnly ? saved.filter(id => !posts.some(post => post.id === id)).join(',') : ''
+  const savedIds = savedOnly && !postId ? saved.filter(id => !posts.some(post => post.id === id)).join(',') : ''
 
   useEffect(() => {
     let flight: AbortController | undefined
@@ -917,6 +918,11 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     setViewer(profile)
   }
 
+  function chooseFilter(saved: boolean) {
+    setSavedOnly(saved)
+    saveFeedPreference(saved)
+  }
+
   async function publish(draft: PostDraft) {
     if (draft.kind === 'video') throw new Error('Wähle einen Textbeitrag oder ein Foto.')
     const kind: SharedPostKind = draft.kind
@@ -990,10 +996,11 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     }
   }
 
-  const visible = savedOnly
+  const visible = postId ? posts.filter(post => post.id === postId)
+    : savedOnly
     ? [...posts, ...olderSaved.filter(post => !posts.some(item => item.id === post.id))]
       .filter(post => saved.includes(post.id) && (sports || post.sport === sport))
-    : postId ? posts.filter(post => post.id === postId) : posts.filter(post => feedSports.includes(post.sport))
+    : posts.filter(post => feedSports.includes(post.sport))
   const savedLoading = Boolean(savedIds && savedLoaded !== savedIds)
   const savedFailed = savedOnly && Boolean(savedIds) && !savedLoading && savedError
   const emptySport = feedSports.length === 1 ? feedSports[0] : null
@@ -1009,8 +1016,8 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
       <h2 className="sr-only" id={'community-timeline-' + sport}>{feedTitle}</h2>
       {!postId && <div className="community-feed-filters">
         <div className="community-feed-segments" role="group" aria-label="Feed-Filter">
-          <button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)}>Neu</button>
-          <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(true)}><Bookmark size={15} aria-hidden="true" /> Gespeichert</button>
+          <button type="button" aria-pressed={!savedOnly} onClick={() => chooseFilter(false)}>Neu</button>
+          <button type="button" aria-pressed={savedOnly} onClick={() => chooseFilter(true)}><Bookmark size={15} aria-hidden="true" /> Gespeichert</button>
         </div>
         <button type="button" className="community-icon-button community-shared-refresh"
           aria-label="Feed aktualisieren" title="Feed aktualisieren" disabled={refreshing} aria-busy={refreshing} onClick={refreshFeed}>
@@ -1032,10 +1039,10 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
       <span className="sr-only" role="status">{refreshing ? 'Feed wird aktualisiert …' : hasNewPosts && !savedOnly ? 'Neue Beiträge verfügbar.' : ''}</span>
       {ready && !loadError && !savedFailed && !savedLoading && !visible.length && <section className="community-shared-empty">
         <div className="community-empty-copy">
-          <h3>{savedOnly ? 'Noch nichts gespeichert' : postId ? 'Beitrag nicht verfügbar' : 'Noch keine Beiträge'}</h3>
-          {savedOnly ? <>
+          <h3>{postId ? 'Beitrag nicht verfügbar' : savedOnly ? 'Noch nichts gespeichert' : 'Noch keine Beiträge'}</h3>
+          {savedOnly && !postId ? <>
             <p>Markiere Beiträge mit dem Lesezeichen, um sie hier wiederzufinden.</p>
-            <button className="community-text-button" type="button" onClick={() => setSavedOnly(false)}>Zu den Beiträgen</button>
+            <button className="community-text-button" type="button" onClick={() => chooseFilter(false)}>Zu den Beiträgen</button>
           </> : !postId && <>
             <p>{emptyAction.hint}</p>
             {onCompose && <button type="button" className="community-primary" onClick={() => onCompose(emptyAction.mode)}>{emptyAction.label}</button>}
