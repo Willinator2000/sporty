@@ -18,6 +18,7 @@ import { SharedMatch, hasConnection as sharedMatchAvailable } from './SharedMatc
 import { SportCatalog } from './SportCatalog'
 import { SportWorld } from './SportWorld'
 import { Training } from './Training'
+import { sportyStateKey, watchSportyTheme } from './sportyTheme'
 import { getSportWorld, type WorldAction } from './sportWorlds'
 import { coreSportLevels, getSportPresentation, sportRank } from './sportPersonalization'
 import { describeSport, isFeaturedSport, type Sport } from './sports'
@@ -30,7 +31,6 @@ type Tab = 'home' | 'training' | 'matches' | 'discover' | 'profile' | 'more'
 type Step = 'welcome' | 'interests' | 'location' | 'contacts' | 'guide'
 type Modal = 'sports' | 'sport-catalog' | 'catalog' | 'inbox' | 'guide' | 'admin' | 'reset' | 'level' | null
 
-const STORAGE_KEY = 'sporty.app.v1'
 const publicRoundsPath = import.meta.env.VITE_SPORTY_ROUNDS_PATH as string | undefined
 const sharedApp = Boolean(publicRoundsPath)
 const people = [
@@ -74,7 +74,7 @@ const initial: SportyState = {
 
 function readState(): SportyState {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+    const saved = JSON.parse(localStorage.getItem(sportyStateKey) || 'null')
     if (!saved) return initial
     const { lab: savedLab, provider: _demoProvider, ...preferences } = saved
     const { theme, icon } = savedLab ?? {}
@@ -433,23 +433,9 @@ function Inbox({ state, target, onTarget, onChange }: {
   </div>
 }
 
-function useAppTheme(setting: LabSettings['theme']) {
-  useEffect(() => {
-    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
-    const apply = () => {
-      const theme = setting === 'system' ? (scheme.matches ? 'dark' : 'light') : setting
-      document.documentElement.dataset.theme = theme
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#151413' : '#f7f6f3')
-    }
-    apply()
-    scheme.addEventListener('change', apply)
-    return () => scheme.removeEventListener('change', apply)
-  }, [setting])
-}
-
 function PublicProfileEntry({ id }: { id: string }) {
   const [savedTheme] = useState(() => readState().lab.theme)
-  useAppTheme(savedTheme)
+  useEffect(() => watchSportyTheme(savedTheme), [savedTheme])
   return <PublicProfilePage id={id} />
 }
 
@@ -479,7 +465,7 @@ function App() {
   const scrollHeader = useScrollHeader(sharedApp && state.complete)
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch { /* Allows the demo to run without browser storage. */ }
+    try { localStorage.setItem(sportyStateKey, JSON.stringify(state)) } catch { /* Allows the demo to run without browser storage. */ }
   }, [state])
 
   useEffect(() => {
@@ -489,7 +475,7 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [sport])
 
-  useAppTheme(state.lab.theme)
+  useEffect(() => watchSportyTheme(state.lab.theme), [state.lab.theme, sport, state.complete])
 
   useEffect(() => {
     document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute('href', sportyIconUrl(state.lab.icon))

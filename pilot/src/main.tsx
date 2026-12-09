@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { venues, type Venue } from '../../src/discoveryData'
+import { SportyMark } from '../../src/Brand'
+import { readSportyTheme, watchSportyTheme } from '../../src/sportyTheme'
 import { placesHash } from '../../src/placesReturn'
 import {
-  CalendarDays, ChevronDown, Clock3, Copy, Download, MapPin, Smartphone, Users, X,
+  ArrowLeft, CalendarDays, ChevronDown, Clock3, Copy, Download, MapPin, Smartphone, Users, X,
 } from 'lucide-react'
 import {
   api, berlinInput, costLabel, dateLabel, downloadCalendar, errorMessage, googleCalendar,
@@ -18,6 +20,15 @@ const navigationParams = new URLSearchParams(location.search)
 const cameFromRounds = navigationParams.get('von') === 'runden'
 const roundsScope = navigationParams.get('rundensport')
 const returnToRounds = '/app' + (roundsScope ? '?' + new URLSearchParams({ rundensport: roundsScope }) : '') + roundsOverviewHash
+const fromPlaces = navigationParams.get('quelle') === 'sportstaetten'
+const returnToApp = fromPlaces ? '/app' + placesHash : cameFromRounds ? returnToRounds : '/app'
+const roundContext = navigationParams.get('sport')
+document.documentElement.dataset.sport = (cameFromRounds ? roundsScope : roundContext) || 'all'
+watchSportyTheme(readSportyTheme())
+
+function roundNavigation(href: string) {
+  return cameFromRounds ? withRoundsReturn(href, roundsScope) : href
+}
 
 type InstallEvent = Event & {
   prompt: () => Promise<void>
@@ -79,10 +90,11 @@ function Shell({ children }: { children: ReactNode }) {
     <a className="skip-link" href="#hauptinhalt">Zum Inhalt</a>
     <header className="masthead">
       <div className="wrap header-inner">
-        <a className="brand" href="/" aria-label="Sporty Startseite"><img src="/app-icon-192.png?v=4" width="36" height="36" alt="" /><span>Sporty<span className="brand-dot">.</span></span></a>
+        <a className="brand round-chrome" href={returnToApp} aria-label="Sporty-App"><SportyMark size={30} /><span>sporty<span className="brand-dot">.</span></span></a>
         <nav className="header-links" aria-label="Hauptnavigation">
-          <a className="header-dashboard" href={cameFromRounds ? returnToRounds : '/mitspielen#meine-runden'}>Meine Runden</a>
-          <InstallHelp />
+          {(cameFromRounds || fromPlaces) ? <a className="header-dashboard round-chrome" href={returnToApp}>
+            <ArrowLeft size={17} aria-hidden="true" />{fromPlaces ? 'Sportstätten' : 'Runden'}
+          </a> : <><a className="header-dashboard round-chrome" href="/mitspielen#meine-runden">Meine Runden</a><InstallHelp /></>}
         </nav>
       </div>
     </header>
@@ -143,7 +155,7 @@ function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: 
       const data = group ? round : { ...round, title: value('title') || title, hostName: value('hostName'), sport }
       const result = await api<{ roundId: string }>(group ? '/groups/' + encodeURIComponent(group.id) + '/rounds' : '/groups', { method: 'POST', data })
       const href = roundHref(result.roundId)
-      window.location.assign(cameFromRounds ? withRoundsReturn(href, roundsScope) : href)
+      window.location.assign(roundNavigation(href))
     } catch (reason) {
       setError(errorMessage(reason))
       setBusy(false)
@@ -204,7 +216,7 @@ function MyRounds() {
     {error && <><Alert>{error}</Alert><button className="button secondary" onClick={() => void refresh()}>Erneut versuchen</button></>}
     {data && !data.groups.length && !data.requests.length && <p className="muted empty-copy">Hier erscheinen deine erstellten Runden und deine Anfragen. Starte eine eigene Runde oder öffne einen Einladungslink.</p>}
     {Boolean(data?.groups.length) && <div className="dashboard-list">
-      {data?.groups.map(group => <a className="list-link" key={group.id} href={groupHref(group.id)}>
+      {data?.groups.map(group => <a className="list-link" key={group.id} href={roundNavigation(groupHref(group.id))}>
         <div><strong>{group.title}</strong><span>{sportName[group.sport]} · Gastgeber</span></div>
       </a>)}
     </div>}
@@ -228,7 +240,6 @@ function Home() {
     if (window.location.hash === '#meine-runden') document.getElementById('meine-runden')?.scrollIntoView()
   }, [])
   return <>
-    {selectedVenue && navigationParams.get('quelle') === 'sportstaetten' && <BackLink href={'/app' + placesHash}>Zurück zu den Sportstätten</BackLink>}
     <div className="home-grid">
       <section className="card create-card" id="runde-erstellen" aria-labelledby="runde-erstellen-titel">
         <h1 id="runde-erstellen-titel">Runde erstellen</h1>
@@ -241,7 +252,7 @@ function Home() {
 }
 
 function RoundListItem({ round, previous = false }: { round: Round; previous?: boolean }) {
-  return <a className="round-list-item" href={roundHref(round.id)}>
+  return <a className="round-list-item" href={roundNavigation(roundHref(round.id))}>
     <span className="date-chip" aria-hidden="true"><CalendarDays size={21} /></span>
     <div className="round-list-text"><strong>{dateLabel(round.startsAt)}</strong><span>{timeLabel(round.startsAt)} · {round.venue}</span></div>
     {round.state === 'cancelled' ? <Badge tone="negative">Abgesagt</Badge>
@@ -401,7 +412,7 @@ function RoundPage({ id }: { id: string }) {
   return <div className="internal">
     <div className="round-links">
       {cameFromRounds && <BackLink href={returnToRounds}>Zur Rundenübersicht</BackLink>}
-      <BackLink href={groupHref(group.id)}>Zur Gruppe</BackLink>
+      <BackLink href={roundNavigation(groupHref(group.id))}>Zur Gruppe</BackLink>
     </div>
     <header className="page-intro round-intro">
       <p className="location">{sportName[group.sport]} · Berlin</p>
@@ -419,7 +430,7 @@ function RoundPage({ id }: { id: string }) {
         onRequest={name => void action('/requests', 'POST', { name })}
         onDecision={(requestId, decision) => void requestAction(requestId, decision)}>
         {isHost ? <>
-          <a className="button secondary" href={cameFromRounds ? withRoundsReturn(nextDateHref, roundsScope) : nextDateHref}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
+          <a className="button secondary" href={roundNavigation(nextDateHref)}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
           {upcoming && <div className="cancel-row">
             {confirmCancel ? <><p className="muted">Sagst du die Runde ab, sehen alle Teilnehmer den aktualisierten Status.</p>
               <div className="row-actions">
@@ -439,7 +450,7 @@ function RoundPage({ id }: { id: string }) {
     <section className="card next-card">
       <div className="section-icon"><Clock3 size={22} aria-hidden="true" /></div>
       <div><h2>Beim nächsten Mal</h2><p className="muted">{nextRound ? 'Spiel mit derselben Gruppe weiter.' : 'Neue Termine findest du auf der Gruppenseite.'}</p>
-        {nextRound ? <RoundListItem round={nextRound} /> : <a className="text-link" href={groupHref(group.id)}>Gruppe ansehen</a>}</div>
+        {nextRound ? <RoundListItem round={nextRound} /> : <a className="text-link" href={roundNavigation(groupHref(group.id))}>Gruppe ansehen</a>}</div>
     </section>
   </div>
 }

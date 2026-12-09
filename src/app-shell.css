@@ -1,39 +1,10 @@
+@import './shared-app-theme.css';
+
 .app.app--shared {
-  --canvas: #faf9f6;
-  --surface: #fff;
-  --ink: #141619;
-  --muted: #56595f;
-  --line: #deddd9;
-  --subtle: #f0efec;
-  --accent: #24292c;
-  --accent-ink: #fff;
-  --green: var(--accent);
-  --radius: 14px;
   --feed-gutter: 1rem;
   --shell-width: 42rem;
   --header-height: calc(3.125rem + env(safe-area-inset-top, 0px));
-  --glass-shadow: 0 12px 32px rgb(15 20 29 / 14%), inset 0 1px rgb(255 255 255 / 90%);
-  --glass-tint: #252a2d;
-  background: var(--canvas);
 }
-
-.app.app--shared[data-sport='tennis'] { --canvas: #fbf8f3; --accent: #a74427; --glass-tint: #ac553b; }
-.app.app--shared[data-sport='bjj'] { --canvas: #f4f6fa; --accent: #325578; --glass-tint: #396891; }
-
-:root[data-theme='dark'] .app.app--shared {
-  --canvas: #151617;
-  --surface: #1d1e20;
-  --ink: #f4f3ef;
-  --muted: #b6b5b0;
-  --line: #37393c;
-  --subtle: #27292b;
-  --accent: #f4f3ef;
-  --accent-ink: #171819;
-  --glass-shadow: 0 12px 32px rgb(0 0 0 / 35%), inset 0 1px rgb(255 255 255 / 13%);
-  --glass-tint: #e4e6ed;
-}
-:root[data-theme='dark'] .app.app--shared[data-sport='tennis'] { --glass-tint: #f0ad92; }
-:root[data-theme='dark'] .app.app--shared[data-sport='bjj'] { --glass-tint: #a1c9f0; }
 
 .app.app--shared .topbar {
   background: transparent;

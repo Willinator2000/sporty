@@ -1,0 +1,35 @@
+:is(.app.app--shared, :root[data-rounds]) {
+  --canvas: #faf9f6;
+  --surface: #fff;
+  --ink: #141619;
+  --muted: #56595f;
+  --line: #deddd9;
+  --subtle: #f0efec;
+  --accent: #24292c;
+  --accent-ink: #fff;
+  --green: var(--accent);
+  --radius: 14px;
+  --glass-shadow: 0 12px 32px rgb(15 20 29 / 14%), inset 0 1px rgb(255 255 255 / 90%);
+  --glass-tint: #252a2d;
+  background: var(--canvas);
+  color-scheme: light;
+}
+
+:is(.app.app--shared, :root[data-rounds])[data-sport='tennis'] { --canvas: #fbf8f3; --accent: #a74427; --glass-tint: #ac553b; }
+:is(.app.app--shared, :root[data-rounds])[data-sport='bjj'] { --canvas: #f4f6fa; --accent: #325578; --glass-tint: #396891; }
+
+:is(:root[data-theme='dark'] .app.app--shared, :root[data-theme='dark'][data-rounds]) {
+  color-scheme: dark;
+  --canvas: #151617;
+  --surface: #1d1e20;
+  --ink: #f4f3ef;
+  --muted: #b6b5b0;
+  --line: #37393c;
+  --subtle: #27292b;
+  --accent: #f4f3ef;
+  --accent-ink: #171819;
+  --glass-shadow: 0 12px 32px rgb(0 0 0 / 35%), inset 0 1px rgb(255 255 255 / 13%);
+  --glass-tint: #e4e6ed;
+}
+:is(:root[data-theme='dark'] .app.app--shared, :root[data-theme='dark'][data-rounds])[data-sport='tennis'] { --glass-tint: #f0ad92; }
+:is(:root[data-theme='dark'] .app.app--shared, :root[data-theme='dark'][data-rounds])[data-sport='bjj'] { --glass-tint: #a1c9f0; }
