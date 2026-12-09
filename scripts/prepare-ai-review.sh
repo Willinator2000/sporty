@@ -27,12 +27,9 @@ case "$parent/" in
 esac
 mkdir "$destination"
 
-for agent in gemini claude; do
-  checkout="$destination/$agent"
-  git clone --quiet --single-branch --no-tags --no-local --branch "$branch" "$repo" "$checkout"
-  git -C "$checkout" remote remove origin
-  git -C "$checkout" switch --quiet -c "ai/$agent-$task"
-done
+checkout="$destination/gemini"
+git clone --quiet --single-branch --no-tags --no-local --branch "$branch" "$repo" "$checkout"
+git -C "$checkout" remote remove origin
+git -C "$checkout" switch --quiet -c "ai/gemini-$task"
 
-printf 'Base: %s\nGemini: %s/gemini\nClaude: %s/claude\n' \
-  "$(git -C "$destination/gemini" rev-parse HEAD)" "$destination" "$destination"
+printf 'Base: %s\nGemini: %s\n' "$(git -C "$checkout" rev-parse HEAD)" "$checkout"

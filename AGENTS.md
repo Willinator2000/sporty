@@ -21,9 +21,9 @@ Veröffentliche jede fertiggestellte und erfolgreich getestete Änderung an der 
 
 ## Zusammenarbeit mit anderen KI-Agenten
 
-Gemini übernimmt vorrangig Web-Frontend und visuelle Iterationen. Claude prüft
-Entwürfe und Code und liefert bei Bedarf eigene Korrekturen. Codex integriert,
-testet und veröffentlicht nach den Regeln oben. Für Schreibaufträge an externe
-Agenten getrennte Arbeitskopien aus dem aktuellen Commit verwenden. Der
-[Ablauf mit Startbefehlen und erstem Auftrag](docs/ai-collaboration.md) beschreibt
-die Übergabe, die Figma-Referenz und die Überprüfung der Änderungen.
+Gemini in Antigravity entwirft Figma-Ansichten, mobiles Web-UI und Animationen
+in einer eigenen Arbeitskopie unter `ai/gemini-*`. Gemini prüft seine Änderungen
+lokal bei 360 und 390 Pixeln jeweils in Hell und Dunkel.
+Codex übernimmt Integration, Tests, GitHub und Veröffentlichung nach den Regeln
+oben sowie Backend, Infrastruktur und die native iOS-App. Der
+[Ablauf für Gemini und Codex](docs/ai-collaboration.md) beschreibt die Übergabe.

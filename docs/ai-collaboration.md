@@ -1,12 +1,12 @@
-# Mit Gemini, Claude und Codex an Sporty arbeiten
+# Mit Gemini und Codex an Sporty arbeiten
 
 | Aufgabe | Zuständig | Ergebnis |
 | --- | --- | --- |
-| Frontend und Bewegung | Gemini in Antigravity | Ein überprüfbarer Diff im eigenen Checkout, plus mobile Vorher-nachher-Ansicht. |
-| Designkritik und gezielte Korrekturen | Claude Code | Erst unabhängige Rückmeldung. Korrekturen auf der eigenen Kopie des Kandidaten, mit einem zweiten Diff. |
-| Integration, Tests und Veröffentlichung | Codex | Geprüfter Commit und Pull Request nach dem Projektablauf in `AGENTS.md`. |
+| Figma, mobiles Web-UI, Animationen und Sportwelten | Gemini in Antigravity | Kleiner Frontend-Diff mit lokalen Browser-Checks bei 360 und 390 Pixeln, jeweils in Hell und Dunkel. |
+| Integration, Tests, GitHub und Veröffentlichung | Codex | Geprüfter Commit, Pull Request und Live-Prüfung nach dem Projektablauf in `AGENTS.md`. |
+| Backend, Supabase, Drizzle, Cloudflare, INWX und natives iOS | Codex | Integration im Funktionscheckout und gezielte Prüfung der betroffenen Systeme. |
 
-## Getrennte Arbeitskopien
+## Gemini-Arbeitskopie
 
 Im Funktionscheckout:
 
@@ -14,59 +14,34 @@ Im Funktionscheckout:
 ./scripts/prepare-ai-review.sh rounds-activity "$(pwd)/../ai-review/rounds-activity"
 ```
 
-Der Befehl erzeugt je eine Kopie des aktuellen Commits mit einem eigenen Branch.
-Lokale ungespeicherte Dateien, Produktions-Secrets und GitHub-Remotes werden
-nicht übernommen. Beide Kopien sind für die jeweiligen Agenten schreibbar.
-Die Arbeitskopien verwenden normale Agentenfreigaben. Der Ablauf verlangt keine
-GitHub-App-Berechtigung für Gemini oder Claude und keinen Zugriff auf die
-Live-Datenbank. Beide starten ohne Push-Ziel.
+Der Befehl erzeugt aus dem aktuellen Commit eine lokale Kopie auf dem Branch
+`ai/gemini-rounds-activity`. Die Kopie hat kein Push-Ziel. Lokale ungespeicherte
+Dateien aus dem Funktionscheckout werden nicht übernommen.
 
-In der Gemini-Desktop-App ein Antigravity-Projekt mit der Gemini-Kopie als
-Ordner öffnen und den Berechtigungsmodus Default wählen. Alternativ startet
-`agy --sandbox --mode accept-edits` nach der CLI-Anmeldung in der Gemini-Kopie.
-In der Claude-Kopie startet `claude --permission-mode acceptEdits` nach
-der Anmeldung in Claude Code. Bei jedem Auftrag zuerst den beschreibbaren
-Dateibereich festlegen.
-Befehle, die veröffentlichen, extern hochladen oder außerhalb der Arbeitskopie
-schreiben, gehören nicht zum Agentenauftrag.
+Öffne den ausgegebenen Gemini-Ordner in Antigravity. Alternativ startet
+`agy --sandbox --mode accept-edits` nach der CLI-Anmeldung in diesem Ordner.
+Lege für jeden Auftrag die zu bearbeitenden Dateien und die zu prüfenden
+Bedienabläufe fest.
 
-## Erster Pilot für das Web-Frontend
+## Übergabe und Integration
 
-**Gemini → Implementierung.** Überarbeite die mobile Rundenübersicht.
-Mache offene Gastgeberanfragen und Rückmeldungen für Gäste direkt erfassbar.
-Bearbeite nur `src/RoundsOverview.tsx` und `src/rounds-overview.css`. Erhalte die bestehende API und
-die Trennung von Gastgeber- und Gaststatus. Zeige leere, wartende und
-bestätigte Zustände. Prüfe bei 360 und 390 Pixeln, mit Tastatur und bei
-reduzierter Bewegung. Gib einen Diff mit konkreten Änderungen zurück.
+Gemini übergibt den Pfad zur Arbeitskopie, den Basis-Commit, die betroffenen
+Dateien und die Ergebnisse der Browser-Checks. Bei sichtbaren Änderungen
+gehört eine Handy-Ansicht dazu. Erwähne offene Darstellungs- oder
+Bedienungsfehler und sonstige lokale Änderungen, damit Codex den richtigen
+Diff übernehmen kann.
 
-**Claude → Review und Korrekturen.** Prüfe zuerst die Hierarchie und den
-Rückweg zur passenden Runde. Suche auch nach irreführenden Statusanzeigen,
-unzugänglichen Bedienelementen und abgeschnittenen deutschen Labels.
-Codex legt dir den geprüften Gemini-Kandidaten vor. Ändere konkrete Fehler nur
-in deiner Kopie. Gib an, welche Korrekturen dein Diff enthält und wie sie
-überprüft wurden.
+Codex gleicht den Diff mit dem Funktionsbranch ab und prüft das Verhalten im
+integrierten Build. Nach `npm run check` und `npm run test:pilot` folgen
+GitHub und das Live-Deployment gemäß `AGENTS.md`. Die native App in
+`ios/Sporty` hat eigene SwiftUI-Views.
 
-**Codex → Integration.** Prüfe beide Diffs getrennt und übernimm geeignete
-Änderungen in den Funktionsbranch. Nutze eine lokale Sitzung mit Testdaten für
-die Rundenabläufe. Führe die Tests aus und zeige bei einer großen Designänderung
-die Handy-Vorschau vor dem GitHub-Merge. Sites-Deployments folgen `AGENTS.md`.
-Die iOS-App hat eigene SwiftUI-Views. Web-Patches gelten nicht automatisch für iOS.
+## Figma und Bewegungsdetails
 
-## Figma und Videos
+Nutze die [gemeinsame Sporty-Datei](https://www.figma.com/design/tQ5WSt6mYFLZWakvC2Dsm6).
+Verweise für jeden Auftrag auf den konkreten Frame und verwende die
+bestehenden Sporty-Komponenten und CSS-Tokens.
 
-Lege eine private Sporty-Design-Datei in einem für Sporty geeigneten
-Figma-Plan an. Für den Pilot reichen die Komponenten für Buttons, Navigation,
-Rundenkarten und Status sowie der eine mobile Ablauf. Ein Community-Template
-kann als Ausgangspunkt dienen, wenn seine Nutzungsbedingungen zum Projekt
-passen. Nutze die bestehende Formensprache, die CSS-Tokens und für iOS die
-nativen SwiftUI-Steuerelemente. Verweise im Auftrag auf den konkreten Figma-Frame.
-Wenn ein Client Zugriff auf Figma benötigt, nutze den offiziellen Remote-MCP
-unter `https://mcp.figma.com/mcp` und beschränke die Freigabe auf das benötigte
-Projekt beziehungsweise die Datei.
-
-Für Bewegungsfragen bekommt Gemini in der Gemini-App einen kurzen Clip
-aus einer lokalen Demo ohne private Nachrichten oder echte Nutzerdaten.
-Auftrag: Nenne Zeitmarke, beobachtete Reibung, Auswirkung und überprüfbare Änderung.
-Bei schnellen Übergängen prüft Codex zusätzlich einzelne Frames.
-Zeitmarken und Figma-Frame gehen anschließend als Kontext in den Schreibauftrag
-in Antigravity.
+Für Übergänge und Animationen kann Gemini einen kurzen Clip aus einer lokalen
+Demo mit Testdaten auswerten. Halte Zeitmarke, beobachtetes Verhalten und die
+gewünschte Änderung in der Übergabe fest.
