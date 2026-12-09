@@ -51,6 +51,12 @@ export function createWorker(assets) {
     async fetch(request, env) {
       const url = new URL(request.url)
       const { pathname } = url
+      if (env.SPORTY_AUTH_CUSTOM_ORIGIN && url.hostname === 'www.' + new URL(env.SPORTY_AUTH_CUSTOM_ORIGIN).hostname) {
+        const canonical = new URL(env.SPORTY_AUTH_CUSTOM_ORIGIN)
+        canonical.pathname = pathname
+        canonical.search = url.search
+        return new Response(null, { status: 308, headers: { Location: canonical.href } })
+      }
       if (pathname === '/api/account' || pathname.startsWith('/api/account/')) {
         return responseWithHeaders(await handleAccount(request, env))
       }
@@ -62,7 +68,8 @@ export function createWorker(assets) {
       const isRead = request.method === 'GET' || request.method === 'HEAD'
       if (!isRead) return responseWithHeaders(new Response('Methode nicht erlaubt.', { status: 405, headers: { Allow: 'GET, HEAD' } }))
 
-      const isPublicLanding = pathname === '/' && url.origin === env.SPORTY_AUTH_CUSTOM_ORIGIN
+      const previewProtected = Boolean(env.SPORTY_AUTH_CUSTOM_ORIGIN)
+      const isPublicLanding = pathname === '/' && previewProtected
       if (isPublicLanding && communityEntryParams.some((param) => url.searchParams.has(param))) {
         return responseWithHeaders(new Response(null, {
           status: 302,
@@ -73,7 +80,7 @@ export function createWorker(assets) {
         return responseWithHeaders(staticAsset(assets['/coming-soon/index.html'], request, false))
       }
       const developerEntry = /^\/app\/?$/.test(pathname)
-        || (url.origin === env.SPORTY_AUTH_CUSTOM_ORIGIN && ['/index.html', '/community/index.html'].includes(pathname))
+        || (previewProtected && ['/index.html', '/community/index.html'].includes(pathname))
       if (developerEntry && !await hasPreviewAccess(request, env, url.origin)) {
         return responseWithHeaders(previewAccessRedirect(url.search))
       }

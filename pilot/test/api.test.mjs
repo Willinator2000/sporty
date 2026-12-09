@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
@@ -24,7 +25,9 @@ test('public landing preserves the Sporty app, OAuth returns and shared routes',
   const get = (path, site = customOrigin) => worker.fetch(new Request(site + path), env)
 
   assert.equal(await (await get('/?utm_source=linkedin')).text(), 'Coming soon')
-  assert.equal(await (await get('/', origin)).text(), 'Sporty community')
+  assert.equal(await (await get('/', origin)).text(), 'Coming soon')
+  assert.equal((await get('/index.html', origin)).status, 303)
+  assert.equal((await get('/community/index.html', origin)).status, 303)
   assert.equal((await get('/app')).headers.get('Location'), '/dev-access?next=%2Fapp')
   for (const search of ['?anmeldung=ok', '?post=123', '?profil=user', '?rundensport=tennis']) {
     const response = await get('/' + search)
@@ -33,9 +36,21 @@ test('public landing preserves the Sporty app, OAuth returns and shared routes',
   }
   assert.equal(await (await get('/r/example')).text(), 'Sporty rounds')
   assert.equal(await (await get('/mitspielen')).text(), 'Sporty rounds')
+  const www = await get('/app?post=123', 'https://www.sporty-app.de')
+  assert.equal(www.status, 308)
+  assert.equal(www.headers.get('Location'), 'https://sporty-app.de/app?post=123')
 })
 
-test('developer preview requires a password and a valid host-bound session', async () => {
+test('developer preview requires a fresh authenticator code and a valid host-bound session', async (t) => {
+  const now = 1796776000000
+  t.mock.method(Date, 'now', () => now)
+  const codeAt = (offset = 0) => {
+    const input = Buffer.alloc(8)
+    input.writeBigUInt64BE(BigInt(Math.floor(now / 30000) + offset))
+    const hash = createHmac('sha1', '12345678901234567890').update(input).digest()
+    const value = (hash.readUInt32BE(hash.at(-1) & 15) & 0x7fffffff) % 1_000_000
+    return String(value).padStart(6, '0')
+  }
   const customOrigin = 'https://sporty-app.de'
   const html = 'Sporty community'
   const worker = createWorker({
@@ -43,14 +58,15 @@ test('developer preview requires a password and a valid host-bound session', asy
   })
   const env = {
     SPORTY_AUTH_CUSTOM_ORIGIN: customOrigin,
-    SPORTY_DEV_PASSWORD: 'preview-test-password',
+    DB: testDatabase(t),
+    SPORTY_DEV_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
     SPORTY_DEV_ACCESS_KEY: 'test-only-worker-signing-key',
   }
   const get = (path, cookie = '', site = customOrigin, config = env) =>
     worker.fetch(new Request(site + path, { headers: { Cookie: cookie } }), config)
-  const login = (password, refererOrigin = customOrigin) => worker.fetch(new Request(customOrigin + '/dev-access', {
+  const login = (code, refererOrigin = customOrigin) => worker.fetch(new Request(customOrigin + '/dev-access', {
     method: 'POST', headers: { Origin: refererOrigin },
-    body: new URLSearchParams({ password, next: '/app?post=123' }),
+    body: new URLSearchParams({ code, next: '/app?post=123' }),
   }), env)
 
   const locked = await get('/app?post=123')
@@ -62,12 +78,17 @@ test('developer preview requires a password and a valid host-bound session', asy
   for (const query of ['//example.com', '/app?x="<svg>']) {
     const form = await get('/dev-access?' + new URLSearchParams({ next: query }))
     const page = await form.text()
-    assert.match(page, /type="password"/)
-    assert.doesNotMatch(page, /example\.com|<svg>|preview-test-password/)
+    assert.match(page, /autocomplete="one-time-code"/)
+    assert.doesNotMatch(page, /example\.com|<svg>|GEZDGNBV|type="password"/)
   }
   assert.equal((await login('wrong')).status, 401)
-  assert.equal((await login(env.SPORTY_DEV_PASSWORD, origin)).status, 403)
-  const unlocked = await login(env.SPORTY_DEV_PASSWORD)
+  assert.equal((await login(codeAt(-2))).status, 401)
+  assert.equal((await login(codeAt(), origin)).status, 403)
+  const unlocked = await login(codeAt())
+  assert.equal((await login(codeAt())).status, 401)
+  assert.equal((await login(codeAt(1))).status, 303)
+  for (let attempt = 0; attempt < 4; attempt++) await login(codeAt(-2))
+  assert.equal((await login(codeAt(1))).status, 429)
   assert.equal(unlocked.status, 303)
   assert.equal(unlocked.headers.get('Location'), '/app?post=123')
   const session = unlocked.headers.get('Set-Cookie')
@@ -78,7 +99,7 @@ test('developer preview requires a password and a valid host-bound session', asy
   assert.equal(allowed.headers.get('Cache-Control'), 'private, no-store')
   assert.equal((await get('/app', cookie, origin)).status, 303)
   assert.equal((await get('/app', cookie + 'a')).status, 303)
-  assert.equal((await get('/app', cookie, customOrigin, { ...env, SPORTY_DEV_PASSWORD: 'rotated' })).status, 303)
+  assert.equal((await get('/app', cookie, customOrigin, { ...env, SPORTY_DEV_TOTP_SECRET: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' })).status, 303)
 })
 
 function testDatabase(t) {

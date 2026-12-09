@@ -1,5 +1,7 @@
 const cookieName = '__Host-sporty-preview'
 const duration = 12 * 60 * 60
+const attemptWindow = 5 * 60
+const base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const encoder = new TextEncoder()
 const noStore = { 'Cache-Control': 'private, no-store' }
 
@@ -12,7 +14,62 @@ const sign = async (key, message) => new Uint8Array(
 )
 
 const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-const sessionMessage = (origin, expires, env) => ['preview', origin, expires, env.SPORTY_DEV_PASSWORD].join('\0')
+const sessionMessage = (origin, expires, env) => ['preview', origin, expires, env.SPORTY_DEV_TOTP_SECRET].join('\0')
+
+function decodeSecret(value) {
+  if (!/^[A-Z2-7]{32}$/.test(value ?? '')) return null
+  const secret = new Uint8Array(20)
+  let buffer = 0
+  let bits = 0
+  let index = 0
+  for (const digit of value) {
+    buffer = (buffer << 5) | base32.indexOf(digit)
+    bits += 5
+    if (bits >= 8) secret[index++] = (buffer >> (bits -= 8)) & 255
+  }
+  return secret
+}
+
+async function matchStep(secret, code, now) {
+  const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign'])
+  const current = Math.floor(now / 30)
+  const steps = [current, current - 1, current + 1]
+  const matches = await Promise.all(steps.map(async (step) => {
+    const message = new DataView(new ArrayBuffer(8))
+    message.setBigUint64(0, BigInt(step))
+    const result = await crypto.subtle.sign('HMAC', key, message)
+    const offset = new Uint8Array(result).at(-1) & 15
+    const expected = (new DataView(result).getUint32(offset) & 0x7fffffff) % 1_000_000
+    return expected === Number(code) ? step : null
+  }))
+  return matches.find(step => step !== null) ?? null
+}
+
+async function takeAttempt(db, bucket, scope, limit) {
+  const result = await db.prepare(`INSERT INTO preview_login_attempts (bucket, scope, count)
+    VALUES (?, ?, 1)
+    ON CONFLICT (bucket, scope) DO UPDATE SET count = count + 1 WHERE count < ?`)
+    .bind(bucket, scope, limit).run()
+  return Boolean(result.meta?.changes)
+}
+
+async function allowedAttempt(db, key, request, now) {
+  const bucket = Math.floor(now / attemptWindow)
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
+  const scope = toHex(await sign(key, 'preview-client:' + ip))
+  if (!await takeAttempt(db, bucket, scope, 8)) return false
+  if (!await takeAttempt(db, bucket, 'global', 40)) return false
+  await db.prepare('DELETE FROM preview_login_attempts WHERE bucket < ?').bind(bucket).run()
+  return true
+}
+
+async function useStep(db, key, secret, step) {
+  const scope = toHex(await sign(key, 'preview-totp:' + secret))
+  const result = await db.prepare(`INSERT INTO preview_totp_usage (scope, step) VALUES (?, ?)
+    ON CONFLICT (scope) DO UPDATE SET step = excluded.step WHERE excluded.step > preview_totp_usage.step`)
+    .bind(scope, step).run()
+  return Boolean(result.meta?.changes)
+}
 
 function redirect(location, cookie) {
   const headers = new Headers({ ...noStore, Location: location })
@@ -30,7 +87,10 @@ function escapeAttribute(value) {
   })[character])
 }
 
-function passwordPage(next, error = false) {
+function authenticatorPage(next, status = 200) {
+  const error = status === 429 ? 'Too many attempts. Wait a few minutes and try again.'
+    : status === 401 ? 'Use a fresh code from your authenticator app.' : ''
+
   return new Response(`<!doctype html>
 <html lang="en">
 <head>
@@ -49,9 +109,9 @@ function passwordPage(next, error = false) {
       <h1 id="access-title">Developer access</h1>
       <form method="post" action="/dev-access">
         <input type="hidden" name="next" value="${escapeAttribute(next)}">
-        <label for="password">Preview password</label>
-        <input type="password" id="password" name="password" autocomplete="current-password" maxlength="256" required${error ? ' aria-invalid="true" aria-describedby="password-error"' : ''}>
-        ${error ? '<p class="access-error" id="password-error" role="alert">That password didn’t match. Try again.</p>' : ''}
+        <label for="code">Authenticator code</label>
+        <input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required${error ? ' aria-invalid="true" aria-describedby="code-error"' : ''}>
+        ${error ? `<p class="access-error" id="code-error" role="alert">${error}</p>` : ''}
         <button type="submit" class="developer">Open preview</button>
       </form>
       <a class="access-back" href="/">Back to Sporty</a>
@@ -59,13 +119,13 @@ function passwordPage(next, error = false) {
   </main>
 </body>
 </html>`, {
-    status: error ? 401 : 200,
+    status,
     headers: { ...noStore, 'Content-Type': 'text/html; charset=utf-8' },
   })
 }
 
 export async function hasPreviewAccess(request, env, origin) {
-  if (!env.SPORTY_DEV_ACCESS_KEY || !env.SPORTY_DEV_PASSWORD) return false
+  if (!env.SPORTY_DEV_ACCESS_KEY || !decodeSecret(env.SPORTY_DEV_TOTP_SECRET) || !env.DB) return false
   const prefix = cookieName + '='
   const value = request.headers.get('Cookie')?.split(';').map((part) => part.trim())
     .find((part) => part.startsWith(prefix))?.slice(prefix.length)
@@ -85,10 +145,10 @@ export async function handlePreviewAccess(request, env, url) {
   if (method !== 'GET' && method !== 'POST') {
     return new Response(null, { status: 405, headers: { ...noStore, Allow: 'GET, POST' } })
   }
-  if (!env.SPORTY_DEV_ACCESS_KEY || !env.SPORTY_DEV_PASSWORD) {
+  if (!env.SPORTY_DEV_ACCESS_KEY || !decodeSecret(env.SPORTY_DEV_TOTP_SECRET) || !env.DB) {
     return new Response('Developer access is temporarily unavailable.', { status: 503, headers: noStore })
   }
-  if (method === 'GET') return passwordPage(safeNext(url.searchParams.get('next')))
+  if (method === 'GET') return authenticatorPage(safeNext(url.searchParams.get('next')))
   if (request.headers.get('Origin') !== url.origin) {
     return new Response(null, { status: 403, headers: noStore })
   }
@@ -96,18 +156,39 @@ export async function handlePreviewAccess(request, env, url) {
   if (formType !== 'application/x-www-form-urlencoded') {
     return new Response(null, { status: 415, headers: noStore })
   }
-  const data = await request.text()
-  if (data.length > 4096) return new Response(null, { status: 413, headers: noStore })
-  const form = new URLSearchParams(data)
+  const reader = request.body?.getReader()
+  const decoder = new TextDecoder()
+  let data = ''
+  let size = 0
+  if (reader) {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > 4096) {
+        await reader.cancel()
+        return new Response(null, { status: 413, headers: noStore })
+      }
+      data += decoder.decode(value, { stream: true })
+    }
+  }
+  const form = new URLSearchParams(data + decoder.decode())
   const next = safeNext(form.get('next'))
-  const password = form.get('password')
-  if (!password || password.length > 256) return passwordPage(next, true)
+  const code = form.get('code') ?? ''
+  if (!/^\d{6}$/.test(code)) return authenticatorPage(next, 401)
+  const now = Math.floor(Date.now() / 1000)
   const key = await keyFor(env)
-  const expected = await sign(key, 'password:' + env.SPORTY_DEV_PASSWORD)
-  const accepted = await crypto.subtle.verify('HMAC', key, expected, encoder.encode('password:' + password))
-  if (!accepted) return passwordPage(next, true)
+  try {
+    if (!await allowedAttempt(env.DB, key, request, now)) return authenticatorPage(next, 429)
+    const step = await matchStep(decodeSecret(env.SPORTY_DEV_TOTP_SECRET), code, now)
+    if (step === null || !await useStep(env.DB, key, env.SPORTY_DEV_TOTP_SECRET, step)) {
+      return authenticatorPage(next, 401)
+    }
+  } catch {
+    return new Response('Developer access is temporarily unavailable.', { status: 503, headers: noStore })
+  }
 
-  const expires = Math.floor(Date.now() / 1000) + duration
+  const expires = now + duration
   const signature = await sign(key, sessionMessage(url.origin, expires, env))
   const cookie = cookieName + '=' + expires + '.' + toHex(signature) +
     '; Path=/; Max-Age=' + duration + '; Secure; HttpOnly; SameSite=Lax'

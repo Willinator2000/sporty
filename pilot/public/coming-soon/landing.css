@@ -145,7 +145,7 @@ h1 {
   margin-block-start: 1.6rem;
 }
 
-.access-panel input[type="password"] {
+.access-panel input[name="code"] {
   inline-size: 100%;
   min-block-size: 3rem;
   padding: 0.6rem 0.85rem;
@@ -172,7 +172,7 @@ h1 {
   color: var(--soft);
 }
 
-:where(.access-back, .access-panel input[type="password"]):focus-visible {
+:where(.access-back, .access-panel input[name="code"]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
