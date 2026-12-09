@@ -1,0 +1,56 @@
+name: Verify Sporty iOS
+
+on:
+  push:
+    branches: [main, codex/sporty-functional]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sporty-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Sporty for Simulator
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/Sporty.xcodeproj -scheme Sporty \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sporty-build" CODE_SIGNING_ALLOWED=NO build
+      - name: Launch Sporty on an iPhone simulator
+        run: |
+          set -euo pipefail
+          sporty_simulator=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          ios = sorted(
+              (key for key in runtimes if ".iOS-" in key),
+              key=lambda key: tuple(map(int, key.rsplit(".iOS-", 1)[1].split("-"))),
+              reverse=True,
+          )
+          print(next(d["udid"] for key in ios for d in runtimes[key] if d["name"].startswith("iPhone")))
+          ')
+          xcrun simctl boot "$sporty_simulator"
+          xcrun simctl bootstatus "$sporty_simulator" -b
+          xcrun simctl status_bar "$sporty_simulator" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+          xcrun simctl install "$sporty_simulator" "$RUNNER_TEMP/sporty-build/Build/Products/Debug-iphonesimulator/Sporty.app"
+          xcrun simctl launch "$sporty_simulator" de.sporty-app.ios
+          sleep 4
+          mkdir -p "$RUNNER_TEMP/sporty-preview"
+          xcrun simctl io "$sporty_simulator" screenshot "$RUNNER_TEMP/sporty-preview/Sporty-iPhone.png"
+      - name: Upload iPhone preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: sporty-ios-preview
+          path: ${{ runner.temp }}/sporty-preview/Sporty-iPhone.png
+          if-no-files-found: error
