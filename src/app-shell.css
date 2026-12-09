@@ -137,14 +137,6 @@
   transition: transform 260ms var(--glass-ease), background-color 200ms ease;
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .app.app--shared .glass-navigation {
-    background: color-mix(in srgb, var(--surface) 88%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(145%);
-    backdrop-filter: blur(18px) saturate(145%);
-  }
-}
-
 .app.app--shared .glass-navigation .nav-link {
   min-height: var(--glass-item-height);
   min-width: 0;
@@ -182,6 +174,55 @@
 .app.app--shared .glass-navigation .nav-link:active { transform: scale(.965); }
 .app.app--shared .glass-navigation .nav-link[data-tab='sport']:active { background-color: var(--subtle); }
 .app.app--shared .glass-navigation .nav-link:focus-visible { z-index: 1; }
+
+@media (width < 60rem) {
+  html:has(.app--shared) {
+    --bottom-nav-safe-area: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --bottom-nav-clearance: calc(6.25rem + var(--bottom-nav-safe-area));
+    scroll-padding-bottom: var(--bottom-nav-clearance);
+  }
+
+  .app--shared .app-layout { padding-bottom: var(--bottom-nav-clearance); }
+
+  .app.app--shared .glass-navigation {
+    --nav-opacity: 92%;
+    bottom: max(.75rem, calc(.4rem + var(--bottom-nav-safe-area)));
+    z-index: 12;
+    isolation: isolate;
+    contain: layout style;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    touch-action: manipulation;
+    border-color: color-mix(in srgb, var(--ink) 11%, var(--line));
+    box-shadow: var(--glass-shadow), 0 2px 8px rgb(15 20 29 / 8%);
+  }
+
+  :root[data-theme='dark'] .app.app--shared .glass-navigation { --nav-opacity: 94%; }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .app.app--shared .glass-navigation {
+      background: color-mix(in srgb, var(--surface) var(--nav-opacity), transparent);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      backdrop-filter: blur(22px) saturate(145%);
+    }
+  }
+
+  .app.app--shared .glass-navigation .nav-link {
+    z-index: 1;
+    padding-inline: .06rem;
+    font-size: clamp(.6875rem, 3.02vw, .73rem);
+  }
+  .app.app--shared .glass-navigation .nav-link:not([aria-current='page'], [aria-expanded='true'], [data-tab='sport']) {
+    color: color-mix(in srgb, var(--ink) 74%, var(--surface));
+  }
+  .app.app--shared .glass-navigation .nav-link[aria-current='page'] { font-weight: 700; }
+  :root[data-theme='dark'] .app.app--shared .glass-navigation .nav-link[data-tab='sport'] { color: var(--glass-tint); }
+  .app.app--shared .glass-navigation .nav-link:focus-visible {
+    z-index: 2;
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .glass-selection { transition: none; }
