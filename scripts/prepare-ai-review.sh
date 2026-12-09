@@ -29,7 +29,7 @@ mkdir "$destination"
 
 for agent in gemini claude; do
   checkout="$destination/$agent"
-  git clone --quiet --single-branch --no-tags --no-hardlinks --branch "$branch" "$repo" "$checkout"
+  git clone --quiet --single-branch --no-tags --no-local --branch "$branch" "$repo" "$checkout"
   git -C "$checkout" remote remove origin
   git -C "$checkout" switch --quiet -c "ai/$agent-$task"
 done

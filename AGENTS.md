@@ -1,5 +1,8 @@
 # Sporty
 
+Arbeitskopien auf Branches unter `ai/` dienen der lokalen Bearbeitung und Prüfung.
+GitHub-Push und Sites-Veröffentlichung führt Codex aus dem Funktionscheckout aus.
+
 ## Änderungen veröffentlichen
 
 Veröffentliche jede fertiggestellte und erfolgreich getestete Änderung an der Sporty-App direkt im selben Codex-Auftrag auf der bestehenden öffentlichen Seite. Das gilt auch für größere Designänderungen. Der Nutzer kann für einen einzelnen Auftrag ausdrücklich eine Vorschau vor der Veröffentlichung, eine separate Freigabe oder rein lokale Änderungen verlangen. Die installierte iPhone-Web-App lädt den veröffentlichten Stand von derselben Adresse.
