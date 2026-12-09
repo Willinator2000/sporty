@@ -21,9 +21,12 @@ Die Arbeitskopien verwenden normale Agentenfreigaben. Der Ablauf verlangt keine
 GitHub-App-Berechtigung für Gemini oder Claude und keinen Zugriff auf die
 Live-Datenbank. Beide starten ohne Push-Ziel.
 
-In der Gemini-Kopie startet `agy --sandbox --mode accept-edits`; in der
-Claude-Kopie startet `claude --permission-mode acceptEdits` nach erfolgter
-Anmeldung. Bei jedem Auftrag zuerst den beschreibbaren Dateibereich festlegen.
+In der Gemini-Desktop-App ein Antigravity-Projekt mit der Gemini-Kopie als
+Ordner öffnen und den Berechtigungsmodus Default wählen. Alternativ startet
+`agy --sandbox --mode accept-edits` nach der CLI-Anmeldung in der Gemini-Kopie.
+In der Claude-Kopie startet `claude --permission-mode acceptEdits` nach
+der Anmeldung in Claude Code. Bei jedem Auftrag zuerst den beschreibbaren
+Dateibereich festlegen.
 Befehle, die veröffentlichen, extern hochladen oder außerhalb der Arbeitskopie
 schreiben, gehören nicht zum Agentenauftrag.
 
@@ -31,8 +34,7 @@ schreiben, gehören nicht zum Agentenauftrag.
 
 **Gemini → Implementierung.** Überarbeite die mobile Rundenübersicht.
 Mache offene Gastgeberanfragen und Rückmeldungen für Gäste direkt erfassbar.
-Bearbeite nur `src/RoundsOverview.tsx` und die dazugehörigen UI-Regeln in
-`src/app-shell.css` oder `src/desktop.css`. Erhalte die bestehende API und
+Bearbeite nur `src/RoundsOverview.tsx` und `src/rounds-overview.css`. Erhalte die bestehende API und
 die Trennung von Gastgeber- und Gaststatus. Zeige leere, wartende und
 bestätigte Zustände. Prüfe bei 360 und 390 Pixeln, mit Tastatur und bei
 reduzierter Bewegung. Gib einen Diff mit konkreten Änderungen zurück.
