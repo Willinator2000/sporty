@@ -794,21 +794,31 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  min-height: 52px;
-  gap: .3rem;
-  padding-block: .2rem;
+  min-height: 54px;
+  gap: .35rem;
+  padding-block: .25rem;
+}
+
+.community-feed-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .18rem;
+  padding: .15rem;
+  border: 1px solid var(--community-line);
+  border-radius: 1.45rem;
+  background: var(--subtle);
 }
 
 .community-feed-filters button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .38rem;
+  gap: .35rem;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 .72rem;
-  border: 0;
-  border-radius: .65rem;
+  padding: 0 .75rem;
+  border: 1px solid transparent;
+  border-radius: 1.25rem;
   background: transparent;
   color: var(--community-muted);
   font: inherit;
@@ -816,13 +826,19 @@
   font-weight: 670;
 }
 
-.community-feed-filters button[aria-pressed='true'] {
+.community-feed-segments button[aria-pressed='true'] {
   color: var(--community-ink);
-  background: color-mix(in srgb, var(--community-ink) 8%, var(--community-surface));
-  box-shadow: inset 0 0 0 1px var(--community-line);
+  background: var(--community-surface);
+  border-color: var(--community-line);
 }
 
-.community-feed-filters .community-shared-refresh { margin-inline-start: auto; padding: 0; }
+.community-feed-filters .community-shared-refresh {
+  margin-inline-start: auto;
+  padding: 0;
+  color: var(--community-ink);
+  background: var(--community-surface);
+  border-color: var(--community-line);
+}
 .community-feed-filters .community-shared-refresh[aria-busy='true'] { opacity: .6; cursor: progress; }
 .community-new-posts { margin-block: .35rem .6rem; }
 .community-feed-loading { padding-block: 1rem; color: var(--community-muted); font-size: .88rem; }
@@ -977,7 +993,7 @@
 }
 
 @media (hover: hover) {
-  .community-feed-filters button:not(:disabled):hover {
+  .community-feed-filters button:not(:disabled):not([aria-pressed="true"]):hover {
     background-color: color-mix(in srgb, var(--community-ink) 6%, var(--community-surface));
   }
   .community-shared .community-post-actions .community-icon-button:hover {

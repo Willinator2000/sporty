@@ -27,27 +27,38 @@
   display: flex;
   align-items: center;
   min-height: 44px;
-  margin-inline-start: -.45rem;
-  padding-inline: .45rem;
+  padding-inline: .35rem .65rem;
   border-radius: 999px;
   pointer-events: auto;
 }
-.app--shared .topbar-actions { gap: .35rem; }
+.app--shared .topbar-actions { gap: .45rem; }
 .app.app--shared .topbar-actions .icon-button {
   color: var(--ink);
-  background: transparent;
-  border: 0;
   width: 44px;
   height: 44px;
   border-radius: 50%;
   pointer-events: auto;
 }
-.app.app--shared .topbar-actions .icon-button:hover { background: var(--subtle); }
+.app.app--shared .topbar :is(.brand-button, .icon-button) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
 
-.app.app--shared .topbar:is([data-scroll='floating'], [data-scroll='hidden']) :is(.brand-button, .icon-button) {
-  background: color-mix(in srgb, var(--surface) 85%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app.app--shared .topbar :is(.brand-button, .icon-button) {
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+  }
+  .app.app--shared .topbar[data-scroll='floating'] :is(.brand-button, .icon-button) {
+    box-shadow: var(--glass-shadow);
+  }
+}
+
+@media (hover: hover) {
+  .app.app--shared .topbar :is(.brand-button, .icon-button):hover {
+    background: var(--subtle);
+  }
 }
 
 .app--shared .topbar[data-scroll='hidden']:not(:has(:focus-visible)) .topbar-inner {
@@ -65,7 +76,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .app.app--shared .topbar:is([data-scroll='floating'], [data-scroll='hidden']) :is(.brand-button, .icon-button) {
+  .app.app--shared .topbar :is(.brand-button, .icon-button) {
     background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -81,6 +92,13 @@
 .app--shared .main-column { gap: 0; }
 .app--shared .main-column:not(:has(#world-feed)) { padding-top: 1rem; }
 .app--shared #world-feed { scroll-margin-top: var(--header-height); }
+.app-feed-heading {
+  margin: 1rem 0 .4rem;
+  color: var(--ink);
+  font-size: clamp(1.7rem, 3vw, 2rem);
+  font-weight: 790;
+  line-height: 1.1;
+}
 
 .app.app--shared .glass-navigation {
   --glass-padding: .3rem;
@@ -101,7 +119,7 @@
   align-items: center;
   background: var(--surface);
   color: var(--ink);
-  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  border: 1px solid var(--line);
   border-radius: 999px;
   box-shadow: var(--glass-shadow);
 }
@@ -121,9 +139,9 @@
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .app.app--shared .glass-navigation {
-    background: color-mix(in srgb, var(--surface) 76%, transparent);
-    -webkit-backdrop-filter: blur(26px) saturate(170%);
-    backdrop-filter: blur(26px) saturate(170%);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(18px) saturate(145%);
   }
 }
 
@@ -147,6 +165,7 @@
 
 .app--shared .nav-icon { display: grid; place-items: center; }
 .app--shared .nav-icon svg { width: 21px; height: 21px; }
+.app--shared .nav-icon .sporty-brand-mark { width: 21px; height: 21px; border-radius: 6px; }
 .app--shared .nav-label { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .app--shared .nav-sport-chevron { position: absolute; top: .7rem; left: calc(50% + 13px); }
 
@@ -185,34 +204,74 @@
   .app.app--shared .glass-navigation .nav-link:is([aria-current='page'], [aria-expanded='true']) { outline: 1px solid Highlight; }
 }
 
-.app-dialog.sport-switch-dialog { box-shadow: 0 18px 70px rgb(12 17 26 / 24%); }
-.sport-switch-dialog::backdrop { background: rgb(12 17 26 / 46%); }
-.sport-switch-dialog .dialog-content { padding: .95rem 1rem 1rem; }
+.app-dialog.sport-switch-dialog {
+  box-shadow: 0 18px 70px rgb(12 17 26 / 24%);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.app--shared .sport-switch-dialog::backdrop {
+  background: rgb(12 17 26 / 30%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.sport-switch-dialog .dialog-content { padding: .8rem 1rem 1rem; }
 .sport-switch-dialog .dialog-head { margin-bottom: .65rem; }
+.sport-switch-dialog .dialog-head h2 { font-size: 1.4rem; }
 .sport-switch-dialog .dialog-head .icon-button { min-width: 44px; min-height: 44px; }
-.sport-switch-dialog .select-sport-row { grid-template-columns: 43px minmax(0, 1fr) 19px; }
-.sport-switch-dialog .select-sport-row > span:nth-child(2) { overflow-wrap: anywhere; }
-.sport-switch-dialog .select-sport-row[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--option-tint, var(--ink)) 24%, var(--line));
-  background: color-mix(in srgb, var(--option-tint, var(--ink)) 9%, var(--surface));
+.app--shared .sport-switch-dialog .sport-selector { gap: .5rem; }
+.app--shared .sport-switch-dialog .select-sport-row {
+  grid-template-columns: 2rem minmax(0, 1fr) 19px;
+  min-height: 52px;
+  padding: .5rem .65rem;
+  border: 1px solid transparent;
+  border-radius: .75rem;
+  background: var(--subtle);
+  overflow-wrap: anywhere;
+}
+.sport-switch-dialog .select-sport-row :is(.selector-symbol, .sporty-brand-mark) {
+  width: 2rem;
+  height: 2rem;
+  border-radius: .55rem;
+}
+.sport-switch-dialog .selector-symbol { background: var(--surface); color: var(--ink); }
+.sport-switch-dialog .select-sport-row small { margin-top: .15rem; }
+.app--shared .sport-switch-dialog .select-sport-row[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--option-tint, var(--ink)) 38%, var(--line));
+  background: color-mix(in srgb, var(--option-tint, var(--ink)) 11%, var(--surface));
 }
 .sport-switch-dialog .select-sport-row[data-sport='tennis'] { --option-tint: #ac553b; }
 .sport-switch-dialog .select-sport-row[data-sport='bjj'] { --option-tint: #5086b4; }
-.sport-switch-dialog .select-sport-row > svg:last-child { color: var(--ink); }
-.sport-switch-dialog .sport-selector > .btn { min-height: 44px; }
+.sport-switch-dialog .sport-option-arrow { color: var(--muted); }
+.sport-switch-dialog .sport-option-check { color: var(--ink); }
+.app--shared .sport-switch-dialog .sport-manage-row {
+  background: var(--surface);
+  border-color: var(--line);
+}
 
-@media (max-width: 710px) {
-  .app-dialog.sport-switch-dialog { width: min(calc(100% - 1.5rem), 32rem); border-radius: 22px; }
+@media (hover: hover) {
+  .app--shared .sport-switch-dialog .select-sport-row:hover {
+    border-color: var(--muted);
+  }
+}
+
+@media (max-width: 959px) {
+  .app-dialog.sport-switch-dialog {
+    inset: auto 0 max(.75rem, env(safe-area-inset-bottom, 0px));
+    width: min(calc(100% - 1.5rem), 32rem);
+    max-height: min(78dvh, 37rem);
+    margin: 0 auto;
+    border-radius: 22px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sport-switch-dialog[open] { animation: sport-sheet-in 260ms cubic-bezier(.2, .9, .3, 1) both; }
-  .sport-switch-dialog[open]::backdrop { animation: sport-backdrop-in 200ms ease-out both; }
+  .sport-switch-dialog[open] { animation: sport-sheet-in 220ms cubic-bezier(.2, .9, .3, 1) both; }
+  .sport-switch-dialog[open]::backdrop { animation: sport-backdrop-in 180ms ease-out both; }
 }
 
 @keyframes sport-sheet-in {
-  from { opacity: 0; transform: translateY(8px) scale(.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes sport-backdrop-in {
@@ -353,14 +412,6 @@
 .app--shared .inline-prompt { margin-block: .55rem; border-radius: var(--radius); }
 
 .app--shared .app-dialog::backdrop { background: rgb(15 20 29 / 48%); }
-.app--shared .sport-selector { gap: .1rem; }
-.app--shared .select-sport-row {
-  border: 0;
-  border-radius: .75rem;
-  grid-template-columns: 43px minmax(0, 1fr) auto;
-  overflow-wrap: anywhere;
-}
-.app--shared .sport-selector > .btn { margin-top: .6rem; }
 .app--shared .btn.compact { min-height: 44px; }
 .app--shared .btn.primary:hover:not(:disabled) {
   box-shadow: none;

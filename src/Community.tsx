@@ -1007,16 +1007,16 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
   return <div className="community community-shared">
     <section className="community-timeline" aria-labelledby={'community-timeline-' + sport}>
       <h2 className="sr-only" id={'community-timeline-' + sport}>{feedTitle}</h2>
-      {!postId && <>
-        <div className="community-feed-filters" role="group" aria-label="Feed-Filter">
-          <button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)}>Beiträge</button>
+      {!postId && <div className="community-feed-filters">
+        <div className="community-feed-segments" role="group" aria-label="Feed-Filter">
+          <button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)}>Neu</button>
           <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(true)}><Bookmark size={15} aria-hidden="true" /> Gespeichert</button>
-          <button type="button" className="community-icon-button community-shared-refresh"
-            aria-label="Feed aktualisieren" title="Feed aktualisieren" disabled={refreshing} aria-busy={refreshing} onClick={refreshFeed}>
-            <RotateCw size={17} aria-hidden="true" />
-          </button>
         </div>
-      </>}
+        <button type="button" className="community-icon-button community-shared-refresh"
+          aria-label="Feed aktualisieren" title="Feed aktualisieren" disabled={refreshing} aria-busy={refreshing} onClick={refreshFeed}>
+          <RotateCw size={17} aria-hidden="true" />
+        </button>
+      </div>}
       {postId && <button className="community-text-button" type="button" onClick={exitLinkedPost}>Zum Feed</button>}
       {hasNewPosts && !savedOnly && !postId && !loadError && <button type="button" className="community-secondary community-new-posts"
         disabled={refreshing} onClick={refreshFeed}>Neue Beiträge anzeigen</button>}

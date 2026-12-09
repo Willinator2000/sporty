@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import {
-  ArrowLeft, CalendarDays, Check, ChevronDown, CircleHelp,
+  ArrowLeft, CalendarDays, Check, ChevronDown, ChevronRight, CircleHelp,
   Clapperboard, Compass, Flag, Globe, House, Layers, MapPin, MessageCircle,
   Plus, Send, Shield, ShoppingBag, SquarePlus, Trophy, UserRound, Users, X,
 } from 'lucide-react'
@@ -343,14 +343,18 @@ function SportSelector({ state, current, onSelect, onManage }: {
     <button type="button" className="select-sport-row" onClick={() => onSelect(null)} aria-pressed={!current}>
       <span className="selector-symbol"><House size={21} /></span>
       <span><strong>Übersicht</strong><small>Alle deine Sportarten</small></span>
-      {!current && <Check size={19} aria-hidden="true" />}
+      {!current ? <Check className="sport-option-check" size={18} aria-hidden="true" /> : sharedApp && <ChevronRight className="sport-option-arrow" size={17} aria-hidden="true" />}
     </button>
     {state.sports.map((sport) => <button type="button" className="select-sport-row" key={sport} onClick={() => onSelect(sport)} aria-pressed={sport === current} data-sport={sport}>
       <SportyMark size={43} sport={isFeaturedSport(sport) ? sport : 'sporty'} />
       <span><strong>{describeSport(sport).label}</strong><small>{state.primary === sport ? 'Priorisierte Sportart' : sharedApp ? getSportWorld(sport).eyebrow : 'Sportwelt öffnen'}</small></span>
-      {sport === current && <Check size={19} aria-hidden="true" />}
+      {sport === current ? <Check className="sport-option-check" size={18} aria-hidden="true" /> : sharedApp && <ChevronRight className="sport-option-arrow" size={17} aria-hidden="true" />}
     </button>)}
-    <button className="btn secondary" onClick={onManage}><Plus size={17} /> Sportarten bearbeiten</button>
+    {sharedApp ? <button className="select-sport-row sport-manage-row" type="button" onClick={onManage}>
+      <span className="selector-symbol"><Plus size={21} aria-hidden="true" /></span>
+      <span><strong>Weitere Sportarten</strong></span>
+      <ChevronRight className="sport-option-arrow" size={17} aria-hidden="true" />
+    </button> : <button className="btn secondary" type="button" onClick={onManage}><Plus size={17} /> Sportarten bearbeiten</button>}
   </div>
 }
 
@@ -643,7 +647,11 @@ function App() {
             else if (value === 'discover' && world) worldAction('bookings')
             else navigate(value)
           }}>
-          <span className="nav-icon"><Icon size={22} strokeWidth={tab === value ? 2.15 : 1.75} /></span>
+          <span className="nav-icon">
+            {sharedApp && value === 'sport' && featured
+              ? <SportyMark size={21} sport={featured} />
+              : <Icon size={22} strokeWidth={tab === value ? 2.15 : 1.75} aria-hidden="true" />}
+          </span>
           <span className="nav-label">{sharedApp && value === 'sport' && <span className="desktop-sport-label" aria-hidden="true">Sport · </span>}{label}</span>
           {sharedApp && value === 'sport' && <ChevronDown className="nav-sport-chevron" size={12} aria-hidden="true" />}
         </button>)}
@@ -674,7 +682,7 @@ function App() {
               <div className="prompt-actions"><button className="btn primary compact" onClick={() => patch({ defaultSport: sport })}>Festlegen</button>
                 <button className="btn plain compact" onClick={() => patch({ dismissed: [...state.dismissed, sport] })}>Nicht jetzt</button></div>
             </div>}
-          </> : sharedApp ? <h1 className="sr-only desktop-page-heading">Dein Feed</h1>
+          </> : sharedApp ? <h1 className="app-feed-heading">Feed</h1>
             : <Overview state={state} onTraining={() => navigate('training')} onMatches={() => showMatches(active)} onExplore={explore} />}
           <div id="world-feed">
             <SportFeed key={`${sport ?? 'all'}:${auth.session?.account?.id ?? 'guest'}`} sport={active} sports={sport ? undefined : selectedSports} onNavigate={navigate} onMessage={message}
