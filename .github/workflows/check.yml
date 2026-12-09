@@ -17,3 +17,50 @@ jobs:
       - run: npm run build
       - run: npm run build:pilot
       - run: npm run test:pilot
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python manage.py test
+      - run: sudo apt-get update && sudo apt-get install -y libturbojpeg0-dev ffmpeg
+      - name: Check image and video previews
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror media/jpeg_preview.cpp -lturbojpeg -o /tmp/sporty-jpeg-preview
+          export SPORTY_JPEG_PREVIEW=/tmp/sporty-jpeg-preview
+          media_dir=$(mktemp -d)
+          ffmpeg -v error -f lavfi -i testsrc2=size=1280x720:rate=5 -t 1 "$media_dir/source.mp4"
+          ffmpeg -v error -i "$media_dir/source.mp4" -frames:v 1 "$media_dir/source.jpg"
+          python manage.py media_preview "$media_dir/source.jpg" "$media_dir/photo.jpg" --max-edge 500
+          python manage.py media_preview "$media_dir/source.mp4" "$media_dir/video.jpg" --video --max-edge 500
+          for output in "$media_dir/photo.jpg" "$media_dir/video.jpg"; do
+            dimensions=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$output")
+            test "$dimensions" = 480x270
+          done
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sporty-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
