@@ -2,6 +2,11 @@
     <item type="id" name="sport_search"/>
     <item type="id" name="open_invite_button"/>
     <item type="id" name="last_round_button"/>
+    <item type="id" name="refresh_dashboard_button"/>
+    <item type="id" name="my_rounds_section"/>
+    <item type="id" name="dashboard_retry_button"/>
+    <item type="id" name="hosted_rounds_list"/>
+    <item type="id" name="guest_requests_list"/>
     <item type="id" name="refresh_round_button"/>
     <item type="id" name="round_title"/>
     <item type="id" name="round_cancelled_banner"/>

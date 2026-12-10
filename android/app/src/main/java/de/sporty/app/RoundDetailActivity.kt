@@ -103,10 +103,7 @@ class RoundDetailActivity : Activity() {
     private fun resolveBaseUrl(intent: Intent): String {
         val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (isDebuggable) {
-            val override = intent.getStringExtra(EXTRA_BASE_URL)?.trim()
-            if (override != null && LOOPBACK_ORIGIN.matches(override)) {
-                return override.trimEnd('/')
-            }
+            debugLoopbackOrigin(intent)?.let { return it }
         }
         return SportyApiClient.PRODUCTION_BASE_URL
     }
@@ -618,6 +615,9 @@ class RoundDetailActivity : Activity() {
         const val EXTRA_BASE_URL = "de.sporty.app.EXTRA_BASE_URL"
 
         private val LOOPBACK_ORIGIN = Regex("http://127[.]0[.]0[.]1:[0-9]{1,5}")
+
+        internal fun debugLoopbackOrigin(intent: Intent): String? =
+            intent.getStringExtra(EXTRA_BASE_URL)?.trim()?.takeIf(LOOPBACK_ORIGIN::matches)
 
         private const val PREFS_UI = "sporty_round_ui"
         private const val KEY_LAST_ROUND_ID = "last_round_id"

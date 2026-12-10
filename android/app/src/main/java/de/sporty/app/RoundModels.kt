@@ -95,6 +95,73 @@ data class RoundDetail(
     val myRequest: Participation?,
 )
 
+data class HostedNextRound(
+    val id: String,
+    val startsAt: String,
+    val venue: String,
+    val openSpots: Int,
+    val capacity: Int,
+    val pendingCount: Int,
+    val confirmedCount: Int,
+    val state: RoundState,
+)
+
+data class HostedGroupItem(
+    val id: String,
+    val title: String,
+    val hostName: String,
+    val sport: String,
+    val nextRound: HostedNextRound?,
+) {
+    val sportLabel: String
+        get() = formatSportLabel(sport)
+}
+
+data class GuestRequestItem(
+    val id: String,
+    val roundId: String,
+    val groupTitle: String,
+    val sport: String,
+    val venue: String,
+    val startsAt: String,
+    val roundState: RoundState,
+    val status: RequestStatus,
+    val name: String,
+) {
+    val sportLabel: String
+        get() = formatSportLabel(sport)
+}
+
+data class MyRoundsDashboard(
+    val groups: List<HostedGroupItem>,
+    val requests: List<GuestRequestItem>,
+)
+
+data class DashboardRequestBadge(
+    val label: String,
+    val tone: StatusTone,
+)
+
+internal fun formatSportLabel(sport: String): String = when (sport.lowercase(Locale.ROOT)) {
+    "tennis" -> "Tennis"
+    "bjj" -> "Brazilian Jiu-Jitsu"
+    else -> sport.replaceFirstChar { it.uppercase(Locale.GERMAN) }
+}
+
+object DashboardBadgeResolver {
+    fun resolve(request: GuestRequestItem): DashboardRequestBadge {
+        if (request.roundState == RoundState.CANCELLED) {
+            return DashboardRequestBadge("Abgesagt", StatusTone.NEGATIVE)
+        }
+        return when (request.status) {
+            RequestStatus.ACCEPTED -> DashboardRequestBadge("Dabei", StatusTone.POSITIVE)
+            RequestStatus.PENDING -> DashboardRequestBadge("Anfrage offen", StatusTone.WAITING)
+            RequestStatus.DECLINED -> DashboardRequestBadge("Abgelehnt", StatusTone.NEGATIVE)
+            RequestStatus.WITHDRAWN -> DashboardRequestBadge("Zurückgezogen", StatusTone.NEUTRAL)
+        }
+    }
+}
+
 data class GuestBannerState(
     val tone: StatusTone,
     val title: String,
@@ -248,12 +315,70 @@ object RoundJsonParser {
             myRequest = myRequest,
         )
     }
+
+    fun parseDashboard(jsonText: String): MyRoundsDashboard {
+        val root = JSONObject(jsonText)
+        val groupsArray = root.getJSONArray("groups")
+        val requestsArray = root.getJSONArray("requests")
+
+        val groups = buildList {
+            for (i in 0 until groupsArray.length()) {
+                val obj = groupsArray.optJSONObject(i) ?: continue
+                val nextObj = obj.optJSONObject("nextRound")
+                val nextRound = nextObj?.let { nr ->
+                    HostedNextRound(
+                        id = nr.getString("id"),
+                        startsAt = nr.getString("startsAt"),
+                        venue = nr.optString("venue"),
+                        openSpots = nr.optInt("openSpots", 0),
+                        capacity = nr.optInt("capacity", 0),
+                        pendingCount = nr.optInt("pendingCount", 0),
+                        confirmedCount = nr.optInt("confirmedCount", 0),
+                        state = RoundState.fromWire(nr.optString("state")),
+                    )
+                }
+                add(
+                    HostedGroupItem(
+                        id = obj.getString("id"),
+                        title = obj.getString("title"),
+                        hostName = obj.optString("hostName"),
+                        sport = obj.optString("sport"),
+                        nextRound = nextRound,
+                    ),
+                )
+            }
+        }
+
+        val requests = buildList {
+            for (i in 0 until requestsArray.length()) {
+                val obj = requestsArray.optJSONObject(i) ?: continue
+                val status = RequestStatus.fromWire(obj.optString("status")) ?: continue
+                add(
+                    GuestRequestItem(
+                        id = obj.getString("id"),
+                        roundId = obj.getString("roundId"),
+                        groupTitle = obj.getString("groupTitle"),
+                        sport = obj.optString("sport"),
+                        venue = obj.optString("venue"),
+                        startsAt = obj.getString("startsAt"),
+                        roundState = RoundState.fromWire(obj.optString("roundState")),
+                        status = status,
+                        name = obj.optString("name"),
+                    ),
+                )
+            }
+        }
+
+        return MyRoundsDashboard(groups = groups, requests = requests)
+    }
 }
 
 object RoundFormatter {
     private val berlinZone: ZoneId = ZoneId.of("Europe/Berlin")
     private val dateFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY).withZone(berlinZone)
+    private val shortDateFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY).withZone(berlinZone)
     private val timeFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY).withZone(berlinZone)
 
@@ -261,6 +386,15 @@ object RoundFormatter {
         return try {
             val instant = Instant.parse(isoInstant)
             "${dateFormatter.format(instant)} · ${timeFormatter.format(instant)} Uhr"
+        } catch (_: Exception) {
+            isoInstant
+        }
+    }
+
+    fun shortDateAndTime(isoInstant: String): String {
+        return try {
+            val instant = Instant.parse(isoInstant)
+            "${shortDateFormatter.format(instant)} · ${timeFormatter.format(instant)} Uhr"
         } catch (_: Exception) {
             isoInstant
         }

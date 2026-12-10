@@ -76,6 +76,22 @@ class SportyApiClientTest {
                                     """{"request":{"id":"req-1","name":"Hannah","status":"pending"}}""",
                                 )
                             }
+                            method == "GET" && path == "/api/me" -> {
+                                val currentStatus = guestStatus.get()
+                                val requestsJson = if (hasSession && currentStatus != null) {
+                                    """
+                                    [{
+                                      "id":"req-1","name":"${guestName.get()}","status":"$currentStatus",
+                                      "roundId":"rnd-42","groupTitle":"Tennisrunde Tiergarten",
+                                      "startsAt":"$futureIso","roundState":"${roundState.get()}",
+                                      "sport":"tennis","venue":"TC Tiergarten"
+                                    }]
+                                    """.trimIndent()
+                                } else {
+                                    "[]"
+                                }
+                                Triple("HTTP/1.1 200 OK", emptyList(), """{"groups":[],"requests":$requestsJson}""")
+                            }
                             method == "GET" && path == "/api/rounds/rnd-42" -> {
                                 val currentStatus = guestStatus.get()
                                 val myReqJson = if (hasSession && currentStatus != null) {
@@ -142,18 +158,26 @@ class SportyApiClientTest {
 
             // 3. Simulate app restart with a fresh client using the persisted cookie store
             val restartedClient = SportyApiClient(store, baseUrl)
+            val dashboardPending = restartedClient.fetchDashboard()
+            assertEquals(1, dashboardPending.requests.size)
+            assertEquals("Anfrage offen", DashboardBadgeResolver.resolve(dashboardPending.requests[0]).label)
+
             val afterRequest = restartedClient.fetchRound("rnd-42")
             assertEquals(RequestStatus.PENDING, afterRequest.myRequest?.status)
             assertEquals("Anfrage offen", GuestStatusResolver.resolve(afterRequest).title)
 
-            // 4. Host accepts on server -> guest reloads and sees "Platz bestätigt"
+            // 4. Host accepts on server -> guest reloads and sees "Platz bestätigt" & "Dabei" in Meine Runden
             guestStatus.set("accepted")
+            val dashboardAccepted = restartedClient.fetchDashboard()
+            assertEquals("Dabei", DashboardBadgeResolver.resolve(dashboardAccepted.requests[0]).label)
             val afterAccept = restartedClient.fetchRound("rnd-42")
             assertEquals(RequestStatus.ACCEPTED, afterAccept.myRequest?.status)
             assertEquals("Platz bestätigt", GuestStatusResolver.resolve(afterAccept).title)
 
-            // 5. Host cancels on server -> guest reloads and sees "Runde abgesagt" with no join action
+            // 5. Host cancels on server -> guest reloads and sees "Runde abgesagt" & "Abgesagt" in Meine Runden
             roundState.set("cancelled")
+            val dashboardCancelled = restartedClient.fetchDashboard()
+            assertEquals("Abgesagt", DashboardBadgeResolver.resolve(dashboardCancelled.requests[0]).label)
             val afterCancel = restartedClient.fetchRound("rnd-42")
             val cancelledState = GuestStatusResolver.resolve(afterCancel)
             assertEquals("Runde abgesagt", cancelledState.title)

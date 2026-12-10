@@ -20,6 +20,15 @@ class SportyApiClient(
     private val normalizedBaseUrl = baseUrl.trimEnd('/')
     private val originHost = URI(normalizedBaseUrl).host ?: "sporty-app.de"
 
+    fun fetchDashboard(): MyRoundsDashboard {
+        val body = request("GET", "/api/me", null)
+        return try {
+            RoundJsonParser.parseDashboard(body)
+        } catch (_: Exception) {
+            throw SportyApiException("Sporty konnte deine Runden nicht laden.")
+        }
+    }
+
     fun fetchRound(roundId: String): RoundDetail {
         val encoded = encodeSegment(roundId)
         val body = request("GET", "/api/rounds/$encoded", null)

@@ -86,4 +86,31 @@ class RoundModelsTest {
         assertEquals("Kostenlos", RoundFormatter.cost(0))
         assertTrue(RoundFormatter.cost(1250).contains("12,50"))
     }
+
+    @Test
+    fun resolvesDashboardRequestBadgesFromServerData() {
+        fun req(status: RequestStatus, state: RoundState = RoundState.SCHEDULED) = GuestRequestItem(
+            id = "req-1",
+            roundId = "rnd-1",
+            groupTitle = "Tennisrunde",
+            sport = "tennis",
+            venue = "TC Tiergarten",
+            startsAt = futureIso,
+            roundState = state,
+            status = status,
+            name = "Hannah",
+        )
+
+        val pending = DashboardBadgeResolver.resolve(req(RequestStatus.PENDING))
+        assertEquals("Anfrage offen", pending.label)
+        assertEquals(StatusTone.WAITING, pending.tone)
+
+        val accepted = DashboardBadgeResolver.resolve(req(RequestStatus.ACCEPTED))
+        assertEquals("Dabei", accepted.label)
+        assertEquals(StatusTone.POSITIVE, accepted.tone)
+
+        val cancelled = DashboardBadgeResolver.resolve(req(RequestStatus.ACCEPTED, RoundState.CANCELLED))
+        assertEquals("Abgesagt", cancelled.label)
+        assertEquals(StatusTone.NEGATIVE, cancelled.tone)
+    }
 }
