@@ -99,10 +99,12 @@ function escapeAttribute(value) {
 function authenticatorPage(next, status = 200, betaLink = '') {
   const error = status === 429 ? 'Too many attempts. Wait a few minutes and try again.'
     : status === 401 ? 'Use a fresh code from your authenticator app.' : ''
-  const betaBox = betaLink ? `<section class="access-beta" aria-live="polite">
-        <p><strong>30-Tage-Beta-Link bereit:</strong></p>
-        <input type="text" readonly value="${escapeAttribute(betaLink)}" aria-label="30-Tage-Beta-Link">
+  const betaBox = betaLink ? `<section class="access-beta" aria-live="polite" style="display:grid;gap:8px;margin-bottom:16px">
+        <p style="margin:0"><strong>30-Tage-Beta-Link bereit:</strong></p>
+        <button type="button" id="beta-invite-link" data-link="${escapeAttribute(betaLink)}" aria-label="30-Tage-Beta-Link kopieren" style="width:100%;padding:12px;border:1px solid #3c464f;border-radius:12px;background:#14181c;color:#f4f6f8;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:left;word-break:break-all;cursor:pointer">${escapeAttribute(betaLink)}</button>
+        <p id="beta-copy-status" role="status" style="margin:0;font-size:13px;color:#9cd4b5">Auf den Link tippen zum Kopieren.</p>
       </section>` : ''
+  const betaScript = betaLink ? '\n  <script src="/coming-soon/dev-access.js" defer></script>' : ''
 
   return new Response(`<!doctype html>
 <html lang="en">
@@ -114,7 +116,7 @@ function authenticatorPage(next, status = 200, betaLink = '') {
   <meta name="referrer" content="no-referrer">
   <title>Developer access · Sporty</title>
   <link rel="icon" href="/app-icon-192.png?v=4">
-  <link rel="stylesheet" href="/coming-soon/landing.css">
+  <link rel="stylesheet" href="/coming-soon/landing.css">${betaScript}
 </head>
 <body>
   <main class="developer-access">
