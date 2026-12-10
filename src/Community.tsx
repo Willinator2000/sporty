@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowLeft, ArrowUpRight, Bell, Bookmark, CalendarDays, CalendarPlus, Check, ChevronRight, CircleHelp,
@@ -8,7 +8,7 @@ import {
 import { requestLabel, roundHref, shortDate, timeLabel, withRoundsReturn } from '../pilot/src/data'
 import {
   CommunityError, communityFeedPath, communityProfilePath, communityRequest, encodeCommunityImage, saveCommunityProfile, validCommunityImage,
-  type CommunityViewer, type SharedPost, type SharedPostKind, type SharedRound,
+  type CommunityViewer, type SharedComment, type SharedCommentsResponse, type SharedPost, type SharedPostKind, type SharedRound,
 } from './communityApi'
 import { readSavedFeedPreference, saveFeedPreference } from './cookiePreferences'
 import { SportIcon, hasCustomSportIcon } from './SportIcon'
@@ -804,6 +804,234 @@ function SharedReportSheet({ needsName, onClose, onReport }: {
   </Sheet>
 }
 
+function CommentsSheet({ post, viewer, openerRef, onSaveViewer, onSyncCount, onClose }: {
+  post: SharedPost
+  viewer: CommunityViewer | null
+  openerRef: { current: HTMLButtonElement | null }
+  onSaveViewer: (name: string) => Promise<void>
+  onSyncCount: (postId: string, commentCount: number, bumpRevision?: boolean) => void
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const closingRef = useRef(false)
+  const headingId = useId()
+  const [comments, setComments] = useState<SharedComment[]>([])
+  const [commentCount, setCommentCount] = useState(post.commentCount)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [reload, setReload] = useState(0)
+  const [name, setName] = useState('')
+  const [draft, setDraft] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [deletingId, setDeletingId] = useState('')
+  const [writeError, setWriteError] = useState('')
+
+  function handleClose() {
+    if (closingRef.current) return
+    closingRef.current = true
+    const node = dialog.current
+    if (node?.open) node.close()
+    const opener = openerRef.current
+    openerRef.current = null
+    onClose()
+    if (opener?.isConnected) opener.focus({ preventScroll: true })
+  }
+
+  useEffect(() => {
+    const node = dialog.current
+    if (!node) return
+    if (!node.open) node.showModal()
+    return () => {
+      if (node.open) node.close()
+      const opener = openerRef.current
+      if (opener) {
+        openerRef.current = null
+        if (opener.isConnected) opener.focus({ preventScroll: true })
+      }
+    }
+  }, [openerRef])
+
+  useEffect(() => {
+    const abort = new AbortController()
+    setLoading(true)
+    setLoadError('')
+    void communityRequest<SharedCommentsResponse>(`/posts/${post.id}/comments`, { signal: abort.signal })
+      .then(data => {
+        if (abort.signal.aborted) return
+        setComments(data.comments)
+        setCommentCount(data.commentCount)
+        onSyncCount(post.id, data.commentCount)
+        setLoading(false)
+      })
+      .catch(reason => {
+        if (abort.signal.aborted) return
+        setLoadError(reason instanceof Error ? reason.message : 'Kommentare konnten nicht geladen werden.')
+        setLoading(false)
+      })
+    return () => abort.abort()
+  }, [post.id, reload])
+
+  async function submitComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const text = draft.trim()
+    if (submitting || !text || (!viewer && name.trim().length < 2)) return
+    setSubmitting(true)
+    setWriteError('')
+    try {
+      if (!viewer) await onSaveViewer(name.trim())
+      const response = await communityRequest<{ comment: SharedComment; commentCount: number }>(
+        `/posts/${post.id}/comments`,
+        { method: 'POST', body: { text } },
+      )
+      setDraft('')
+      setComments(current => [...current.filter(item => item.id !== response.comment.id), response.comment].slice(-50))
+      setCommentCount(response.commentCount)
+      onSyncCount(post.id, response.commentCount, true)
+      requestAnimationFrame(() => {
+        if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
+      })
+    } catch (reason) {
+      setWriteError(reason instanceof Error ? reason.message : 'Der Kommentar konnte nicht gesendet werden.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function deleteComment(commentId: string) {
+    if (deletingId) return
+    setDeletingId(commentId)
+    setWriteError('')
+    try {
+      const response = await communityRequest<{ ok: boolean; commentCount: number }>(
+        `/posts/${post.id}/comments/${commentId}`,
+        { method: 'DELETE' },
+      )
+      setComments(current => current.filter(item => item.id !== commentId))
+      setCommentCount(response.commentCount)
+      onSyncCount(post.id, response.commentCount, true)
+    } catch (reason) {
+      setWriteError(reason instanceof Error ? reason.message : 'Der Kommentar konnte nicht gelöscht werden.')
+    } finally {
+      setDeletingId('')
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="community-sheet community-comments-sheet"
+      aria-labelledby={headingId}
+      {...({ closedby: 'any' } as Record<string, string>)}
+      onCancel={event => { event.preventDefault(); handleClose() }}
+      onClose={handleClose}
+      onClick={event => {
+        if (event.currentTarget !== event.target) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        const inside = rect.top <= event.clientY && event.clientY <= rect.bottom &&
+          rect.left <= event.clientX && event.clientX <= rect.right
+        if (!inside) handleClose()
+      }}
+    >
+      <div className="community-comments-inner">
+        <header className="community-sheet-header community-comments-header">
+          <h2 id={headingId}>Kommentare ({commentCount})</h2>
+          <button
+            type="button"
+            className="community-icon-button"
+            aria-label="Kommentare schließen"
+            onClick={handleClose}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="community-comments-list" ref={listRef}>
+          {loading && <p className="community-comments-state" role="status">Kommentare werden geladen …</p>}
+          {!loading && loadError && (
+            <div className="community-feed-error community-comments-error">
+              <p role="alert">{loadError}</p>
+              <button type="button" className="community-secondary" onClick={() => setReload(value => value + 1)}>
+                Erneut versuchen
+              </button>
+            </div>
+          )}
+          {!loading && !loadError && comments.length === 0 && (
+            <p className="community-comments-state community-comments-empty">Noch keine Kommentare.</p>
+          )}
+          {!loading && !loadError && commentCount > comments.length && (
+            <p className="community-comments-note">Die neuesten {comments.length} von {commentCount} Kommentaren</p>
+          )}
+          {!loading && !loadError && comments.length > 0 && (
+            <ul className="community-comments-items">
+              {comments.map(comment => (
+                <li key={comment.id} className="community-comment">
+                  <Avatar name={comment.author} />
+                  <div className="community-comment-body">
+                    <div className="community-comment-meta">
+                      <a className="community-author-link" href={communityProfilePath(comment.authorId)}>{comment.author}</a>
+                      <time dateTime={comment.createdAt}>{formatPostAge(comment.createdAt)}</time>
+                    </div>
+                    <p className="community-comment-text">{comment.text}</p>
+                  </div>
+                  {comment.own && (
+                    <button
+                      type="button"
+                      className="community-icon-button community-comment-delete"
+                      aria-label="Kommentar löschen"
+                      title="Kommentar löschen"
+                      disabled={deletingId === comment.id}
+                      onClick={() => void deleteComment(comment.id)}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <form className="community-comments-composer" onSubmit={submitComment} aria-busy={submitting}>
+          {writeError && <p className="community-form-error" role="alert">{writeError}</p>}
+          {!viewer && (
+            <label className="community-field">
+              Öffentlicher Anzeigename
+              <input
+                value={name}
+                onChange={event => setName(event.target.value)}
+                autoComplete="nickname"
+                minLength={2}
+                maxLength={40}
+                required
+                disabled={submitting}
+              />
+            </label>
+          )}
+          <div className="community-comments-composer-row">
+            <input
+              type="text"
+              className="community-comment-input"
+              value={draft}
+              onChange={event => setDraft(event.target.value)}
+              placeholder="Öffentlich kommentieren …"
+              aria-label="Öffentlich kommentieren"
+              maxLength={500}
+              enterKeyHint="send"
+              disabled={submitting}
+            />
+            <button
+              type="submit"
+              className="community-primary community-comment-submit"
+              disabled={submitting || !draft.trim() || (!viewer && name.trim().length < 2)}
+            >
+              {submitting ? 'Sendet …' : 'Senden'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  )
+}
+
 function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, onExitLinkedPost, feedTitle = 'Feed', composerMode, onCompose, onCloseComposer, roundsPath }: SportFeedProps) {
   const [posts, setPosts] = useState<SharedPost[]>([])
   const [viewer, setViewer] = useState<CommunityViewer | null>(null)
@@ -812,6 +1040,8 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
   const [olderSaved, setOlderSaved] = useState<SharedPost[]>([])
   const [postId, setPostId] = useState(linkedPostId)
   const [optionsPost, setOptionsPost] = useState<SharedPost | null>(null)
+  const [commentsPost, setCommentsPost] = useState<SharedPost | null>(null)
+  const commentsOpener = useRef<HTMLButtonElement | null>(null)
   const [nameForLike, setNameForLike] = useState<SharedPost | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<SharedPost | null>(null)
   const [reportTarget, setReportTarget] = useState<SharedPost | null>(null)
@@ -933,6 +1163,24 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     const profile = await saveCommunityProfile(name)
     revision.current += 1
     setViewer(profile)
+  }
+
+  function syncCommentCount(targetPostId: string, commentCount: number, bumpRevision = false) {
+    if (bumpRevision) revision.current += 1
+    const update = (current: SharedPost[]) =>
+      current.some(item => item.id === targetPostId && item.commentCount !== commentCount)
+        ? current.map(item => item.id === targetPostId ? { ...item, commentCount } : item)
+        : current
+    setPosts(update)
+    setOlderSaved(update)
+    setCommentsPost(current => current && current.id === targetPostId && current.commentCount !== commentCount
+      ? { ...current, commentCount }
+      : current)
+  }
+
+  function openComments(post: SharedPost, trigger: HTMLButtonElement) {
+    commentsOpener.current = trigger
+    setCommentsPost(post)
   }
 
   function chooseFilter(saved: boolean) {
@@ -1122,8 +1370,18 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
                 <Heart size={20} fill={post.liked ? 'currentColor' : 'none'} />
                 <span className="community-like-count">{post.likes || ''}</span>
               </button>
-              {!post.own && onSharedMessage && <button type="button" className="community-icon-button" aria-label={'Nachricht an ' + post.author} title={'Nachricht an ' + post.author}
-                onClick={() => onSharedMessage({ id: post.authorId, name: post.author })}><MessageCircle size={19} /></button>}
+              <button
+                type="button"
+                className="community-icon-button community-comment-trigger"
+                aria-label={post.commentCount ? `Kommentare (${post.commentCount})` : 'Kommentare öffnen'}
+                title="Kommentare"
+                aria-haspopup="dialog"
+                aria-expanded={commentsPost?.id === post.id}
+                onClick={event => openComments(post, event.currentTarget)}
+              >
+                <MessageCircle size={19} aria-hidden="true" />
+                <span className="community-comment-count">{post.commentCount || ''}</span>
+              </button>
               <button type="button" className="community-icon-button" aria-label="Beitrag teilen" title="Beitrag teilen" onClick={() => { void sharePost(post) }}><Send size={18} /></button>
               <button type="button" className="community-icon-button community-bookmark" aria-label="Beitrag speichern" title={bookmarked ? 'Aus Gespeichert entfernen' : 'Beitrag speichern'} aria-pressed={bookmarked}
                 onClick={() => bookmark(post, bookmarked)}><Bookmark size={19} fill={bookmarked ? 'currentColor' : 'none'} /></button>
@@ -1150,12 +1408,34 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     {composerMode && onCloseComposer && <PostComposer sport={sport} sports={feedSports} shared needsName={!viewer}
       initialKind={composerMode} onClose={onCloseComposer} onPublish={publish} />}
     {optionsPost && <Sheet title="Beitragsoptionen" onClose={() => setOptionsPost(null)}>
-      <button type="button" className="community-option" onClick={() => {
-        setOptionsPost(null)
-        if (optionsPost.own) { setActionError(''); setDeleteTarget(optionsPost) }
-        else setReportTarget(optionsPost)
-      }}>{optionsPost.own ? <><Trash2 size={18} /> Beitrag löschen</> : <><Flag size={18} /> Beitrag melden</>}</button>
+      <div className="community-form">
+        {!optionsPost.own && onSharedMessage && (
+          <button type="button" className="community-option" onClick={() => {
+            const target = { id: optionsPost.authorId, name: optionsPost.author }
+            setOptionsPost(null)
+            onSharedMessage(target)
+          }}>
+            <MessageCircle size={18} aria-hidden="true" /> Nachricht an {optionsPost.author}
+          </button>
+        )}
+        <button type="button" className="community-option" onClick={() => {
+          setOptionsPost(null)
+          if (optionsPost.own) { setActionError(''); setDeleteTarget(optionsPost) }
+          else setReportTarget(optionsPost)
+        }}>{optionsPost.own ? <><Trash2 size={18} aria-hidden="true" /> Beitrag löschen</> : <><Flag size={18} aria-hidden="true" /> Beitrag melden</>}</button>
+      </div>
     </Sheet>}
+    {commentsPost && (
+      <CommentsSheet
+        key={commentsPost.id}
+        post={commentsPost}
+        viewer={viewer}
+        openerRef={commentsOpener}
+        onSaveViewer={updateViewer}
+        onSyncCount={syncCommentCount}
+        onClose={() => setCommentsPost(null)}
+      />
+    )}
     {nameForLike && <SharedNameSheet onClose={() => setNameForLike(null)} onSave={async name => {
       await updateViewer(name)
       setNameForLike(null)

@@ -49,11 +49,11 @@ function database(t) {
 
 function browser(env, initialCookie) {
   const cookies = new Map(initialCookie ? [initialCookie.split('=')] : [])
-  return async (path, method = 'GET', fields, requestOrigin = origin) => {
+  return async (path, method = 'GET', fields, requestOrigin = origin, contentType = 'application/json') => {
     const headers = new Headers()
     if (cookies.size) headers.set('Cookie', [...cookies].map(([key, value]) => `${key}=${value}`).join('; '))
     if (method !== 'GET') headers.set('Origin', requestOrigin)
-    if (fields !== undefined) headers.set('Content-Type', 'application/json')
+    if (fields !== undefined) headers.set('Content-Type', contentType)
     const response = await handleApi(new Request(origin + path, { method, headers, body: JSON.stringify(fields) }), env)
     for (const entry of response.headers.getSetCookie()) {
       const [key, value] = entry.split(';', 1)[0].split('=')
@@ -355,4 +355,246 @@ test('only a host can explicitly share a round and the feed reflects the existin
   assert.deepEqual((await stranger(tennisFeed)).data.posts, [])
   assert.equal((await host(share, 'POST', {})).status, 409)
   assert.equal((await stranger(round)).status, 200)
+})
+
+test('public post comments track counts, require display name to write, enforce validation and cascade on post delete', async (t) => {
+  const { env, sqlite } = database(t)
+  const author = browser(env)
+  const visitor = browser(env)
+  const authorId = (await setProfile(author, 'Alex')).data.viewer.id
+
+  const created = await author(route + '/posts', 'POST', {
+    sport: 'tennis',
+    kind: 'question',
+    text: 'Wer spielt morgen Einzel?',
+  })
+  assert.equal(created.status, 201, JSON.stringify(created.data))
+  assert.equal(created.data.post.commentCount, 0)
+  const postId = created.data.post.id
+  const postPath = `${route}/posts/${postId}`
+  const commentsPath = `${postPath}/comments`
+
+  // commentCount starts at 0 across single post, feed, profile, and comments endpoint
+  assert.equal((await visitor(postPath)).data.post.commentCount, 0)
+  assert.equal((await visitor(route + '/feed')).data.posts[0].commentCount, 0)
+  assert.equal((await visitor(`${route}/profiles/${authorId}`)).data.posts[0].commentCount, 0)
+  assert.deepEqual((await visitor(commentsPath)).data, { comments: [], commentCount: 0, viewer: null })
+
+  // Anonymous visitor cannot post or delete comments without display name
+  assert.equal((await visitor(commentsPath, 'POST', { text: 'Ich bin dabei!' })).status, 403)
+  assert.equal((await visitor(`${commentsPath}/${randomUUID()}`, 'DELETE')).status, 403)
+
+  // Validation: bad Origin, non-JSON Content-Type, invalid text, invalid UUIDs, invalid ?limit=
+  assert.equal((await author(commentsPath, 'POST', { text: 'Test' }, 'https://other.example')).status, 403)
+  assert.equal((await author(commentsPath, 'POST', { text: 'Test' }, origin, 'text/plain')).status, 415)
+  for (const invalidText of ['', '   \n\t  ', null, 123, 'x'.repeat(501), 'bad\u0000text']) {
+    const rejected = await author(commentsPath, 'POST', { text: invalidText })
+    assert.equal(rejected.status, 400, `expected 400 for ${JSON.stringify(invalidText)}`)
+  }
+  assert.equal((await visitor(`${route}/posts/not-a-uuid/comments`)).status, 404)
+  assert.equal((await author(`${route}/posts/not-a-uuid/comments`, 'POST', { text: 'Test' })).status, 404)
+  assert.equal((await author(`${route}/posts/${randomUUID()}/comments`, 'POST', { text: 'Test' })).status, 404)
+  assert.equal((await visitor(`${route}/posts/${randomUUID()}/comments`)).status, 404)
+  assert.equal((await author(`${commentsPath}/not-a-uuid`, 'DELETE')).status, 404)
+  assert.equal((await author(`${commentsPath}/${randomUUID()}`, 'DELETE')).status, 404)
+  for (const badLimit of ['0', '-1', 'abc', '2.5', '']) {
+    assert.equal((await visitor(`${commentsPath}?limit=${encodeURIComponent(badLimit)}`)).status, 400, `limit=${badLimit}`)
+  }
+
+  // Visitor sets display name and posts a comment; newlines are normalized and trimmed
+  const visitorId = (await setProfile(visitor, 'Kim')).data.viewer.id
+  const createdComment = await visitor(commentsPath, 'POST', { text: '  Gerne um 18 Uhr!\r\nAuf Platz 2.  ' })
+  assert.equal(createdComment.status, 201, JSON.stringify(createdComment.data))
+  assert.equal(createdComment.data.commentCount, 1)
+  assert.deepEqual(
+    {
+      postId: createdComment.data.comment.postId,
+      author: createdComment.data.comment.author,
+      authorId: createdComment.data.comment.authorId,
+      text: createdComment.data.comment.text,
+      own: createdComment.data.comment.own,
+    },
+    {
+      postId,
+      author: 'Kim',
+      authorId: visitorId,
+      text: 'Gerne um 18 Uhr!\nAuf Platz 2.',
+      own: true,
+    },
+  )
+  assert.equal(typeof createdComment.data.comment.id, 'string')
+  assert.equal(typeof createdComment.data.comment.createdAt, 'string')
+
+  // Maximum 500-char comment succeeds
+  const maxComment = await author(commentsPath, 'POST', { text: 'a'.repeat(500) })
+  assert.equal(maxComment.status, 201)
+  assert.equal(maxComment.data.commentCount, 2)
+
+  // Counts match across feed, single post, profile, and comments GET
+  assert.equal((await visitor(postPath)).data.post.commentCount, 2)
+  assert.equal((await visitor(route + '/feed')).data.posts[0].commentCount, 2)
+  assert.equal((await visitor(`${route}/profiles/${authorId}`)).data.posts[0].commentCount, 2)
+
+  const listForAuthor = await author(commentsPath)
+  assert.equal(listForAuthor.status, 200)
+  assert.equal(listForAuthor.data.commentCount, 2)
+  assert.deepEqual(
+    listForAuthor.data.comments.map(({ author: name, own }) => ({ name, own })),
+    [{ name: 'Kim', own: false }, { name: 'Alex', own: true }],
+  )
+
+  // Anonymous observer still sees both comments with own: false
+  const observer = browser(env)
+  const listForObserver = await observer(commentsPath)
+  assert.equal(listForObserver.status, 200)
+  assert.equal(listForObserver.data.viewer, null)
+  assert.equal(listForObserver.data.commentCount, 2)
+  assert.deepEqual(listForObserver.data.comments.map(({ own }) => own), [false, false])
+
+  // Comment on a different post cannot be deleted via this post's URL
+  const secondPost = await author(route + '/posts', 'POST', { sport: 'bjj', kind: 'text', text: 'Open Mat' })
+  assert.equal((await visitor(`${route}/posts/${secondPost.data.post.id}/comments/${createdComment.data.comment.id}`, 'DELETE')).status, 404)
+
+  // Bad origin on DELETE is rejected; owner deletes comment and counts decrement
+  assert.equal((await visitor(`${commentsPath}/${createdComment.data.comment.id}`, 'DELETE', undefined, 'https://other.example')).status, 403)
+  const deleted = await visitor(`${commentsPath}/${createdComment.data.comment.id}`, 'DELETE')
+  assert.equal(deleted.status, 200)
+  assert.deepEqual(deleted.data, { ok: true, commentCount: 1 })
+  assert.equal((await visitor(postPath)).data.post.commentCount, 1)
+  assert.equal((await visitor(route + '/feed')).data.posts.find((p) => p.id === postId).commentCount, 1)
+  assert.equal((await visitor(`${route}/profiles/${authorId}`)).data.posts.find((p) => p.id === postId).commentCount, 1)
+
+  // Deleting the post cascades and removes all remaining community_comments rows for that post
+  assert.equal(sqlite.prepare('SELECT count(*) AS total FROM community_comments WHERE post_id = ?').get(postId).total, 1)
+  assert.equal((await author(postPath, 'DELETE')).status, 200)
+  assert.equal(sqlite.prepare('SELECT count(*) AS total FROM community_comments WHERE post_id = ?').get(postId).total, 0)
+  assert.equal((await visitor(commentsPath)).status, 404)
+})
+
+test('only the comment author can delete a comment, never another user or the post author', async (t) => {
+  const { env } = database(t)
+  const postAuthor = browser(env)
+  const commenter = browser(env)
+  const bystander = browser(env)
+  await setProfile(postAuthor, 'Host')
+  await setProfile(commenter, 'Gast')
+  await setProfile(bystander, 'Dritter')
+
+  const post = (await postAuthor(route + '/posts', 'POST', { sport: 'tennis', kind: 'text', text: 'Match am Sonntag' })).data.post
+  const commentsPath = `${route}/posts/${post.id}/comments`
+  const comment = (await commenter(commentsPath, 'POST', { text: 'Ich bringe Bälle mit.' })).data.comment
+  const commentPath = `${commentsPath}/${comment.id}`
+
+  assert.equal((await postAuthor(commentPath, 'DELETE')).status, 403)
+  assert.equal((await bystander(commentPath, 'DELETE')).status, 403)
+  assert.equal((await postAuthor(commentsPath)).data.comments.length, 1)
+  assert.equal((await commenter(commentPath, 'DELETE')).status, 200)
+  assert.equal((await postAuthor(commentsPath)).data.commentCount, 0)
+})
+
+test('comment list returns at most the latest 50 comments in chronological order while preserving total commentCount', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T10:00:00.000Z') })
+  t.after(() => t.mock.timers.reset())
+
+  const { env } = database(t)
+  const author = browser(env)
+  const second = browser(env)
+  const third = browser(env)
+  await setProfile(author, 'Alex')
+  await setProfile(second, 'Kim')
+  await setProfile(third, 'Sam')
+
+  const post = (await author(route + '/posts', 'POST', { sport: 'running', kind: 'text', text: 'Laufrunde' })).data.post
+  const commentsPath = `${route}/posts/${post.id}/comments`
+  const posters = [author, second, third]
+  const total = 55
+  for (let index = 1; index <= total; index++) {
+    t.mock.timers.tick(1000)
+    const poster = posters[(index - 1) % posters.length]
+    const created = await poster(commentsPath, 'POST', { text: `Kommentar #${index}` })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    assert.equal(created.data.commentCount, index)
+  }
+
+  const bounded = await author(commentsPath)
+  assert.equal(bounded.status, 200)
+  assert.equal(bounded.data.commentCount, total)
+  assert.equal(bounded.data.comments.length, 50)
+  assert.equal(bounded.data.comments[0].text, 'Kommentar #6')
+  assert.equal(bounded.data.comments[49].text, 'Kommentar #55')
+
+  const limited = await author(`${commentsPath}?limit=5`)
+  assert.equal(limited.status, 200)
+  assert.equal(limited.data.commentCount, total)
+  assert.deepEqual(
+    limited.data.comments.map((entry) => entry.text),
+    ['Kommentar #51', 'Kommentar #52', 'Kommentar #53', 'Kommentar #54', 'Kommentar #55'],
+  )
+
+  const clamped = await author(`${commentsPath}?limit=200`)
+  assert.equal(clamped.status, 200)
+  assert.equal(clamped.data.commentCount, total)
+  assert.equal(clamped.data.comments.length, 50)
+  assert.equal((await author(`${route}/posts/${post.id}`)).data.post.commentCount, total)
+  assert.equal((await author(route + '/feed')).data.posts[0].commentCount, total)
+})
+
+test('comment lists and comment counts enforce identical post and commenter blocking rules in both directions', async (t) => {
+  const { env } = database(t)
+  const postAuthor = browser(env)
+  const bob = browser(env)
+  const carol = browser(env)
+  const viewer = browser(env)
+  const postAuthorId = (await setProfile(postAuthor, 'Alice')).data.viewer.id
+  const bobId = (await setProfile(bob, 'Bob')).data.viewer.id
+  const carolId = (await setProfile(carol, 'Carol')).data.viewer.id
+  const viewerId = (await setProfile(viewer, 'Dave')).data.viewer.id
+
+  const post = (await postAuthor(route + '/posts', 'POST', { sport: 'padel', kind: 'text', text: 'Padel heute Abend' })).data.post
+  const postPath = `${route}/posts/${post.id}`
+  const commentsPath = `${postPath}/comments`
+  const bobComment = (await bob(commentsPath, 'POST', { text: 'Bob kommt mit.' })).data.comment
+  const carolComment = (await carol(commentsPath, 'POST', { text: 'Carol auch!' })).data.comment
+  const viewerComment = (await viewer(commentsPath, 'POST', { text: 'Dave ebenfalls.' })).data.comment
+
+  // Baseline: viewer sees all 3 comments
+  assert.equal((await viewer(commentsPath)).data.commentCount, 3)
+
+  // Third-party commenter blocked by viewer: list and count exclude Bob everywhere for viewer, while postAuthor still sees 3
+  assert.equal((await viewer(route + '/blocks', 'POST', { profileId: bobId, blocked: true })).status, 200)
+  const afterViewerBlocksBob = await viewer(commentsPath)
+  assert.equal(afterViewerBlocksBob.status, 200)
+  assert.equal(afterViewerBlocksBob.data.commentCount, 2)
+  assert.deepEqual(afterViewerBlocksBob.data.comments.map((c) => c.id), [carolComment.id, viewerComment.id])
+  assert.equal((await viewer(postPath)).data.post.commentCount, 2)
+  assert.equal((await viewer(route + '/feed')).data.posts[0].commentCount, 2)
+  assert.equal((await viewer(`${route}/profiles/${postAuthorId}`)).data.posts[0].commentCount, 2)
+  assert.equal((await postAuthor(commentsPath)).data.commentCount, 3)
+
+  // Unblock Bob; third-party commenter (Carol) blocks viewer: list and count exclude Carol everywhere for viewer
+  assert.equal((await viewer(route + '/blocks', 'POST', { profileId: bobId, blocked: false })).status, 200)
+  assert.equal((await carol(route + '/blocks', 'POST', { profileId: viewerId, blocked: true })).status, 200)
+  const afterCarolBlocksViewer = await viewer(commentsPath)
+  assert.equal(afterCarolBlocksViewer.status, 200)
+  assert.equal(afterCarolBlocksViewer.data.commentCount, 2)
+  assert.deepEqual(afterCarolBlocksViewer.data.comments.map((c) => c.id), [bobComment.id, viewerComment.id])
+  assert.equal((await viewer(postPath)).data.post.commentCount, 2)
+  assert.equal((await viewer(route + '/feed')).data.posts[0].commentCount, 2)
+  assert.equal((await viewer(`${route}/profiles/${postAuthorId}`)).data.posts[0].commentCount, 2)
+  assert.equal((await carol(route + '/blocks', 'POST', { profileId: viewerId, blocked: false })).status, 200)
+
+  // Post author blocks viewer: GET/POST/DELETE comments on the post all return 404 for viewer (even for viewer's own comment)
+  assert.equal((await postAuthor(route + '/blocks', 'POST', { profileId: viewerId, blocked: true })).status, 200)
+  assert.equal((await viewer(commentsPath)).status, 404)
+  assert.equal((await viewer(commentsPath, 'POST', { text: 'Noch da?' })).status, 404)
+  assert.equal((await viewer(`${commentsPath}/${viewerComment.id}`, 'DELETE')).status, 404)
+  assert.equal((await postAuthor(route + '/blocks', 'POST', { profileId: viewerId, blocked: false })).status, 200)
+
+  // Viewer blocks post author: GET/POST/DELETE comments on the post all return 404 for viewer
+  assert.equal((await viewer(route + '/blocks', 'POST', { profileId: postAuthorId, blocked: true })).status, 200)
+  assert.equal((await viewer(commentsPath)).status, 404)
+  assert.equal((await viewer(commentsPath, 'POST', { text: 'Blockiert?' })).status, 404)
+  assert.equal((await viewer(`${commentsPath}/${viewerComment.id}`, 'DELETE')).status, 404)
+  assert.equal((await viewer(route + '/blocks', 'POST', { profileId: postAuthorId, blocked: false })).status, 200)
+  assert.equal((await viewer(commentsPath)).data.commentCount, 3)
 })

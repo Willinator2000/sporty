@@ -28,9 +28,26 @@ export type SharedPost = {
   createdAt: string
   likes: number
   liked: boolean
+  commentCount: number
   own: boolean
   mediaUrl?: string
   round?: SharedRound
+}
+
+export type SharedComment = {
+  id: string
+  postId: string
+  author: string
+  authorId: string
+  text: string
+  createdAt: string
+  own: boolean
+}
+
+export type SharedCommentsResponse = {
+  comments: SharedComment[]
+  commentCount: number
+  viewer: CommunityViewer | null
 }
 
 type RequestOptions = {

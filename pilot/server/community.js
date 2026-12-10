@@ -8,6 +8,8 @@ const postKinds = new Set(['text', 'question', 'invitation', 'photo'])
 const reportReasons = new Set(['spam', 'harassment', 'other'])
 const maxImageBase64 = 460800
 const postRequestLimit = maxImageBase64 + 8192
+const defaultCommentLimit = 50
+const maxCommentLimit = 50
 const ago = (now, minutes) => new Date(Date.parse(now) - minutes * 60_000).toISOString()
 const stmt = (db, query, ...args) => db.prepare(query).bind(...args)
 const first = (db, query, ...args) => stmt(db, query, ...args).first()
@@ -92,6 +94,7 @@ const canView = (author) => `NOT EXISTS (
 const postDetails = `SELECT p.*, author.name AS author_name,
   (SELECT count(*) FROM community_likes l WHERE l.post_id = p.id) AS likes,
   EXISTS (SELECT 1 FROM community_likes l WHERE l.post_id = p.id AND l.profile_id = ?) AS liked,
+  (SELECT count(*) FROM community_comments c WHERE c.post_id = p.id AND ${canView('c.author_id')}) AS comment_count,
   r.starts_at, r.venue, r.state, r.capacity, g.title AS round_title,
   g.owner_hash AS round_owner_hash, mine.status AS round_request_status, ${acceptedCount} AS accepted
   FROM community_posts p JOIN community_profiles author ON author.id = p.author_id
@@ -111,6 +114,7 @@ function postForViewer(row, viewerId, roundHash, now) {
     createdAt: row.created_at,
     likes: row.likes,
     liked: Boolean(row.liked),
+    commentCount: Number(row.comment_count ?? 0),
     own: row.author_id === viewerId,
     ...(row.round_id ? { round: {
       id: row.round_id,
@@ -128,7 +132,7 @@ function postForViewer(row, viewerId, roundHash, now) {
 }
 
 async function readPost(db, id, viewerId, roundHash = null, now = new Date().toISOString()) {
-  const row = await first(db, `${postDetails} WHERE p.id = ? AND ${canView('p.author_id')}`, viewerId, roundHash, id, viewerId, viewerId)
+  const row = await first(db, `${postDetails} WHERE p.id = ? AND ${canView('p.author_id')}`, viewerId, viewerId, viewerId, roundHash, id, viewerId, viewerId)
   return postForViewer(row, viewerId, roundHash, now)
 }
 
@@ -139,7 +143,7 @@ async function feed(db, url, viewer, roundHash, now) {
   const matchSport = sports.length > 0 ? `AND p.sport IN (${sports.map(() => '?').join(',')})` : ''
   const id = viewer?.id ?? null
   const rows = await all(db, `${postDetails} WHERE ${canView('p.author_id')} ${matchSport}
-    ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, id, roundHash, id, id, ...sports)
+    ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, id, id, id, roundHash, id, id, ...sports)
   return { posts: rows.map((row) => postForViewer(row, id, roundHash, now)), viewer }
 }
 
@@ -148,7 +152,7 @@ async function publicProfile(db, id, viewerId, roundHash, now) {
     WHERE p.id = ? AND ${canView('p.id')}`, id, viewerId, viewerId)
   if (!member) throw missing()
   const [rows, showcase] = await Promise.all([
-    all(db, `${postDetails} WHERE p.author_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, viewerId, roundHash, id),
+    all(db, `${postDetails} WHERE p.author_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, viewerId, viewerId, viewerId, roundHash, id),
     visibleTrophyIds(db, member.account_id),
   ])
   return { profile: { id: member.id, name: member.name, showcase }, posts: rows.map(row => postForViewer(row, viewerId, roundHash, now)) }
@@ -304,8 +308,92 @@ async function reportPost(db, id, viewerId, fields, now) {
   return { ok: true }
 }
 
+const commentForViewer = (row, viewerId) => ({
+  id: row.id,
+  postId: row.post_id,
+  author: row.author_name,
+  authorId: row.author_id,
+  text: row.text,
+  createdAt: row.created_at,
+  own: row.author_id === viewerId,
+})
+
+async function visiblePostForComments(db, postId, viewerId) {
+  const post = await first(db, `SELECT p.id FROM community_posts p
+    WHERE p.id = ? AND ${canView('p.author_id')}`, postId, viewerId, viewerId)
+  if (!post) throw missing()
+}
+
+async function visibleCommentCount(db, postId, viewerId) {
+  const row = await first(db, `SELECT count(*) AS total FROM community_comments c
+    WHERE c.post_id = ? AND ${canView('c.author_id')}`, postId, viewerId, viewerId)
+  return Number(row?.total ?? 0)
+}
+
+async function listComments(db, url, postId, viewer) {
+  const viewerId = viewer?.id ?? null
+  await visiblePostForComments(db, postId, viewerId)
+  const rawLimit = url.searchParams.get('limit')
+  let limit = defaultCommentLimit
+  if (rawLimit !== null) {
+    if (!/^[1-9]\d*$/.test(rawLimit)) throw new ApiError(400, 'Das Kommentarlimit ist ungültig.')
+    limit = Math.min(Number(rawLimit), maxCommentLimit)
+  }
+  const rows = await all(db, `SELECT c.id, c.post_id, c.author_id, author.name AS author_name, c.text, c.created_at
+    FROM community_comments c
+    JOIN community_profiles author ON author.id = c.author_id
+    WHERE c.post_id = ? AND ${canView('c.author_id')}
+    ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`, postId, viewerId, viewerId, limit)
+  const commentCount = await visibleCommentCount(db, postId, viewerId)
+  return {
+    comments: rows.reverse().map((row) => commentForViewer(row, viewerId)),
+    commentCount,
+    viewer,
+  }
+}
+
+async function addComment(db, postId, viewer, fields, now) {
+  await visiblePostForComments(db, postId, viewer.id)
+  const text = content(fields.text, 'Dein Kommentar', 1, 500)
+  const commentId = crypto.randomUUID()
+  const result = await stmt(db, `INSERT INTO community_comments (id, post_id, author_id, text, created_at)
+    SELECT ?, p.id, ?, ?, ?
+    FROM community_posts p
+    WHERE p.id = ? AND ${canView('p.author_id')}
+      AND (SELECT count(*) FROM community_comments WHERE author_id = ? AND created_at >= ?) < 30`,
+  commentId, viewer.id, text, now, postId, viewer.id, viewer.id, viewer.id, ago(now, 10)).run()
+  if (!result.meta?.changes) {
+    await visiblePostForComments(db, postId, viewer.id)
+    throw cooldown()
+  }
+  const commentCount = await visibleCommentCount(db, postId, viewer.id)
+  return {
+    comment: {
+      id: commentId,
+      postId,
+      author: viewer.name,
+      authorId: viewer.id,
+      text,
+      createdAt: now,
+      own: true,
+    },
+    commentCount,
+  }
+}
+
+async function deleteComment(db, postId, commentId, viewerId) {
+  await visiblePostForComments(db, postId, viewerId)
+  const row = await first(db, 'SELECT id, author_id FROM community_comments WHERE id = ? AND post_id = ?', commentId, postId)
+  if (!row) throw missing()
+  if (row.author_id !== viewerId) throw unavailable()
+  const result = await stmt(db, 'DELETE FROM community_comments WHERE id = ? AND post_id = ? AND author_id = ?', commentId, postId, viewerId).run()
+  if (!result.meta?.changes) throw missing()
+  const commentCount = await visibleCommentCount(db, postId, viewerId)
+  return { ok: true, commentCount }
+}
+
 export async function handleCommunity(request, url, path, db, now) {
-  const [resource, id, action] = path
+  const [resource, id, action, commentId] = path
   const method = request.method
   const postRoute = resource === 'posts' && uuid.test(id)
   if (method === 'POST' && path.length === 1 && resource === 'profile') {
@@ -332,6 +420,7 @@ export async function handleCommunity(request, url, path, db, now) {
     }
     if (postRoute && path.length === 2) return json({ post: await readPost(db, id, viewerId, hash, now), viewer })
     if (postRoute && path.length === 3 && action === 'image') return postImage(db, id, viewerId)
+    if (postRoute && path.length === 3 && action === 'comments') return json(await listComments(db, url, id, viewer))
     throw missing()
   }
 
@@ -349,6 +438,9 @@ export async function handleCommunity(request, url, path, db, now) {
   if (method === 'POST' && postRoute && path.length === 3 && action === 'report') {
     return json(await reportPost(db, id, viewerId, await body(request, url), now))
   }
+  if (method === 'POST' && postRoute && path.length === 3 && action === 'comments') {
+    return json(await addComment(db, id, viewer, await body(request, url), now), 201)
+  }
   if (method === 'PATCH' && postRoute && path.length === 3 && action === 'like') {
     return json(await setLike(db, id, viewerId, await body(request, url)))
   }
@@ -356,6 +448,9 @@ export async function handleCommunity(request, url, path, db, now) {
     const result = await stmt(db, 'DELETE FROM community_posts WHERE id = ? AND author_id = ?', id, viewerId).run()
     if (!result.meta?.changes) throw unavailable()
     return json({ ok: true })
+  }
+  if (method === 'DELETE' && postRoute && path.length === 4 && action === 'comments' && uuid.test(commentId)) {
+    return json(await deleteComment(db, id, commentId, viewerId))
   }
   throw missing()
 }
