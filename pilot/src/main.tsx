@@ -567,7 +567,7 @@ function RoundPage({ id }: { id: string }) {
     </section>}
     {isHost && upcoming && justCreatedRound && <CreatedInviteBanner group={group} round={round} />}
     <div className="detail-grid round-detail-grid">
-      <ParticipationPanel data={data} busy={busy} error={actionError}
+      {(isHost || !cancelled) && <ParticipationPanel data={data} busy={busy} error={actionError}
         invite={isHost && upcoming ? <>
           <ShareLink id={round.id} title={group.title} />
           <RoundFeedShare id={round.id} postId={data.feedPostId} canShare={upcoming} refresh={refresh} />
@@ -600,7 +600,7 @@ function RoundPage({ id }: { id: string }) {
             </div>
           </div>}
         </section> : upcoming && myRequest?.status === 'accepted' && <CalendarLinks group={group} round={round} />}
-      </ParticipationPanel>
+      </ParticipationPanel>}
       <section className="card appointment">
         <h2>Zur Runde</h2>
         <RoundDetails group={group} round={round} />
