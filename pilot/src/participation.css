@@ -105,8 +105,15 @@
   background: #f8faf7;
 }
 .participation-person.is-confirmed { background: #f1f7ee; }
+.participation-person.is-confirmed.is-just-saved { border-color: #b4dcab; background: #e8f4e3; }
+.participation-person.is-declined-feedback { border-color: #e8bfb8; background: #fae4e0; }
 .participation-person.is-confirmed > svg { color: #22734b; }
-.participation-person:not(.is-confirmed) > svg { color: #805c1e; }
+.participation-person.is-declined-feedback > svg { color: #8b2b29; }
+.participation-person:not(.is-confirmed, .is-declined-feedback) > svg { color: #805c1e; }
+.participation-person-body { display: grid; gap: 2px; min-width: 0; }
+.participation-person-feedback { font-size: .84rem; font-weight: 660; line-height: 1.35; }
+.participation-person-feedback.is-positive { color: #175035; }
+.participation-person-feedback.is-negative { color: #782421; }
 .participation-person strong, .participation-closed-person strong { overflow-wrap: anywhere; }
 .participation-person .row-actions { grid-column: 2; }
 .participation-history summary {

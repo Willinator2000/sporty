@@ -1,9 +1,18 @@
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CalendarDays, Check, CircleCheck, CircleX, Clock3, UserRoundPlus, Users } from 'lucide-react'
 import { isUpcoming, requestLabel, type Participation, type RoundView } from './data'
 import './participation.css'
 
 type Decision = 'accept' | 'decline' | 'withdraw'
+
+type HostDecisionFeedback = {
+  id: string
+  name: string
+  decision: 'accept' | 'decline'
+}
+
+const openSpotsCopy = (openSpots: number) =>
+  openSpots === 0 ? 'Ausgebucht' : openSpots === 1 ? 'noch 1 Platz frei' : `noch ${openSpots} Plätze frei`
 
 type Props = {
   data: RoundView
@@ -32,23 +41,94 @@ function HostParticipation({
   const confirmed = `${accepted.length} von ${round.capacity} ${round.capacity === 1 ? 'Platz' : 'Plätzen'} bestätigt`
   const capacityFilled = accepted.length / Math.max(1, round.capacity)
   const capacityBar = useRef<HTMLSpanElement>(null)
-  const localConfirmation = useRef<{ id: string; previousFill: number }>(null)
+  const feedbackRow = useRef<HTMLLIElement>(null)
+  const pendingAction = useRef<{ id: string; name: string; decision: 'accept' | 'decline'; previousFill: number } | null>(null)
+  const [savedDecision, setSavedDecision] = useState<HostDecisionFeedback | null>(null)
+  const [activeAction, setActiveAction] = useState<{ id: string; decision: 'accept' | 'decline' } | null>(null)
 
   useEffect(() => {
-    if (busy || !localConfirmation.current) return
-    const { id, previousFill } = localConfirmation.current
-    localConfirmation.current = null
-    if (!error && requests.some(request => request.id === id && request.status === 'accepted')) {
-      playConfirmation(capacityBar.current, [
-        { transform: `scaleX(${previousFill})` }, { transform: `scaleX(${capacityFilled})` },
-      ])
+    if (busy || !pendingAction.current) return
+    const { id, name, decision, previousFill } = pendingAction.current
+    pendingAction.current = null
+    setActiveAction(null)
+    const expectedStatus = decision === 'accept' ? 'accepted' : 'declined'
+    if (!error && requests.some(request => request.id === id && request.status === expectedStatus)) {
+      setSavedDecision({ id, name, decision })
+      if (decision === 'accept') {
+        playConfirmation(capacityBar.current, [
+          { transform: `scaleX(${previousFill})` }, { transform: `scaleX(${capacityFilled})` },
+        ])
+      }
+      window.requestAnimationFrame(() => {
+        playConfirmation(feedbackRow.current, [
+          { transform: 'translateY(3px) scale(.98)', opacity: .75 }, { transform: 'none', opacity: 1 },
+        ])
+      })
     }
   }, [busy, error, capacityFilled, requests])
 
-  function confirm(requestId: string) {
-    localConfirmation.current = { id: requestId, previousFill: capacityFilled }
-    onDecision(requestId, 'accept')
+  function decide(request: Participation, decision: 'accept' | 'decline') {
+    pendingAction.current = { id: request.id, name: request.name, decision, previousFill: capacityFilled }
+    setActiveAction({ id: request.id, decision })
+    onDecision(request.id, decision)
   }
+
+  const showDeclinedInline = savedDecision?.decision === 'decline'
+    && closed.some(request => request.id === savedDecision.id && request.status === 'declined')
+  const prioritizePending = upcoming && (pending.length > 0 || showDeclinedInline)
+
+  const pendingSection = <section className="participation-group" aria-labelledby="participation-pending">
+    <h3 id="participation-pending">{upcoming ? 'Offene Anfragen' : 'Unbeantwortete Anfragen'} {pending.length > 0 && <span className="participation-count">{pending.length}</span>}</h3>
+    {pending.length === 0 && !showDeclinedInline ? <p className="fine-print">Keine offenen Anfragen.</p> :
+      <ul className="participation-list">
+        {pending.map(request => {
+          const isAccepting = busy && activeAction?.id === request.id && activeAction.decision === 'accept'
+          const isDeclining = busy && activeAction?.id === request.id && activeAction.decision === 'decline'
+          return <li className="participation-person" key={request.id}>
+            <Clock3 size={18} aria-hidden="true" />
+            <strong>{request.name}</strong>
+            {upcoming && <div className="row-actions">
+              <button className="button primary small" disabled={busy || round.openSpots === 0} aria-busy={isAccepting || undefined} type="button" onClick={() => decide(request, 'accept')}>
+                <Check size={16} aria-hidden="true" /> {isAccepting ? 'Wird zugesagt …' : 'Zusagen'}
+              </button>
+              <button className="button secondary small" disabled={busy} aria-busy={isDeclining || undefined} type="button" onClick={() => decide(request, 'decline')}>
+                {isDeclining ? 'Wird abgelehnt …' : 'Ablehnen'}
+              </button>
+            </div>}
+          </li>
+        })}
+        {showDeclinedInline && savedDecision && <li ref={feedbackRow} className="participation-person is-declined-feedback" key={'saved-' + savedDecision.id}>
+          <CircleX size={18} aria-hidden="true" />
+          <div className="participation-person-body">
+            <strong>{savedDecision.name}</strong>
+            <span className="participation-person-feedback is-negative" role="status">
+              Absage gespeichert · {openSpotsCopy(round.openSpots)}
+            </span>
+          </div>
+        </li>}
+      </ul>
+    }
+  </section>
+
+  const acceptedSection = <section className="participation-group" aria-labelledby="participation-accepted">
+    <h3 id="participation-accepted">{upcoming ? 'Dabei' : 'Hatten zugesagt'}</h3>
+    {accepted.length === 0 ? <p className="fine-print">{upcoming ? 'Noch keine Zusagen.' : 'Keine Zusagen.'}</p> :
+      <ul className="participation-list">
+        {accepted.map(request => {
+          const isJustAccepted = savedDecision?.decision === 'accept' && savedDecision.id === request.id
+          return <li ref={isJustAccepted ? feedbackRow : undefined} className={`participation-person is-confirmed${isJustAccepted ? ' is-just-saved' : ''}`} key={request.id}>
+            <CircleCheck size={18} aria-hidden="true" />
+            <div className="participation-person-body">
+              <strong>{request.name}</strong>
+              {isJustAccepted && <span className="participation-person-feedback is-positive" role="status">
+                Zusage gespeichert · {openSpotsCopy(round.openSpots)}
+              </span>}
+            </div>
+          </li>
+        })}
+      </ul>
+    }
+  </section>
 
   return <>
     <div className={`participation-summary${cancelled ? ' is-negative' : ''}`} role="status" aria-atomic="true">
@@ -61,37 +141,7 @@ function HostParticipation({
         <span ref={capacityBar} style={{ transform: `scaleX(${capacityFilled})` }} />
       </div>}
     </div>
-    {invite}
-
-    <section className="participation-group" aria-labelledby="participation-accepted">
-      <h3 id="participation-accepted">{upcoming ? 'Dabei' : 'Hatten zugesagt'}</h3>
-      {accepted.length === 0 ? <p className="fine-print">{upcoming ? 'Noch keine Zusagen.' : 'Keine Zusagen.'}</p> :
-        <ul className="participation-list">
-          {accepted.map(request => <li className="participation-person is-confirmed" key={request.id}>
-            <CircleCheck size={18} aria-hidden="true" />
-            <strong>{request.name}</strong>
-          </li>)}
-        </ul>
-      }
-    </section>
-
-    <section className="participation-group" aria-labelledby="participation-pending">
-      <h3 id="participation-pending">{upcoming ? 'Offene Anfragen' : 'Unbeantwortete Anfragen'} {pending.length > 0 && <span className="participation-count">{pending.length}</span>}</h3>
-      {pending.length === 0 ? <p className="fine-print">Keine offenen Anfragen.</p> :
-        <ul className="participation-list">
-          {pending.map(request => <li className="participation-person" key={request.id}>
-            <Clock3 size={18} aria-hidden="true" />
-            <strong>{request.name}</strong>
-            {upcoming && <div className="row-actions">
-              <button className="button primary small" disabled={busy || round.openSpots === 0} type="button" onClick={() => confirm(request.id)}>
-                <Check size={16} aria-hidden="true" /> Zusagen
-              </button>
-              <button className="button secondary small" disabled={busy} type="button" onClick={() => onDecision(request.id, 'decline')}>Ablehnen</button>
-            </div>}
-          </li>)}
-        </ul>
-      }
-    </section>
+    {prioritizePending ? <>{pendingSection}{acceptedSection}{invite}</> : <>{invite}{pendingSection}{acceptedSection}</>}
 
     {closed.length > 0 && <details className="participation-history">
       <summary>Abgelehnt und zurückgezogen ({closed.length})</summary>
