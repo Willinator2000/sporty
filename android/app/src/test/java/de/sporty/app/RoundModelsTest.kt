@@ -113,4 +113,33 @@ class RoundModelsTest {
         assertEquals("Abgesagt", cancelled.label)
         assertEquals(StatusTone.NEGATIVE, cancelled.tone)
     }
+
+    @Test
+    fun resolvesHostSummaryAndDecisionFeedback() {
+        val fullHost = sampleDetail(openSpots = 0).copy(
+            isHost = true,
+            requests = listOf(
+                Participation("req-1", "Jonas", RequestStatus.ACCEPTED),
+                Participation("req-2", "Mila", RequestStatus.PENDING),
+            ),
+        )
+        val state = HostStatusResolver.resolve(fullHost)
+        assertEquals("1 von 2 Plätzen bestätigt", state.title)
+        assertEquals("Ausgebucht", state.subtitle)
+        assertTrue(state.fullWithPending)
+        assertTrue(state.canShareInvite)
+        assertTrue(state.canCancel)
+
+        val acceptFb = HostDecisionFeedback("req-2", "Mila", HostDecision.ACCEPT, 1)
+        assertEquals("Zusage gespeichert · noch 1 Platz frei", acceptFb.message)
+
+        val declineFb = HostDecisionFeedback("req-2", "Mila", HostDecision.DECLINE, 0)
+        assertEquals("Absage gespeichert · Ausgebucht", declineFb.message)
+
+        val cancelledHost = HostStatusResolver.resolve(fullHost.copy(round = fullHost.round.copy(state = RoundState.CANCELLED)))
+        assertEquals("Runde abgesagt", cancelledHost.title)
+        assertTrue(cancelledHost.cancelled)
+        assertFalse(cancelledHost.canShareInvite)
+        assertFalse(cancelledHost.canCancel)
+    }
 }

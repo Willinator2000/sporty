@@ -93,7 +93,88 @@ data class RoundDetail(
     val round: RoundInfo,
     val isHost: Boolean,
     val myRequest: Participation?,
+    val requests: List<Participation> = emptyList(),
 )
+
+enum class HostDecision {
+    ACCEPT,
+    DECLINE,
+}
+
+data class HostDecisionFeedback(
+    val requestId: String,
+    val name: String,
+    val decision: HostDecision,
+    val openSpots: Int,
+) {
+    val openSpotsLabel: String
+        get() = when (openSpots) {
+            0 -> "Ausgebucht"
+            1 -> "noch 1 Platz frei"
+            else -> "noch $openSpots Plätze frei"
+        }
+
+    val message: String
+        get() = when (decision) {
+            HostDecision.ACCEPT -> "Zusage gespeichert · $openSpotsLabel"
+            HostDecision.DECLINE -> "Absage gespeichert · $openSpotsLabel"
+        }
+}
+
+data class HostSummaryState(
+    val tone: StatusTone,
+    val title: String,
+    val subtitle: String,
+    val upcoming: Boolean,
+    val cancelled: Boolean,
+    val pending: List<Participation>,
+    val accepted: List<Participation>,
+    val closed: List<Participation>,
+    val fullWithPending: Boolean,
+    val canShareInvite: Boolean,
+    val canCancel: Boolean,
+)
+
+object HostStatusResolver {
+    fun resolve(detail: RoundDetail, nowMillis: Long = System.currentTimeMillis()): HostSummaryState {
+        val round = detail.round
+        val upcoming = round.isUpcoming(nowMillis)
+        val cancelled = round.state == RoundState.CANCELLED
+        val pending = detail.requests.filter { it.status == RequestStatus.PENDING }
+        val accepted = detail.requests.filter { it.status == RequestStatus.ACCEPTED }
+        val closed = detail.requests.filter {
+            it.status == RequestStatus.DECLINED || it.status == RequestStatus.WITHDRAWN
+        }
+        val confirmedCopy = "${accepted.size} von ${round.capacity} ${if (round.capacity == 1) "Platz" else "Plätzen"} bestätigt"
+        val spotsCopy = when {
+            round.openSpots <= 0 -> "Ausgebucht"
+            round.openSpots == 1 -> "1 Platz frei"
+            else -> "${round.openSpots} Plätze frei"
+        }
+
+        val title = when {
+            cancelled -> "Runde abgesagt"
+            !upcoming -> "Termin vergangen"
+            else -> confirmedCopy
+        }
+        val subtitle = if (upcoming) spotsCopy else confirmedCopy
+        val tone = if (cancelled) StatusTone.NEGATIVE else StatusTone.NEUTRAL
+
+        return HostSummaryState(
+            tone = tone,
+            title = title,
+            subtitle = subtitle,
+            upcoming = upcoming,
+            cancelled = cancelled,
+            pending = pending,
+            accepted = accepted,
+            closed = closed,
+            fullWithPending = upcoming && round.openSpots <= 0 && pending.isNotEmpty(),
+            canShareInvite = upcoming,
+            canCancel = upcoming,
+        )
+    }
+}
 
 data class HostedNextRound(
     val id: String,
@@ -308,11 +389,29 @@ object RoundJsonParser {
             }
         }
 
+        val requestsArray = root.optJSONArray("requests")
+        val requests = buildList {
+            if (requestsArray != null) {
+                for (i in 0 until requestsArray.length()) {
+                    val req = requestsArray.optJSONObject(i) ?: continue
+                    val status = RequestStatus.fromWire(req.optString("status")) ?: continue
+                    add(
+                        Participation(
+                            id = req.getString("id"),
+                            name = req.getString("name"),
+                            status = status,
+                        ),
+                    )
+                }
+            }
+        }
+
         return RoundDetail(
             group = group,
             round = round,
             isHost = root.optBoolean("isHost", false),
             myRequest = myRequest,
+            requests = requests,
         )
     }
 

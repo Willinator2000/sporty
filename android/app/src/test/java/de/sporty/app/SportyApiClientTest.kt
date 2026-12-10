@@ -189,4 +189,150 @@ class SportyApiClientTest {
             pool.shutdownNow()
         }
     }
+
+    @Test
+    fun hostCanAcceptDeclineAndCancelRoundViaApi() {
+        val futureIso = Instant.now().plusSeconds(86_400).toString()
+        val roundState = AtomicReference("scheduled")
+        val hannahStatus = AtomicReference("pending")
+        val milaStatus = AtomicReference("pending")
+        val lastPatchAction = AtomicReference<String?>(null)
+
+        val serverSocket = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
+        val pool = Executors.newCachedThreadPool()
+
+        pool.execute {
+            while (!serverSocket.isClosed) {
+                val socket = try { serverSocket.accept() } catch (_: Exception) { break }
+                pool.execute {
+                    socket.use { client ->
+                        val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))
+                        val requestLine = reader.readLine() ?: return@use
+                        val parts = requestLine.split(" ")
+                        val method = parts.getOrNull(0).orEmpty()
+                        val path = parts.getOrNull(1).orEmpty()
+                        val headers = LinkedHashMap<String, String>()
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                            val idx = line.indexOf(':')
+                            if (idx > 0) headers[line.substring(0, idx).trim().lowercase()] = line.substring(idx + 1).trim()
+                        }
+                        val len = headers["content-length"]?.toIntOrNull() ?: 0
+                        val buf = CharArray(len)
+                        var read = 0
+                        while (read < len) {
+                            val n = reader.read(buf, read, len - read)
+                            if (n < 0) break
+                            read += n
+                        }
+                        val body = String(buf, 0, read)
+
+                        val (statusLine, responseBody) = when {
+                            method == "PATCH" && path == "/api/rounds/rnd-host/requests/req-hannah" -> {
+                                lastPatchAction.set(body)
+                                hannahStatus.set("accepted")
+                                "HTTP/1.1 200 OK" to """{"ok":true}"""
+                            }
+                            method == "PATCH" && path == "/api/rounds/rnd-host/requests/req-mila" -> {
+                                lastPatchAction.set(body)
+                                milaStatus.set("declined")
+                                "HTTP/1.1 200 OK" to """{"ok":true}"""
+                            }
+                            method == "POST" && path == "/api/rounds/rnd-host/cancel" -> {
+                                roundState.set("cancelled")
+                                "HTTP/1.1 200 OK" to """{"ok":true}"""
+                            }
+                            method == "GET" && path == "/api/rounds/rnd-host" -> {
+                                val open = if (hannahStatus.get() == "accepted") 1 else 2
+                                "HTTP/1.1 200 OK" to """
+                                {
+                                  "group":{"id":"grp-h","title":"Tennisrunde Gastgeber","hostName":"Willem","sport":"tennis"},
+                                  "round":{
+                                    "id":"rnd-host","groupId":"grp-h","startsAt":"$futureIso","durationMinutes":90,
+                                    "venue":"TC Tiergarten","address":"Straße des 17. Juni 100, Berlin",
+                                    "level":"LK 18–23","capacity":2,"costCents":0,"openSpots":$open,"state":"${roundState.get()}"
+                                  },
+                                  "isHost":true,
+                                  "myRequest":null,
+                                  "requests":[
+                                    {"id":"req-hannah","name":"Hannah","status":"${hannahStatus.get()}"},
+                                    {"id":"req-mila","name":"Mila","status":"${milaStatus.get()}"}
+                                  ]
+                                }
+                                """.trimIndent()
+                            }
+                            else -> "HTTP/1.1 404 Not Found" to """{"error":"Nicht gefunden."}"""
+                        }
+
+                        val bytes = responseBody.toByteArray(StandardCharsets.UTF_8)
+                        val resp = "$statusLine\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        client.getOutputStream().apply {
+                            write(resp.toByteArray(StandardCharsets.UTF_8))
+                            write(bytes)
+                            flush()
+                        }
+                    }
+                }
+            }
+        }
+
+        try {
+            val baseUrl = "http://127.0.0.1:${serverSocket.localPort}"
+            val rawSocketTransport = ApiTransport { method, url, headers, jsonBody ->
+                val uri = java.net.URI(url)
+                java.net.Socket(uri.host, uri.port).use { sock ->
+                    val payloadBytes = jsonBody?.toByteArray(StandardCharsets.UTF_8) ?: ByteArray(0)
+                    val req = buildString {
+                        append("$method ${uri.rawPath} HTTP/1.1\r\n")
+                        append("Host: ${uri.host}:${uri.port}\r\n")
+                        for ((k, v) in headers) append("$k: $v\r\n")
+                        if (jsonBody != null) append("Content-Length: ${payloadBytes.size}\r\n")
+                        append("Connection: close\r\n\r\n")
+                    }
+                    sock.getOutputStream().apply {
+                        write(req.toByteArray(StandardCharsets.UTF_8))
+                        if (payloadBytes.isNotEmpty()) write(payloadBytes)
+                        flush()
+                    }
+                    val reader = BufferedReader(InputStreamReader(sock.getInputStream(), StandardCharsets.UTF_8))
+                    val statusLine = reader.readLine().orEmpty()
+                    val code = statusLine.split(" ").getOrNull(1)?.toIntOrNull() ?: 500
+                    val setCookies = mutableListOf<String>()
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        if (line.lowercase().startsWith("set-cookie:")) {
+                            setCookies.add(line.substringAfter(':').trim())
+                        }
+                    }
+                    val respBody = reader.readText()
+                    ApiHttpResponse(code, respBody, setCookies)
+                }
+            }
+            val client = SportyApiClient(InMemoryCookieStore(), baseUrl, rawSocketTransport)
+            val before = client.fetchRound("rnd-host")
+            assertTrue(before.isHost)
+            assertEquals(2, before.requests.size)
+
+            client.acceptRequest("rnd-host", "req-hannah")
+            assertTrue(lastPatchAction.get().orEmpty().contains("accept"))
+            val afterAccept = client.fetchRound("rnd-host")
+            assertEquals(1, afterAccept.round.openSpots)
+            assertEquals(RequestStatus.ACCEPTED, afterAccept.requests.first { it.id == "req-hannah" }.status)
+
+            client.declineRequest("rnd-host", "req-mila")
+            assertTrue(lastPatchAction.get().orEmpty().contains("decline"))
+            val afterDecline = client.fetchRound("rnd-host")
+            assertEquals(RequestStatus.DECLINED, afterDecline.requests.first { it.id == "req-mila" }.status)
+
+            client.cancelRound("rnd-host")
+            val afterCancel = client.fetchRound("rnd-host")
+            assertEquals(RoundState.CANCELLED, afterCancel.round.state)
+            assertFalse(HostStatusResolver.resolve(afterCancel).canCancel)
+        } finally {
+            serverSocket.close()
+            pool.shutdownNow()
+        }
+    }
 }

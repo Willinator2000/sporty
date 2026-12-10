@@ -1,6 +1,7 @@
 package de.sporty.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -31,7 +33,9 @@ class RoundDetailActivity : Activity() {
     private var baseUrl: String = SportyApiClient.PRODUCTION_BASE_URL
 
     private var currentDetail: RoundDetail? = null
+    private var savedDecision: HostDecisionFeedback? = null
     private var busy = false
+    private var cancelling = false
     private var hasLoadedOnce = false
 
     private lateinit var refreshButton: Button
@@ -49,6 +53,7 @@ class RoundDetailActivity : Activity() {
     private lateinit var topCancelledBanner: LinearLayout
     private lateinit var topCancelledSubtitle: TextView
 
+    private lateinit var participationHeading: TextView
     private lateinit var statusBox: LinearLayout
     private lateinit var statusTitle: TextView
     private lateinit var statusSubtitle: TextView
@@ -58,6 +63,7 @@ class RoundDetailActivity : Activity() {
     private lateinit var guestNameInput: EditText
     private lateinit var requestSpotButton: Button
     private lateinit var withdrawButton: Button
+    private lateinit var hostContainer: LinearLayout
 
     private lateinit var detailWhenValue: TextView
     private lateinit var detailWhereValue: TextView
@@ -66,6 +72,14 @@ class RoundDetailActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.decorView.post {
+                window.insetsController?.setSystemBarsAppearance(
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+                )
+            }
+        }
 
         val resolvedId = resolveRoundId(intent)
         if (resolvedId == null) {
@@ -255,7 +269,7 @@ class RoundDetailActivity : Activity() {
             background = cardBackground(COLOR_WHITE, COLOR_LINE)
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
-        val participationHeading = TextView(this).apply {
+        participationHeading = TextView(this).apply {
             text = "Deine Teilnahme"
             textSize = 20f
             setTypeface(typeface, Typeface.BOLD)
@@ -338,6 +352,13 @@ class RoundDetailActivity : Activity() {
             setOnClickListener { withdrawSpot() }
         }
         participationCard.addView(withdrawButton, marginParams(top = 12))
+
+        hostContainer = LinearLayout(this).apply {
+            id = R.id.host_section_container
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        participationCard.addView(hostContainer, marginParams(top = 12))
         contentContainer.addView(participationCard, marginParams(bottom = 14))
 
         // Round details card
@@ -476,10 +497,108 @@ class RoundDetailActivity : Activity() {
         }
     }
 
+    private fun decideHostRequest(request: Participation, decision: HostDecision) {
+        if (busy) return
+        setBusy(true, "Wird aktualisiert …")
+        clearActionError()
+        val targetId = roundId
+
+        executor.execute {
+            try {
+                when (decision) {
+                    HostDecision.ACCEPT -> apiClient.acceptRequest(targetId, request.id)
+                    HostDecision.DECLINE -> apiClient.declineRequest(targetId, request.id)
+                }
+                val updated = apiClient.fetchRound(targetId)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    currentDetail = updated
+                    savedDecision = HostDecisionFeedback(
+                        requestId = request.id,
+                        name = request.name,
+                        decision = decision,
+                        openSpots = updated.round.openSpots,
+                    )
+                    setBusy(false, "Platz anfragen")
+                    renderDetail(updated)
+                }
+            } catch (error: SportyApiException) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    setBusy(false, "Platz anfragen")
+                    showActionError(error.message)
+                    currentDetail?.let { renderDetail(it) }
+                }
+            }
+        }
+    }
+
+    private fun shareInvitation(detail: RoundDetail) {
+        val url = RoundLinkParser.invitationUrl(detail.round.id, baseUrl)
+        val text = "${detail.group.title} · ${RoundFormatter.dateAndTime(detail.round.startsAt)}\n$url"
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "${detail.group.title} · Sporty")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        try {
+            startActivity(Intent.createChooser(shareIntent, "Einladung teilen"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Teilen ist auf diesem Gerät nicht verfügbar.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun confirmCancelRound(detail: RoundDetail) {
+        if (busy) return
+        val message = buildString {
+            append(detail.group.title).append("\n")
+            append(RoundFormatter.dateAndTime(detail.round.startsAt)).append("\n")
+            append(detail.round.venue).append("\n\n")
+            append("Alle Teilnehmenden sehen danach den Status „Runde abgesagt“. Anfragen und Zusagen sind dann nicht mehr möglich.")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Runde wirklich absagen?")
+            .setMessage(message)
+            .setNegativeButton("Zurück", null)
+            .setPositiveButton("Runde endgültig absagen") { _, _ -> cancelCurrentRound() }
+            .show()
+    }
+
+    private fun cancelCurrentRound() {
+        if (busy) return
+        cancelling = true
+        setBusy(true, "Wird abgesagt …")
+        clearActionError()
+        currentDetail?.let { renderDetail(it) }
+        val targetId = roundId
+
+        executor.execute {
+            try {
+                apiClient.cancelRound(targetId)
+                val updated = apiClient.fetchRound(targetId)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    cancelling = false
+                    savedDecision = null
+                    currentDetail = updated
+                    setBusy(false, "Platz anfragen")
+                    renderDetail(updated)
+                }
+            } catch (error: SportyApiException) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    cancelling = false
+                    setBusy(false, "Platz anfragen")
+                    showActionError(error.message)
+                    currentDetail?.let { renderDetail(it) }
+                }
+            }
+        }
+    }
+
     private fun renderDetail(detail: RoundDetail) {
         val group = detail.group
         val round = detail.round
-        val banner = GuestStatusResolver.resolve(detail)
 
         sportText.text = "${group.sportLabel} · Berlin"
         sportText.setTextColor(
@@ -493,18 +612,37 @@ class RoundDetailActivity : Activity() {
         dateTimeText.text = RoundFormatter.dateAndTime(round.startsAt)
         hostVenueText.text = "${round.venue} · organisiert von ${group.hostName}"
 
-        topCancelledBanner.visibility = if (banner.showTopCancelledBanner) View.VISIBLE else View.GONE
-        topCancelledSubtitle.text = banner.subtitle
+        if (detail.isHost) {
+            val host = HostStatusResolver.resolve(detail)
+            participationHeading.text = "Teilnehmende"
+            topCancelledBanner.visibility = if (host.cancelled) View.VISIBLE else View.GONE
+            topCancelledSubtitle.text = "Dieser Termin wurde abgesagt. Gäste können keinen Platz mehr anfragen."
 
-        applyStatusTone(banner.tone)
-        statusTitle.text = banner.title
-        statusSubtitle.text = banner.subtitle
+            applyStatusTone(host.tone)
+            statusTitle.text = host.title
+            statusSubtitle.text = host.subtitle
 
-        joinFormContainer.visibility = if (banner.canRequest) View.VISIBLE else View.GONE
-        withdrawButton.visibility = if (banner.canWithdraw) View.VISIBLE else View.GONE
+            joinFormContainer.visibility = View.GONE
+            withdrawButton.visibility = View.GONE
+            hostContainer.visibility = View.VISIBLE
+            renderHostControls(detail, host)
+        } else {
+            val banner = GuestStatusResolver.resolve(detail)
+            participationHeading.text = "Deine Teilnahme"
+            topCancelledBanner.visibility = if (banner.showTopCancelledBanner) View.VISIBLE else View.GONE
+            topCancelledSubtitle.text = banner.subtitle
 
-        if (detail.myRequest != null && guestNameInput.text.isNullOrBlank()) {
-            guestNameInput.setText(detail.myRequest.name)
+            applyStatusTone(banner.tone)
+            statusTitle.text = banner.title
+            statusSubtitle.text = banner.subtitle
+
+            hostContainer.visibility = View.GONE
+            joinFormContainer.visibility = if (banner.canRequest) View.VISIBLE else View.GONE
+            withdrawButton.visibility = if (banner.canWithdraw) View.VISIBLE else View.GONE
+
+            if (detail.myRequest != null && guestNameInput.text.isNullOrBlank()) {
+                guestNameInput.setText(detail.myRequest.name)
+            }
         }
 
         detailWhenValue.text = "${RoundFormatter.dateAndTime(round.startsAt)} · ${round.durationMinutes} Minuten"
@@ -517,6 +655,229 @@ class RoundDetailActivity : Activity() {
         }
         detailLevelValue.text = "${round.level}\n$spotsSummary"
         detailCostValue.text = RoundFormatter.cost(round.costCents)
+    }
+
+    private fun renderHostControls(detail: RoundDetail, host: HostSummaryState) {
+        hostContainer.removeAllViews()
+
+        val declinedInline = savedDecision?.takeIf { fb ->
+            fb.decision == HostDecision.DECLINE && host.closed.any { it.id == fb.requestId && it.status == RequestStatus.DECLINED }
+        }
+        val prioritizePending = host.upcoming && (host.pending.isNotEmpty() || declinedInline != null)
+
+        fun addShareButton() {
+            if (!host.canShareInvite) return
+            val shareButton = if (prioritizePending) {
+                makeSecondaryButton("Einladung teilen")
+            } else {
+                makePrimaryButton("Einladung teilen")
+            }
+            shareButton.apply {
+                id = R.id.share_invite_button
+                isEnabled = !busy
+                setOnClickListener { shareInvitation(detail) }
+            }
+            hostContainer.addView(shareButton, marginParams(top = 12))
+        }
+
+        if (!prioritizePending) addShareButton()
+
+        // Pending requests section
+        val pendingHeading = TextView(this).apply {
+            text = if (host.upcoming) {
+                if (host.pending.isNotEmpty()) "Offene Anfragen (${host.pending.size})" else "Offene Anfragen"
+            } else {
+                "Unbeantwortete Anfragen"
+            }
+            textSize = 16.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(COLOR_DEEP)
+            accessibilityHeadingIfSupported()
+        }
+        hostContainer.addView(pendingHeading, marginParams(top = 12))
+
+        if (host.fullWithPending) {
+            val fullNote = TextView(this).apply {
+                text = "Alle Plätze sind vergeben. Zusagen ist erst wieder möglich, wenn ein Platz frei wird."
+                textSize = 13.5f
+                setTextColor(COLOR_MUTED)
+                background = cardBackground(COLOR_SOFT, COLOR_LINE, radiusDp = 12)
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+            }
+            hostContainer.addView(fullNote, marginParams(top = 8))
+        }
+
+        if (host.pending.isEmpty() && declinedInline == null) {
+            hostContainer.addView(
+                TextView(this).apply {
+                    text = "Keine offenen Anfragen."
+                    textSize = 14f
+                    setTextColor(COLOR_MUTED)
+                },
+                marginParams(top = 6),
+            )
+        } else {
+            for (req in host.pending) {
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = cardBackground(COLOR_INPUT_BG, COLOR_LINE, radiusDp = 12)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                }
+                val nameView = TextView(this).apply {
+                    text = req.name
+                    textSize = 15.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(COLOR_INK)
+                }
+                card.addView(nameView)
+
+                if (host.upcoming) {
+                    val actions = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                    }
+                    val acceptBtn = makePrimaryButton("Zusagen").apply {
+                        textSize = 14f
+                        minHeight = dp(44)
+                        isEnabled = !busy && detail.round.openSpots > 0
+                        alpha = if (isEnabled) 1f else 0.5f
+                        setOnClickListener { decideHostRequest(req, HostDecision.ACCEPT) }
+                    }
+                    val declineBtn = makeSecondaryButton("Ablehnen").apply {
+                        textSize = 14f
+                        minHeight = dp(44)
+                        isEnabled = !busy
+                        setOnClickListener { decideHostRequest(req, HostDecision.DECLINE) }
+                    }
+                    actions.addView(
+                        acceptBtn,
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            marginEnd = dp(8)
+                        },
+                    )
+                    actions.addView(
+                        declineBtn,
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                    card.addView(actions, marginParams(top = 8))
+                }
+                hostContainer.addView(card, marginParams(top = 8))
+            }
+
+            if (declinedInline != null) {
+                val feedbackCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = cardBackground(COLOR_NEG_BG, COLOR_NEG_BORDER, radiusDp = 12)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                }
+                feedbackCard.addView(
+                    TextView(this).apply {
+                        text = declinedInline.name
+                        textSize = 15.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(COLOR_INK)
+                    },
+                )
+                feedbackCard.addView(
+                    TextView(this).apply {
+                        text = declinedInline.message
+                        textSize = 13.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(COLOR_NEG_INK)
+                    },
+                    marginParams(top = 2),
+                )
+                hostContainer.addView(feedbackCard, marginParams(top = 8))
+            }
+        }
+
+        // Confirmed / Dabei section
+        val acceptedHeading = TextView(this).apply {
+            text = if (host.upcoming) "Dabei" else "Hatten zugesagt"
+            textSize = 16.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(COLOR_DEEP)
+            accessibilityHeadingIfSupported()
+        }
+        hostContainer.addView(acceptedHeading, marginParams(top = 16))
+
+        if (host.accepted.isEmpty()) {
+            hostContainer.addView(
+                TextView(this).apply {
+                    text = if (host.upcoming) "Noch keine Zusagen." else "Keine Zusagen."
+                    textSize = 14f
+                    setTextColor(COLOR_MUTED)
+                },
+                marginParams(top = 6),
+            )
+        } else {
+            for (req in host.accepted) {
+                val justAccepted = savedDecision?.takeIf {
+                    it.decision == HostDecision.ACCEPT && it.requestId == req.id
+                }
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = if (justAccepted != null) {
+                        cardBackground(COLOR_POS_BG, COLOR_POS_BORDER, radiusDp = 12)
+                    } else {
+                        cardBackground(COLOR_SOFT, COLOR_LINE, radiusDp = 12)
+                    }
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                }
+                card.addView(
+                    TextView(this).apply {
+                        text = req.name
+                        textSize = 15.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(COLOR_INK)
+                    },
+                )
+                if (justAccepted != null) {
+                    card.addView(
+                        TextView(this).apply {
+                            text = justAccepted.message
+                            textSize = 13.5f
+                            setTypeface(typeface, Typeface.BOLD)
+                            setTextColor(COLOR_POS_INK)
+                            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                        },
+                        marginParams(top = 2),
+                    )
+                }
+                hostContainer.addView(card, marginParams(top = 8))
+            }
+        }
+
+        if (prioritizePending) addShareButton()
+
+        // Management / Cancel section
+        if (host.canCancel) {
+            val divider = View(this).apply { setBackgroundColor(COLOR_LINE) }
+            hostContainer.addView(
+                divider,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                    topMargin = dp(18)
+                    bottomMargin = dp(14)
+                },
+            )
+            hostContainer.addView(
+                TextView(this).apply {
+                    text = "Verwaltung"
+                    textSize = 16.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(COLOR_DEEP)
+                    accessibilityHeadingIfSupported()
+                },
+            )
+            val cancelButton = makeSecondaryButton(if (cancelling) "Wird abgesagt …" else "Runde absagen").apply {
+                id = R.id.cancel_round_button
+                isEnabled = !busy
+                setTextColor(COLOR_NEG_INK)
+                background = cardBackground(COLOR_NEG_BG, COLOR_NEG_BORDER, radiusDp = 12)
+                setOnClickListener { confirmCancelRound(detail) }
+            }
+            hostContainer.addView(cancelButton, marginParams(top = 10))
+        }
     }
 
     private fun applyStatusTone(tone: StatusTone) {

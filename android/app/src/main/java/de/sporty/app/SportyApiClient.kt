@@ -13,9 +13,25 @@ class SportyApiException(
     val statusCode: Int = 0,
 ) : Exception(message)
 
+data class ApiHttpResponse(
+    val statusCode: Int,
+    val body: String,
+    val setCookies: List<String>,
+)
+
+fun interface ApiTransport {
+    fun execute(
+        method: String,
+        url: String,
+        headers: Map<String, String>,
+        jsonBody: String?,
+    ): ApiHttpResponse
+}
+
 class SportyApiClient(
     private val cookieStore: CookieStore,
     baseUrl: String = PRODUCTION_BASE_URL,
+    private val transport: ApiTransport = defaultTransport,
 ) {
     private val normalizedBaseUrl = baseUrl.trimEnd('/')
     private val originHost = URI(normalizedBaseUrl).host ?: "sporty-app.de"
@@ -46,77 +62,63 @@ class SportyApiClient(
     }
 
     fun withdrawRequest(roundId: String, requestId: String) {
+        decideRequest(roundId, requestId, "withdraw")
+    }
+
+    fun acceptRequest(roundId: String, requestId: String) {
+        decideRequest(roundId, requestId, "accept")
+    }
+
+    fun declineRequest(roundId: String, requestId: String) {
+        decideRequest(roundId, requestId, "decline")
+    }
+
+    fun cancelRound(roundId: String) {
+        val encoded = encodeSegment(roundId)
+        request("POST", "/api/rounds/$encoded/cancel", "{}")
+    }
+
+    private fun decideRequest(roundId: String, requestId: String, action: String) {
         val encodedRound = encodeSegment(roundId)
         val encodedReq = encodeSegment(requestId)
-        val payload = JSONObject().put("action", "withdraw").toString()
+        val payload = JSONObject().put("action", action).toString()
         request("PATCH", "/api/rounds/$encodedRound/requests/$encodedReq", payload)
     }
 
     private fun request(method: String, path: String, jsonBody: String?): String {
-        val url = URL(normalizedBaseUrl + path)
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
-            useCaches = false
-            instanceFollowRedirects = false
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Cache-Control", "no-store")
-            cookieStore.cookieHeaderFor(originHost)?.let { cookie ->
-                setRequestProperty("Cookie", cookie)
-            }
-            if (method != "GET") {
-                setRequestProperty("Origin", normalizedBaseUrl)
-            }
-            if (jsonBody != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            }
+        val headers = LinkedHashMap<String, String>()
+        headers["Accept"] = "application/json"
+        headers["Cache-Control"] = "no-store"
+        cookieStore.cookieHeaderFor(originHost)?.let { cookie ->
+            headers["Cookie"] = cookie
+        }
+        if (method != "GET") {
+            headers["Origin"] = normalizedBaseUrl
+        }
+        if (jsonBody != null) {
+            headers["Content-Type"] = "application/json; charset=utf-8"
         }
 
-        return try {
-            if (jsonBody != null) {
-                connection.outputStream.use { output ->
-                    output.write(jsonBody.toByteArray(StandardCharsets.UTF_8))
-                }
-            }
-
-            val status = connection.responseCode
-            val setCookies = extractSetCookieHeaders(connection)
-            cookieStore.saveFromHeaders(originHost, setCookies)
-
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
-
-            if (status !in 200..299) {
-                val serverError = try {
-                    JSONObject(text).optString("error").takeIf { it.isNotBlank() }
-                } catch (_: Exception) {
-                    null
-                }
-                throw SportyApiException(
-                    serverError ?: "Sporty ist gerade nicht erreichbar. Bitte versuche es erneut.",
-                    statusCode = status,
-                )
-            }
-            text
-        } catch (e: SportyApiException) {
-            throw e
+        val response = try {
+            transport.execute(method, normalizedBaseUrl + path, headers, jsonBody)
         } catch (_: IOException) {
             throw SportyApiException("Die Verbindung ist gerade unterbrochen. Bitte versuche es gleich erneut.")
-        } finally {
-            connection.disconnect()
         }
-    }
 
-    private fun extractSetCookieHeaders(connection: HttpURLConnection): List<String> {
-        val result = mutableListOf<String>()
-        for ((name, values) in connection.headerFields) {
-            if (name != null && name.equals("Set-Cookie", ignoreCase = true)) {
-                result.addAll(values)
+        cookieStore.saveFromHeaders(originHost, response.setCookies)
+
+        if (response.statusCode !in 200..299) {
+            val serverError = try {
+                JSONObject(response.body).optString("error").takeIf { it.isNotBlank() }
+            } catch (_: Exception) {
+                null
             }
+            throw SportyApiException(
+                serverError ?: "Sporty ist gerade nicht erreichbar. Bitte versuche es erneut.",
+                statusCode = response.statusCode,
+            )
         }
-        return result
+        return response.body
     }
 
     private fun encodeSegment(segment: String): String =
@@ -125,5 +127,40 @@ class SportyApiClient(
     companion object {
         const val PRODUCTION_BASE_URL = "https://sporty-app.de"
         private const val TIMEOUT_MS = 15_000
+
+        private val defaultTransport = ApiTransport { method, url, headers, jsonBody ->
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                useCaches = false
+                instanceFollowRedirects = false
+                for ((name, value) in headers) {
+                    setRequestProperty(name, value)
+                }
+                if (jsonBody != null) {
+                    doOutput = true
+                }
+            }
+            try {
+                if (jsonBody != null) {
+                    connection.outputStream.use { output ->
+                        output.write(jsonBody.toByteArray(StandardCharsets.UTF_8))
+                    }
+                }
+                val status = connection.responseCode
+                val setCookies = mutableListOf<String>()
+                for ((name, values) in connection.headerFields) {
+                    if (name != null && name.equals("Set-Cookie", ignoreCase = true)) {
+                        setCookies.addAll(values)
+                    }
+                }
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+                ApiHttpResponse(status, text, setCookies)
+            } finally {
+                connection.disconnect()
+            }
+        }
     }
 }

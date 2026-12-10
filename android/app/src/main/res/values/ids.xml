@@ -15,4 +15,7 @@
     <item type="id" name="guest_name_input"/>
     <item type="id" name="request_spot_button"/>
     <item type="id" name="withdraw_button"/>
+    <item type="id" name="host_section_container"/>
+    <item type="id" name="share_invite_button"/>
+    <item type="id" name="cancel_round_button"/>
 </resources>
