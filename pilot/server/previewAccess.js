@@ -96,9 +96,13 @@ function escapeAttribute(value) {
   })[character])
 }
 
-function authenticatorPage(next, status = 200) {
+function authenticatorPage(next, status = 200, betaLink = '') {
   const error = status === 429 ? 'Too many attempts. Wait a few minutes and try again.'
     : status === 401 ? 'Use a fresh code from your authenticator app.' : ''
+  const betaBox = betaLink ? `<section class="access-beta" aria-live="polite">
+        <p><strong>30-Tage-Beta-Link bereit:</strong></p>
+        <input type="text" readonly value="${escapeAttribute(betaLink)}" aria-label="30-Tage-Beta-Link">
+      </section>` : ''
 
   return new Response(`<!doctype html>
 <html lang="en">
@@ -117,12 +121,14 @@ function authenticatorPage(next, status = 200) {
     <section class="access-panel" aria-labelledby="access-title">
       <p class="brand">Sporty<span aria-hidden="true">.</span></p>
       <h1 id="access-title">Developer access</h1>
+      ${betaBox}
       <form method="post" action="/dev-access">
         <input type="hidden" name="next" value="${escapeAttribute(next)}">
         <label for="code">Authenticator code</label>
         <input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required${error ? ' aria-invalid="true" aria-describedby="code-error"' : ''}>
         ${error ? `<p class="access-error" id="code-error" role="alert">${error}</p>` : ''}
         <button type="submit" class="developer">Open preview</button>
+        <button type="submit" name="intent" value="beta-invite" class="developer">30-Tage-Beta-Link erzeugen</button>
       </form>
       <a class="access-back" href="/">Back to Sporty</a>
     </section>
@@ -220,6 +226,13 @@ export async function handlePreviewAccess(request, env, url) {
     }
   } catch {
     return new Response('Developer access is temporarily unavailable.', { status: 503, headers: noStore })
+  }
+
+  if (form.get('intent') === 'beta-invite') {
+    const betaExpires = now + 30 * 24 * 60 * 60
+    const token = await createBetaInviteToken(url.origin, betaExpires, env)
+    const link = `${url.origin}/dev-access?invite=${token}`
+    return authenticatorPage(next, 200, link)
   }
 
   const expires = now + duration

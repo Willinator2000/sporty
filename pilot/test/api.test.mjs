@@ -120,6 +120,18 @@ test('developer preview requires a fresh authenticator code and a valid host-bou
   assert.equal((await getBeta('/dev-access?invite=' + betaToken.slice(0, -1) + (betaToken.endsWith('0') ? '1' : '0'))).status, 401)
   const expiredToken = await createBetaInviteToken(customOrigin, Math.floor(now / 1000) - 10, env)
   assert.equal((await getBeta('/dev-access?invite=' + expiredToken)).status, 401)
+  const mint = (code) => worker.fetch(new Request(customOrigin + '/dev-access', {
+    method: 'POST',
+    headers: { Origin: customOrigin },
+    body: new URLSearchParams({ code, next: '/app', intent: 'beta-invite' }),
+  }), betaEnv)
+  assert.equal((await mint('not-a-code')).status, 401)
+  const minted = await mint(codeAt())
+  assert.equal(minted.status, 200)
+  assert.equal(minted.headers.get('Cache-Control'), 'private, no-store')
+  assert.ok((await minted.text()).includes(customOrigin + '/dev-access?invite=' + betaToken))
+  assert.equal((await mint(codeAt())).status, 401)
+
 })
 
 function testDatabase(t) {
