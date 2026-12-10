@@ -1,0 +1,275 @@
+package de.sporty.app
+
+import org.json.JSONObject
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Currency
+import java.util.Locale
+
+enum class RoundState {
+    SCHEDULED,
+    CANCELLED;
+
+    companion object {
+        fun fromWire(value: String?): RoundState =
+            if (value == "cancelled") CANCELLED else SCHEDULED
+    }
+}
+
+enum class RequestStatus {
+    PENDING,
+    ACCEPTED,
+    DECLINED,
+    WITHDRAWN;
+
+    companion object {
+        fun fromWire(value: String?): RequestStatus? = when (value) {
+            "pending" -> PENDING
+            "accepted" -> ACCEPTED
+            "declined" -> DECLINED
+            "withdrawn" -> WITHDRAWN
+            else -> null
+        }
+    }
+}
+
+enum class StatusTone {
+    NEUTRAL,
+    WAITING,
+    POSITIVE,
+    NEGATIVE,
+}
+
+data class RoundGroup(
+    val id: String,
+    val title: String,
+    val hostName: String,
+    val sport: String,
+) {
+    val sportLabel: String
+        get() = when (sport.lowercase(Locale.ROOT)) {
+            "tennis" -> "Tennis"
+            "bjj" -> "Brazilian Jiu-Jitsu"
+            else -> sport.replaceFirstChar { it.uppercase(Locale.GERMAN) }
+        }
+}
+
+data class RoundInfo(
+    val id: String,
+    val groupId: String,
+    val startsAt: String,
+    val durationMinutes: Int,
+    val venue: String,
+    val address: String,
+    val level: String,
+    val capacity: Int,
+    val costCents: Int,
+    val openSpots: Int,
+    val state: RoundState,
+) {
+    fun isUpcoming(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (state != RoundState.SCHEDULED) return false
+        val startMillis = parseStartMillis() ?: return false
+        return startMillis > nowMillis
+    }
+
+    fun parseStartMillis(): Long? = try {
+        Instant.parse(startsAt).toEpochMilli()
+    } catch (_: Exception) {
+        null
+    }
+}
+
+data class Participation(
+    val id: String,
+    val name: String,
+    val status: RequestStatus,
+)
+
+data class RoundDetail(
+    val group: RoundGroup,
+    val round: RoundInfo,
+    val isHost: Boolean,
+    val myRequest: Participation?,
+)
+
+data class GuestBannerState(
+    val tone: StatusTone,
+    val title: String,
+    val subtitle: String,
+    val canRequest: Boolean,
+    val canWithdraw: Boolean,
+    val showTopCancelledBanner: Boolean,
+)
+
+object GuestStatusResolver {
+    fun resolve(detail: RoundDetail, nowMillis: Long = System.currentTimeMillis()): GuestBannerState {
+        val round = detail.round
+        val request = detail.myRequest
+        val upcoming = round.isUpcoming(nowMillis)
+
+        if (round.state == RoundState.CANCELLED) {
+            return GuestBannerState(
+                tone = StatusTone.NEGATIVE,
+                title = "Runde abgesagt",
+                subtitle = "Der Gastgeber hat diesen Termin abgesagt. Eine Teilnahme ist nicht mehr möglich.",
+                canRequest = false,
+                canWithdraw = false,
+                showTopCancelledBanner = true,
+            )
+        }
+
+        if (!upcoming) {
+            return GuestBannerState(
+                tone = StatusTone.NEUTRAL,
+                title = "Termin vergangen",
+                subtitle = if (request?.status == RequestStatus.ACCEPTED) {
+                    "Dein Platz war bestätigt."
+                } else {
+                    "Dieser Termin liegt in der Vergangenheit."
+                },
+                canRequest = false,
+                canWithdraw = false,
+                showTopCancelledBanner = false,
+            )
+        }
+
+        if (request != null) {
+            return when (request.status) {
+                RequestStatus.PENDING -> GuestBannerState(
+                    tone = StatusTone.WAITING,
+                    title = "Anfrage offen",
+                    subtitle = "Als ${request.name} angefragt · Wartet auf Zusage vom Gastgeber.",
+                    canRequest = false,
+                    canWithdraw = true,
+                    showTopCancelledBanner = false,
+                )
+                RequestStatus.ACCEPTED -> GuestBannerState(
+                    tone = StatusTone.POSITIVE,
+                    title = "Platz bestätigt",
+                    subtitle = "Als ${request.name} dabei · Dein Platz ist fest reserviert.",
+                    canRequest = false,
+                    canWithdraw = true,
+                    showTopCancelledBanner = false,
+                )
+                RequestStatus.DECLINED -> GuestBannerState(
+                    tone = StatusTone.NEGATIVE,
+                    title = "Anfrage abgelehnt",
+                    subtitle = "Der Gastgeber hat deine Anfrage abgelehnt.",
+                    canRequest = false,
+                    canWithdraw = false,
+                    showTopCancelledBanner = false,
+                )
+                RequestStatus.WITHDRAWN -> GuestBannerState(
+                    tone = StatusTone.NEUTRAL,
+                    title = "Teilnahme zurückgezogen",
+                    subtitle = if (round.openSpots > 0) {
+                        "Du kannst erneut einen Platz anfragen."
+                    } else {
+                        "Aktuell sind alle Plätze belegt."
+                    },
+                    canRequest = round.openSpots > 0,
+                    canWithdraw = false,
+                    showTopCancelledBanner = false,
+                )
+            }
+        }
+
+        if (round.openSpots <= 0) {
+            return GuestBannerState(
+                tone = StatusTone.NEUTRAL,
+                title = "Runde voll",
+                subtitle = "Alle Plätze sind derzeit vergeben.",
+                canRequest = false,
+                canWithdraw = false,
+                showTopCancelledBanner = false,
+            )
+        }
+
+        val spotsTitle = if (round.openSpots == 1) "1 Platz frei" else "${round.openSpots} Plätze frei"
+        return GuestBannerState(
+            tone = StatusTone.NEUTRAL,
+            title = spotsTitle,
+            subtitle = "Der Gastgeber entscheidet über deine Anfrage.",
+            canRequest = true,
+            canWithdraw = false,
+            showTopCancelledBanner = false,
+        )
+    }
+}
+
+object RoundJsonParser {
+    fun parseRoundDetail(jsonText: String): RoundDetail {
+        val root = JSONObject(jsonText)
+        val groupObj = root.getJSONObject("group")
+        val roundObj = root.getJSONObject("round")
+        val myRequestObj = root.optJSONObject("myRequest")
+
+        val group = RoundGroup(
+            id = groupObj.optString("id"),
+            title = groupObj.getString("title"),
+            hostName = groupObj.getString("hostName"),
+            sport = groupObj.getString("sport"),
+        )
+
+        val round = RoundInfo(
+            id = roundObj.getString("id"),
+            groupId = roundObj.optString("groupId", group.id),
+            startsAt = roundObj.getString("startsAt"),
+            durationMinutes = roundObj.optInt("durationMinutes", 90),
+            venue = roundObj.getString("venue"),
+            address = roundObj.optString("address"),
+            level = roundObj.optString("level", "Niveau nach Absprache"),
+            capacity = roundObj.optInt("capacity", 0),
+            costCents = roundObj.optInt("costCents", 0),
+            openSpots = roundObj.optInt("openSpots", 0),
+            state = RoundState.fromWire(roundObj.optString("state")),
+        )
+
+        val myRequest = myRequestObj?.let { req ->
+            val status = RequestStatus.fromWire(req.optString("status"))
+            if (status != null) {
+                Participation(
+                    id = req.getString("id"),
+                    name = req.getString("name"),
+                    status = status,
+                )
+            } else {
+                null
+            }
+        }
+
+        return RoundDetail(
+            group = group,
+            round = round,
+            isHost = root.optBoolean("isHost", false),
+            myRequest = myRequest,
+        )
+    }
+}
+
+object RoundFormatter {
+    private val berlinZone: ZoneId = ZoneId.of("Europe/Berlin")
+    private val dateFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY).withZone(berlinZone)
+    private val timeFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY).withZone(berlinZone)
+
+    fun dateAndTime(isoInstant: String): String {
+        return try {
+            val instant = Instant.parse(isoInstant)
+            "${dateFormatter.format(instant)} · ${timeFormatter.format(instant)} Uhr"
+        } catch (_: Exception) {
+            isoInstant
+        }
+    }
+
+    fun cost(costCents: Int): String {
+        if (costCents <= 0) return "Kostenlos"
+        val format = NumberFormat.getCurrencyInstance(Locale.GERMANY)
+        format.currency = Currency.getInstance("EUR")
+        return format.format(costCents / 100.0)
+    }
+}

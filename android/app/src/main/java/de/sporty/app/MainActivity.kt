@@ -89,6 +89,21 @@ class MainActivity : Activity() {
                 .setPositiveButton("OK", null)
                 .show()
         }
+        val openInvite = Button(this).apply {
+            id = R.id.open_invite_button
+            text = "Einladung öffnen"
+            setOnClickListener { promptForInviteLink() }
+        }
+        val lastRoundButton = Button(this).apply {
+            id = R.id.last_round_button
+            text = "Letzte Runde öffnen"
+            setOnClickListener {
+                val lastId = RoundDetailActivity.getLastRoundId(this@MainActivity)
+                if (lastId != null) {
+                    startActivity(RoundDetailActivity.createIntent(this@MainActivity, lastId))
+                }
+            }
+        }
         val website = Button(this).apply {
             text = "Sporty im Browser öffnen"
             setOnClickListener {
@@ -100,13 +115,48 @@ class MainActivity : Activity() {
             }
         }
         content.addView(title)
+        content.addView(openInvite)
+        content.addView(lastRoundButton)
         content.addView(search)
         content.addView(results)
         content.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         content.addView(website)
         setContentView(content)
         content.requestApplyInsets()
+        updateLastRoundButton(lastRoundButton)
         showSports("")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        findViewById<Button>(R.id.last_round_button)?.let { updateLastRoundButton(it) }
+    }
+
+    private fun updateLastRoundButton(button: Button) {
+        val lastId = RoundDetailActivity.getLastRoundId(this)
+        button.visibility = if (lastId != null) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
+    private fun promptForInviteLink() {
+        val input = EditText(this).apply {
+            hint = "https://sporty-app.de/r/…"
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Einladung öffnen")
+            .setMessage("Füge einen Sporty-Einladungslink ein.")
+            .setView(input)
+            .setNegativeButton("Abbrechen", null)
+            .setPositiveButton("Öffnen") { _, _ ->
+                val roundId = RoundLinkParser.parseRoundId(input.text.toString())
+                if (roundId != null) {
+                    startActivity(RoundDetailActivity.createIntent(this, roundId))
+                } else {
+                    Toast.makeText(this, "Bitte einen gültigen Sporty-Einladungslink einfügen.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 
     private fun TextView.accessibilityHeadingIfSupported() {

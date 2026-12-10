@@ -1,3 +1,13 @@
 <resources>
     <item type="id" name="sport_search"/>
+    <item type="id" name="open_invite_button"/>
+    <item type="id" name="last_round_button"/>
+    <item type="id" name="refresh_round_button"/>
+    <item type="id" name="round_title"/>
+    <item type="id" name="round_cancelled_banner"/>
+    <item type="id" name="round_status_box"/>
+    <item type="id" name="round_status_title"/>
+    <item type="id" name="guest_name_input"/>
+    <item type="id" name="request_spot_button"/>
+    <item type="id" name="withdraw_button"/>
 </resources>

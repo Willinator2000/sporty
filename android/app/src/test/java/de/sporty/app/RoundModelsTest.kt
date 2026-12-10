@@ -1,0 +1,89 @@
+package de.sporty.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+
+class RoundModelsTest {
+    private val futureIso = Instant.now().plusSeconds(86_400).toString()
+    private val pastIso = Instant.now().minusSeconds(86_400).toString()
+
+    private fun sampleDetail(
+        state: RoundState = RoundState.SCHEDULED,
+        startsAt: String = futureIso,
+        openSpots: Int = 2,
+        myRequest: Participation? = null,
+    ) = RoundDetail(
+        group = RoundGroup(id = "grp-1", title = "Tennisrunde", hostName = "Willem", sport = "tennis"),
+        round = RoundInfo(
+            id = "rnd-1",
+            groupId = "grp-1",
+            startsAt = startsAt,
+            durationMinutes = 90,
+            venue = "TC Tiergarten",
+            address = "Straße des 17. Juni 100, Berlin",
+            level = "LK 18–23",
+            capacity = 2,
+            costCents = 0,
+            openSpots = openSpots,
+            state = state,
+        ),
+        isHost = false,
+        myRequest = myRequest,
+    )
+
+    @Test
+    fun resolvesPendingConfirmedAndCancelledGuestStates() {
+        val open = GuestStatusResolver.resolve(sampleDetail())
+        assertEquals("2 Plätze frei", open.title)
+        assertTrue(open.canRequest)
+        assertFalse(open.showTopCancelledBanner)
+
+        val pending = GuestStatusResolver.resolve(
+            sampleDetail(myRequest = Participation("req-1", "Hannah", RequestStatus.PENDING)),
+        )
+        assertEquals("Anfrage offen", pending.title)
+        assertEquals(StatusTone.WAITING, pending.tone)
+        assertFalse(pending.canRequest)
+        assertTrue(pending.canWithdraw)
+
+        val accepted = GuestStatusResolver.resolve(
+            sampleDetail(myRequest = Participation("req-1", "Hannah", RequestStatus.ACCEPTED)),
+        )
+        assertEquals("Platz bestätigt", accepted.title)
+        assertEquals(StatusTone.POSITIVE, accepted.tone)
+        assertFalse(accepted.canRequest)
+        assertTrue(accepted.canWithdraw)
+
+        val cancelled = GuestStatusResolver.resolve(
+            sampleDetail(
+                state = RoundState.CANCELLED,
+                myRequest = Participation("req-1", "Hannah", RequestStatus.ACCEPTED),
+            ),
+        )
+        assertEquals("Runde abgesagt", cancelled.title)
+        assertEquals(StatusTone.NEGATIVE, cancelled.tone)
+        assertFalse(cancelled.canRequest)
+        assertFalse(cancelled.canWithdraw)
+        assertTrue(cancelled.showTopCancelledBanner)
+    }
+
+    @Test
+    fun resolvesFullAndPastStates() {
+        val full = GuestStatusResolver.resolve(sampleDetail(openSpots = 0))
+        assertEquals("Runde voll", full.title)
+        assertFalse(full.canRequest)
+
+        val past = GuestStatusResolver.resolve(sampleDetail(startsAt = pastIso))
+        assertEquals("Termin vergangen", past.title)
+        assertFalse(past.canRequest)
+    }
+
+    @Test
+    fun formatsCostInGerman() {
+        assertEquals("Kostenlos", RoundFormatter.cost(0))
+        assertTrue(RoundFormatter.cost(1250).contains("12,50"))
+    }
+}
