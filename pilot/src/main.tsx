@@ -5,7 +5,7 @@ import { SportyMark } from '../../src/Brand'
 import { readSportyTheme, watchSportyTheme } from '../../src/sportyTheme'
 import { placesHash } from '../../src/placesReturn'
 import {
-  ArrowLeft, CalendarDays, ChevronDown, CircleCheck, Clock3, Copy, Download, MapPin, Share2, Smartphone, Users, X,
+  AlertTriangle, ArrowLeft, CalendarDays, ChevronDown, CircleCheck, CircleX, Clock3, Copy, Download, MapPin, Share2, Smartphone, Users, X,
 } from 'lucide-react'
 import {
   api, berlinInput, costLabel, dateLabel, downloadCalendar, errorMessage, googleCalendar,
@@ -280,7 +280,7 @@ function GroupPage({ id }: { id: string }) {
   const upcoming = rounds.filter(isUpcoming).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
   const previous = rounds.filter(round => !isUpcoming(round)).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
   const latest = [...rounds].sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))[0]
-  return <div className="internal">
+  return <div className="internal" data-sport={group.sport}>
     <BackLink href={cameFromRounds ? returnToRounds : '/mitspielen#meine-runden'}>Zur Rundenübersicht</BackLink>
     <header className="page-intro"><p className="location">{sportName[group.sport]} · Berlin</p><h1>{group.title}</h1><p>Organisiert von {group.hostName}</p></header>
     {error && <Alert>{error}</Alert>}
@@ -329,24 +329,36 @@ async function shareRoundLink(
   }
 }
 
-function CreatedInviteBanner({ id, title }: { id: string; title: string }) {
+function CreatedInviteBanner({ group, round }: { group: Group; round: Round }) {
   const [status, setStatus] = useState('')
-  const link = new URL(roundHref(id), window.location.origin).href
+  const link = new URL(roundHref(round.id), window.location.origin).href
+  const canNativeShare = typeof navigator.share === 'function'
   return <section className="card created-invite-banner" aria-labelledby="round-created-title">
     <div className="created-invite-head">
       <CircleCheck size={22} aria-hidden="true" />
       <div>
         <h2 id="round-created-title">Runde gespeichert</h2>
+        <p className="created-invite-summary">
+          {sportName[group.sport]} · {shortDate(round.startsAt)}, {timeLabel(round.startsAt)} · {round.venue}
+        </p>
         <p>Teile jetzt die Einladung mit deiner Gruppe.</p>
       </div>
     </div>
     <div className="created-invite-actions">
-      <button className="button primary" type="button" onClick={() => void shareRoundLink(title, link, setStatus)}>
+      <button className="button primary" type="button" onClick={() => void shareRoundLink(group.title, link, setStatus)}>
         <Share2 size={18} aria-hidden="true" /> Einladung teilen
       </button>
-      <a className="button secondary small" href="#einladung-teilen">Zum Link</a>
+      {canNativeShare ? <button className="button secondary small" type="button" onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(link)
+          setStatus('Einladungslink kopiert.')
+        } catch {
+          setStatus('Öffne unten den Einladungslink zum Kopieren.')
+        }
+      }}><Copy size={16} aria-hidden="true" /> Kopieren</button>
+        : <a className="button secondary small" href="#einladung-teilen">Zum Link</a>}
     </div>
-    {status && <p className="created-invite-status" role="status">{status}</p>}
+    {status && <p className="created-invite-status" role="status"><CircleCheck size={16} aria-hidden="true" /> {status}</p>}
   </section>
 }
 
@@ -375,7 +387,7 @@ function ShareLink({ id, title }: { id: string; title: string }) {
         }}><Copy size={16} aria-hidden="true" /> Kopieren</button>}
       </div>
     </div>
-    {status && <p className="fine-print" role="status">{status}</p>}
+    {status && <p className="share-status" role="status"><CircleCheck size={15} aria-hidden="true" /> {status}</p>}
   </div>
 }
 
@@ -443,8 +455,34 @@ function RoundPage({ id }: { id: string }) {
   const key = encodeURIComponent(id)
   const { data, error, loading, refresh } = useResource<RoundView>('/rounds/' + key, 7000)
   const [busy, setBusy] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [cancelError, setCancelError] = useState('')
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const cancelTriggerRef = useRef<HTMLButtonElement>(null)
+  const cancelPanelRef = useRef<HTMLDivElement>(null)
+  const statusBannerRef = useRef<HTMLElement>(null)
+
+  const closeCancelConfirm = useCallback((restoreFocus = true) => {
+    setConfirmCancel(false)
+    setCancelError('')
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => cancelTriggerRef.current?.focus())
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!confirmCancel) return
+    cancelPanelRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !cancelling) {
+        event.preventDefault()
+        closeCancelConfirm(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [confirmCancel, cancelling, closeCancelConfirm])
 
   async function action(path: string, method: 'POST' | 'PATCH', payload: unknown) {
     if (busy) return
@@ -452,65 +490,127 @@ function RoundPage({ id }: { id: string }) {
     setBusy(true)
     try {
       await api('/rounds/' + key + path, { method, data: payload })
-      setConfirmCancel(false)
       await refresh()
     } catch (reason) {
       setActionError(errorMessage(reason))
     } finally { setBusy(false) }
   }
 
+  async function cancelRound() {
+    if (busy || cancelling) return
+    setCancelError('')
+    setActionError('')
+    setBusy(true)
+    setCancelling(true)
+    try {
+      await api('/rounds/' + key + '/cancel', { method: 'POST', data: {} })
+      setConfirmCancel(false)
+      await refresh()
+      window.requestAnimationFrame(() => statusBannerRef.current?.focus())
+    } catch (reason) {
+      setCancelError(errorMessage(reason))
+    } finally {
+      setBusy(false)
+      setCancelling(false)
+    }
+  }
+
   if (loading) return <p className="load-card" role="status">Runde wird geladen …</p>
   if (!data) return <><BackLink href="/mitspielen">Zu den Spielrunden</BackLink><LoadFailure message={error} retry={() => void refresh()} /></>
   const { group, round, isHost, myRequest, nextRound } = data
   const upcoming = isUpcoming(round)
+  const cancelled = round.state === 'cancelled'
+  const groupTarget = roundNavigation(groupHref(group.id))
   const nextDateHref = groupHref(group.id) + '#neuer-termin'
+  const nextDateTarget = roundNavigation(nextDateHref)
 
   const requestAction = (requestId: string, decision: 'accept' | 'decline' | 'withdraw') =>
     action('/requests/' + encodeURIComponent(requestId), 'PATCH', { action: decision })
 
-  return <div className="internal">
+  return <div className="internal" data-sport={group.sport}>
     <div className="round-links">
       {cameFromRounds && <BackLink href={returnToRounds}>Zur Rundenübersicht</BackLink>}
-      <BackLink href={roundNavigation(groupHref(group.id))}>Zur Gruppe</BackLink>
+      <BackLink href={groupTarget}>Zur Gruppe</BackLink>
     </div>
     <header className="page-intro round-intro">
       <p className="location">{sportName[group.sport]} · Berlin</p>
       <h1>{group.title}</h1>
       <p className="round-intro-time"><CalendarDays size={16} aria-hidden="true" /> <time dateTime={round.startsAt}>{dateLabel(round.startsAt)} · {timeLabel(round.startsAt)}</time></p>
-      <p className="round-intro-host">{round.venue} · organisiert von {group.hostName}</p>
+      <p className="round-intro-host"><MapPin size={15} aria-hidden="true" /> <span>{round.venue} · organisiert von {group.hostName}</span></p>
     </header>
     {error && <Alert>{error}</Alert>}
-    {isHost && upcoming && justCreatedRound && <CreatedInviteBanner id={round.id} title={group.title} />}
+    {cancelled && <section ref={statusBannerRef} tabIndex={-1} className="card round-status-banner is-cancelled" role="status" aria-labelledby="round-status-title">
+      <div className="round-status-head">
+        <CircleX size={22} aria-hidden="true" />
+        <div>
+          <h2 id="round-status-title">Runde abgesagt</h2>
+          <p>{isHost
+            ? 'Dieser Termin wurde abgesagt. Gäste können keinen Platz mehr anfragen.'
+            : 'Der Gastgeber hat diesen Termin abgesagt. Eine Teilnahme ist nicht mehr möglich.'}</p>
+        </div>
+      </div>
+      {isHost && <div className="round-status-actions">
+        <a className="button primary" href={nextDateTarget}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
+      </div>}
+    </section>}
+    {!cancelled && !upcoming && isHost && <section className="card round-status-banner is-past" role="status" aria-labelledby="round-status-title">
+      <div className="round-status-head">
+        <CalendarDays size={22} aria-hidden="true" />
+        <div>
+          <h2 id="round-status-title">Termin vergangen</h2>
+          <p>Plane direkt den nächsten Termin für „{group.title}“ in derselben Gruppe.</p>
+        </div>
+      </div>
+      <div className="round-status-actions">
+        <a className="button primary" href={nextDateTarget}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
+      </div>
+    </section>}
+    {isHost && upcoming && justCreatedRound && <CreatedInviteBanner group={group} round={round} />}
     <div className="detail-grid round-detail-grid">
       <ParticipationPanel data={data} busy={busy} error={actionError}
-        invite={isHost ? <>
-          {upcoming && <ShareLink id={round.id} title={group.title} />}
+        invite={isHost && upcoming ? <>
+          <ShareLink id={round.id} title={group.title} />
           <RoundFeedShare id={round.id} postId={data.feedPostId} canShare={upcoming} refresh={refresh} />
         </> : undefined}
         onRequest={name => void action('/requests', 'POST', { name })}
         onDecision={(requestId, decision) => void requestAction(requestId, decision)}>
-        {isHost ? <>
-          <a className="button secondary" href={roundNavigation(nextDateHref)}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
-          {upcoming && <div className="cancel-row">
-            {confirmCancel ? <><p className="muted">Sagst du die Runde ab, sehen alle Teilnehmer den aktualisierten Status.</p>
-              <div className="row-actions">
-                <button className="button danger small" type="button" disabled={busy} onClick={() => void action('/cancel', 'POST', {})}>Absage bestätigen</button>
-                <button className="button secondary small" type="button" disabled={busy} onClick={() => setConfirmCancel(false)}>Zurück</button>
-              </div></> : <button className="text-button" type="button" disabled={busy} onClick={() => setConfirmCancel(true)}>Runde absagen</button>}
+        {isHost ? upcoming && <section className="host-management" aria-labelledby="host-management-title">
+          <h3 id="host-management-title">Verwaltung</h3>
+          <div className="host-management-actions">
+            <a className="button secondary" href={nextDateTarget}><CalendarDays size={18} aria-hidden="true" /> Nächsten Termin planen</a>
+            {!confirmCancel && <button ref={cancelTriggerRef} className="text-button" type="button" disabled={busy} onClick={() => { setCancelError(''); setConfirmCancel(true) }}>Runde absagen</button>}
+          </div>
+          {confirmCancel && <div ref={cancelPanelRef} id="cancel-round-confirm" className="cancel-confirm" role="region" aria-labelledby="cancel-round-title" tabIndex={-1}>
+            <div className="cancel-confirm-head">
+              <AlertTriangle size={19} aria-hidden="true" />
+              <h4 id="cancel-round-title">Runde wirklich absagen?</h4>
+            </div>
+            <dl className="cancel-summary">
+              <div><dt>Runde</dt><dd>{group.title}</dd></div>
+              <div><dt>Termin</dt><dd>{dateLabel(round.startsAt)} · {timeLabel(round.startsAt)}</dd></div>
+              <div><dt>Treffpunkt</dt><dd>{round.venue}</dd></div>
+            </dl>
+            <p className="fine-print">Alle Teilnehmenden sehen danach den Status „Runde abgesagt“. Anfragen und Zusagen sind dann nicht mehr möglich.</p>
+            {cancelError && <Alert>{cancelError}</Alert>}
+            <div className="row-actions">
+              <button className="button danger small" type="button" disabled={busy} aria-busy={cancelling || undefined} onClick={() => void cancelRound()}>
+                {cancelling ? 'Wird abgesagt …' : 'Runde endgültig absagen'}
+              </button>
+              <button className="button secondary small" type="button" disabled={busy} onClick={() => closeCancelConfirm(true)}>Zurück</button>
+            </div>
           </div>}
-        </> : upcoming && myRequest?.status === 'accepted' && <CalendarLinks group={group} round={round} />}
+        </section> : upcoming && myRequest?.status === 'accepted' && <CalendarLinks group={group} round={round} />}
       </ParticipationPanel>
       <section className="card appointment">
         <h2>Zur Runde</h2>
         <RoundDetails group={group} round={round} />
-        {isHost && !upcoming && <ShareLink id={round.id} title={group.title} />}
         {isHost && upcoming && <CalendarLinks group={group} round={round} />}
       </section>
     </div>
     <section className="card next-card">
       <div className="section-icon"><Clock3 size={22} aria-hidden="true" /></div>
       <div><h2>Beim nächsten Mal</h2><p className="muted">{nextRound ? 'Spiel mit derselben Gruppe weiter.' : 'Neue Termine findest du auf der Gruppenseite.'}</p>
-        {nextRound ? <RoundListItem round={nextRound} /> : <a className="text-link" href={roundNavigation(groupHref(group.id))}>Gruppe ansehen</a>}</div>
+        {nextRound ? <RoundListItem round={nextRound} /> : <a className="text-link" href={groupTarget}>Gruppe ansehen</a>}</div>
     </section>
   </div>
 }

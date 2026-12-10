@@ -135,3 +135,18 @@
   }
   .participation .button:active:not(:disabled) { transform: scale(.98); }
 }
+
+.participation-full-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.participation-full-note > svg { flex: none; margin-top: 2px; color: var(--accent); }

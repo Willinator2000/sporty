@@ -79,6 +79,10 @@ function HostParticipation({
 
   const pendingSection = <section className="participation-group" aria-labelledby="participation-pending">
     <h3 id="participation-pending">{upcoming ? 'Offene Anfragen' : 'Unbeantwortete Anfragen'} {pending.length > 0 && <span className="participation-count">{pending.length}</span>}</h3>
+    {upcoming && round.openSpots === 0 && pending.length > 0 && <p className="participation-full-note" role="status">
+      <Users size={16} aria-hidden="true" />
+      <span>Alle Plätze sind vergeben. Zusagen ist erst wieder möglich, wenn ein Platz frei wird.</span>
+    </p>}
     {pending.length === 0 && !showDeclinedInline ? <p className="fine-print">Keine offenen Anfragen.</p> :
       <ul className="participation-list">
         {pending.map(request => {
@@ -130,9 +134,11 @@ function HostParticipation({
     }
   </section>
 
+  const SummaryIcon = cancelled ? CircleX : upcoming ? Users : CalendarDays
+
   return <>
     <div className={`participation-summary${cancelled ? ' is-negative' : ''}`} role="status" aria-atomic="true">
-      <span className="participation-mark" aria-hidden="true"><Users size={20} /></span>
+      <span className="participation-mark" aria-hidden="true"><SummaryIcon size={20} /></span>
       <p>
         <strong>{upcoming ? confirmed : cancelled ? 'Runde abgesagt' : 'Termin vergangen'}</strong>
         <span>{upcoming ? (round.openSpots === 0 ? 'Ausgebucht' : round.openSpots === 1 ? '1 Platz frei' : `${round.openSpots} Plätze frei`) : confirmed}</span>
