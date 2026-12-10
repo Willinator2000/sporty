@@ -1,5 +1,6 @@
 const cookieName = '__Host-sporty-preview'
 const duration = 12 * 60 * 60
+const maxBetaDuration = 90 * 24 * 60 * 60
 const attemptWindow = 5 * 60
 const base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const encoder = new TextEncoder()
@@ -14,7 +15,15 @@ const sign = async (key, message) => new Uint8Array(
 )
 
 const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+const fromHex = (hex) => Uint8Array.from(hex.match(/../g), (byte) => Number.parseInt(byte, 16))
 const sessionMessage = (origin, expires, env) => ['preview', origin, expires, env.SPORTY_DEV_TOTP_SECRET].join('\0')
+const betaInviteMessage = (origin, expires, env) => ['beta-invite', origin, String(expires), env.SPORTY_DEV_TOTP_SECRET].join('\0')
+
+export async function createBetaInviteToken(origin, expires, env) {
+  const key = await keyFor(env)
+  const signature = await sign(key, betaInviteMessage(origin, expires, env))
+  return `${expires}.${toHex(signature)}`
+}
 
 function decodeSecret(value) {
   if (!/^[A-Z2-7]{32}$/.test(value ?? '')) return null
@@ -98,6 +107,7 @@ function authenticatorPage(next, status = 200) {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a0b0d">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
   <title>Developer access · Sporty</title>
   <link rel="icon" href="/app-icon-192.png?v=4">
   <link rel="stylesheet" href="/coming-soon/landing.css">
@@ -148,7 +158,31 @@ export async function handlePreviewAccess(request, env, url) {
   if (!env.SPORTY_DEV_ACCESS_KEY || !decodeSecret(env.SPORTY_DEV_TOTP_SECRET) || !env.DB) {
     return new Response('Developer access is temporarily unavailable.', { status: 503, headers: noStore })
   }
-  if (method === 'GET') return authenticatorPage(safeNext(url.searchParams.get('next')))
+  if (method === 'GET') {
+    const next = safeNext(url.searchParams.get('next'))
+    const invite = url.searchParams.get('invite')
+    if (invite === null) return authenticatorPage(next)
+    const now = Math.floor(Date.now() / 1000)
+    const key = await keyFor(env)
+    try {
+      if (!await allowedAttempt(env.DB, key, request, now)) return authenticatorPage(next, 429)
+    } catch {
+      return new Response('Developer access is temporarily unavailable.', { status: 503, headers: noStore })
+    }
+    const match = /^(\d{10,12})\.([0-9a-f]{64})$/.exec(invite)
+    const inviteExpires = match ? Number(match[1]) : 0
+    if (!match || inviteExpires <= now) return authenticatorPage(next, 401)
+    const valid = await crypto.subtle.verify(
+      'HMAC', key, fromHex(match[2]), encoder.encode(betaInviteMessage(url.origin, inviteExpires, env)),
+    )
+    if (!valid) return authenticatorPage(next, 401)
+    const betaDuration = Math.min(inviteExpires - now, maxBetaDuration)
+    const cookieExpires = now + betaDuration
+    const signature = await sign(key, sessionMessage(url.origin, cookieExpires, env))
+    const cookie = cookieName + '=' + cookieExpires + '.' + toHex(signature) +
+      '; Path=/; Max-Age=' + betaDuration + '; Secure; HttpOnly; SameSite=Lax'
+    return redirect(next, cookie)
+  }
   if (request.headers.get('Origin') !== url.origin) {
     return new Response(null, { status: 403, headers: noStore })
   }

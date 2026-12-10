@@ -7,6 +7,7 @@ import { exportJWK, exportPKCS8, generateKeyPair, jwtVerify, SignJWT } from 'jos
 import { handleAccount } from '../server/accounts.js'
 import { handleApi } from '../server/api.js'
 import { createWorker } from '../server/index.js'
+import { createBetaInviteToken } from '../server/previewAccess.js'
 
 const origin = 'https://sporty.test'
 const journal = JSON.parse(readFileSync(new URL('../../drizzle/meta/_journal.json', import.meta.url), 'utf8'))
@@ -100,6 +101,25 @@ test('developer preview requires a fresh authenticator code and a valid host-bou
   assert.equal((await get('/app', cookie, origin)).status, 303)
   assert.equal((await get('/app', cookie + 'a')).status, 303)
   assert.equal((await get('/app', cookie, customOrigin, { ...env, SPORTY_DEV_TOTP_SECRET: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' })).status, 303)
+
+  const betaEnv = { ...env, DB: testDatabase(t) }
+  const getBeta = (path, cookie) => get(path, cookie, customOrigin, betaEnv)
+
+  // Signed beta invite link grants persistent preview access without entering a TOTP code
+  const betaExpires = Math.floor(now / 1000) + 30 * 86400
+  const betaToken = await createBetaInviteToken(customOrigin, betaExpires, env)
+  const redeemed = await getBeta('/dev-access?' + new URLSearchParams({ invite: betaToken, next: '/app?rundensport=tennis' }))
+  assert.equal(redeemed.status, 303)
+  assert.equal(redeemed.headers.get('Location'), '/app?rundensport=tennis')
+  const betaSetCookie = redeemed.headers.get('Set-Cookie')
+  assert.match(betaSetCookie, /__Host-sporty-preview=.*; Path=\/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax/)
+  const betaCookie = betaSetCookie.split(';')[0]
+  assert.equal(await (await getBeta('/app', betaCookie)).text(), html)
+
+  // Tampered or expired beta invite links are rejected
+  assert.equal((await getBeta('/dev-access?invite=' + betaToken.slice(0, -1) + (betaToken.endsWith('0') ? '1' : '0'))).status, 401)
+  const expiredToken = await createBetaInviteToken(customOrigin, Math.floor(now / 1000) - 10, env)
+  assert.equal((await getBeta('/dev-access?invite=' + expiredToken)).status, 401)
 })
 
 function testDatabase(t) {
