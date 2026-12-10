@@ -5,7 +5,7 @@ import { SportyMark } from '../../src/Brand'
 import { readSportyTheme, watchSportyTheme } from '../../src/sportyTheme'
 import { placesHash } from '../../src/placesReturn'
 import {
-  ArrowLeft, CalendarDays, ChevronDown, Clock3, Copy, Download, MapPin, Smartphone, Users, X,
+  ArrowLeft, CalendarDays, ChevronDown, CircleCheck, Clock3, Copy, Download, MapPin, Share2, Smartphone, Users, X,
 } from 'lucide-react'
 import {
   api, berlinInput, costLabel, dateLabel, downloadCalendar, errorMessage, googleCalendar,
@@ -19,6 +19,7 @@ import { ParticipationPanel } from './ParticipationPanel'
 const navigationParams = new URLSearchParams(location.search)
 const cameFromRounds = navigationParams.get('von') === 'runden'
 const roundsScope = navigationParams.get('rundensport')
+const justCreatedRound = navigationParams.get('erstellt') === '1'
 const returnToRounds = '/app' + (roundsScope ? '?' + new URLSearchParams({ rundensport: roundsScope }) : '') + roundsOverviewHash
 const fromPlaces = navigationParams.get('quelle') === 'sportstaetten'
 const returnToApp = fromPlaces ? '/app' + placesHash : cameFromRounds ? returnToRounds : '/app'
@@ -154,7 +155,7 @@ function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: 
       }
       const data = group ? round : { ...round, title: value('title') || title, hostName: value('hostName'), sport }
       const result = await api<{ roundId: string }>(group ? '/groups/' + encodeURIComponent(group.id) + '/rounds' : '/groups', { method: 'POST', data })
-      const href = roundHref(result.roundId)
+      const href = roundHref(result.roundId) + '?erstellt=1'
       window.location.assign(roundNavigation(href))
     } catch (reason) {
       setError(errorMessage(reason))
@@ -172,15 +173,15 @@ function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: 
       </span></label>}
       <label>Start in Berliner Zeit<input name="startsAt" type="datetime-local" required min={berlinInput(new Date())}
         max={berlinInput(new Date(Date.now() + 366 * 86_400_000))} /></label>
-      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} placeholder={sport === 'bjj' ? 'Name des Gyms oder Dojos' : 'Name des Vereins oder Tennisplatzes'} defaultValue={previous?.venue ?? selectedVenue?.name} /></label>
-      <label>Adresse der Sportstätte<input name="address" type="text" required minLength={3} maxLength={160} placeholder="Straße, Hausnummer, Berlin" defaultValue={previous?.address ?? selectedVenue?.address} /></label>
+      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} enterKeyHint="next" placeholder={sport === 'bjj' ? 'Name des Gyms oder Dojos' : 'Name des Vereins oder Tennisplatzes'} defaultValue={previous?.venue ?? selectedVenue?.name} /></label>
+      <label>Adresse der Sportstätte<input name="address" type="text" required minLength={3} maxLength={160} enterKeyHint="next" placeholder="Straße, Hausnummer, Berlin" defaultValue={previous?.address ?? selectedVenue?.address} /></label>
       {selectedVenue && <p className="fine-print">Kläre Termin, Zugang und eine nötige Buchung direkt mit der Sportstätte.</p>}
     </fieldset>
     <fieldset className="round-form-section" disabled={busy}>
       <legend>Einladung</legend>
       <div className={group ? undefined : 'form-grid round-invite-fields'}>
-        {!group && <label>Dein Anzeigename<input name="hostName" type="text" required minLength={2} maxLength={40} autoComplete="nickname" /></label>}
-        <label>Plätze für Gäste<input name="capacity" type="number" inputMode="numeric" min={1} max={40} step={1} required defaultValue={previous?.capacity ?? 2} /></label>
+        {!group && <label>Dein Anzeigename<input name="hostName" type="text" required minLength={2} maxLength={40} autoComplete="nickname" enterKeyHint="next" /></label>}
+        <label>Plätze für Gäste<input name="capacity" type="number" inputMode="numeric" min={1} max={40} step={1} enterKeyHint="done" required defaultValue={previous?.capacity ?? 2} /></label>
       </div>
     </fieldset>
     <details className="round-form-options" onInvalidCapture={event => {
@@ -191,7 +192,13 @@ function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: 
         window.requestAnimationFrame(() => { field.focus(); field.reportValidity() })
       }
     }}>
-      <summary><span>Weitere Angaben<small>{duration ? `${duration} Min.` : 'Dauer offen'} · {costSummary}</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
+      <summary>
+        <span className="round-form-options-title">
+          <span className="round-form-options-head">Weitere Angaben <span className="optional-tag">Optional</span></span>
+          <small>{duration ? `${duration} Min.` : 'Dauer offen'} · {costSummary}</small>
+        </span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </summary>
       <fieldset disabled={busy} aria-label="Weitere Angaben zur Runde">
         {!group && <label>Titel der Runde<input name="title" type="text" minLength={3} maxLength={80} placeholder={title} /></label>}
         <label>Spielniveau oder Gürtel<input name="level" type="text" minLength={2} maxLength={60} placeholder={sport === 'bjj' ? 'z. B. Weiß- und Blaugurt' : 'z. B. Anfänger oder LK 18–23'} defaultValue={previous?.level} /></label>
@@ -297,24 +304,76 @@ function GroupPage({ id }: { id: string }) {
   </div>
 }
 
-function ShareLink({ id }: { id: string }) {
+async function shareRoundLink(
+  title: string,
+  link: string,
+  setStatus: (message: string) => void,
+  field?: HTMLInputElement | null,
+) {
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: `${title} · Sporty`, url: link })
+      setStatus('Einladung geteilt.')
+      return
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === 'AbortError') return
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(link)
+    setStatus('Einladungslink kopiert.')
+  } catch {
+    field?.focus()
+    field?.select()
+    setStatus(field ? 'Der Link ist markiert und bereit zum Kopieren.' : 'Öffne unten den Einladungslink zum Kopieren.')
+  }
+}
+
+function CreatedInviteBanner({ id, title }: { id: string; title: string }) {
+  const [status, setStatus] = useState('')
+  const link = new URL(roundHref(id), window.location.origin).href
+  return <section className="card created-invite-banner" aria-labelledby="round-created-title">
+    <div className="created-invite-head">
+      <CircleCheck size={22} aria-hidden="true" />
+      <div>
+        <h2 id="round-created-title">Runde gespeichert</h2>
+        <p>Teile jetzt die Einladung mit deiner Gruppe.</p>
+      </div>
+    </div>
+    <div className="created-invite-actions">
+      <button className="button primary" type="button" onClick={() => void shareRoundLink(title, link, setStatus)}>
+        <Share2 size={18} aria-hidden="true" /> Einladung teilen
+      </button>
+      <a className="button secondary small" href="#einladung-teilen">Zum Link</a>
+    </div>
+    {status && <p className="created-invite-status" role="status">{status}</p>}
+  </section>
+}
+
+function ShareLink({ id, title }: { id: string; title: string }) {
   const field = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState('')
   const link = new URL(roundHref(id), window.location.origin).href
-  return <div className="share-box">
+  const canNativeShare = typeof navigator.share === 'function'
+  return <div className="share-box" id="einladung-teilen">
     <label htmlFor="round-link">Einladungslink</label>
     <div className="share-row">
       <input id="round-link" ref={field} readOnly value={link} onClick={(event) => event.currentTarget.select()} />
-      <button className="button secondary" type="button" onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(link)
-          setStatus('Link kopiert.')
-        } catch {
-          field.current?.focus()
-          field.current?.select()
-          setStatus('Der Link ist markiert und bereit zum Kopieren.')
-        }
-      }}><Copy size={17} aria-hidden="true" /> Link kopieren</button>
+      <div className="share-actions">
+        <button className="button primary small" type="button" onClick={() => void shareRoundLink(title, link, setStatus, field.current)}>
+          <Share2 size={16} aria-hidden="true" /> Einladung teilen
+        </button>
+        {canNativeShare && <button className="button secondary small" type="button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(link)
+            setStatus('Einladungslink kopiert.')
+          } catch {
+            field.current?.focus()
+            field.current?.select()
+            setStatus('Der Link ist markiert und bereit zum Kopieren.')
+          }
+        }}><Copy size={16} aria-hidden="true" /> Kopieren</button>}
+      </div>
     </div>
     {status && <p className="fine-print" role="status">{status}</p>}
   </div>
@@ -421,10 +480,11 @@ function RoundPage({ id }: { id: string }) {
       <p className="round-intro-host">{round.venue} · organisiert von {group.hostName}</p>
     </header>
     {error && <Alert>{error}</Alert>}
+    {isHost && upcoming && justCreatedRound && <CreatedInviteBanner id={round.id} title={group.title} />}
     <div className="detail-grid round-detail-grid">
       <ParticipationPanel data={data} busy={busy} error={actionError}
         invite={isHost ? <>
-          {upcoming && <ShareLink id={round.id} />}
+          {upcoming && <ShareLink id={round.id} title={group.title} />}
           <RoundFeedShare id={round.id} postId={data.feedPostId} canShare={upcoming} refresh={refresh} />
         </> : undefined}
         onRequest={name => void action('/requests', 'POST', { name })}
@@ -443,7 +503,7 @@ function RoundPage({ id }: { id: string }) {
       <section className="card appointment">
         <h2>Zur Runde</h2>
         <RoundDetails group={group} round={round} />
-        {isHost && !upcoming && <ShareLink id={round.id} />}
+        {isHost && !upcoming && <ShareLink id={round.id} title={group.title} />}
         {isHost && upcoming && <CalendarLinks group={group} round={round} />}
       </section>
     </div>
