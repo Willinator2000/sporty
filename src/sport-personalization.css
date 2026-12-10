@@ -1,3 +1,80 @@
+/* Tailored color worlds for the 5 core focus sports (BJJ, Tennis, Fußball, Laufen, Basketball) */
+.app.app--shared[data-sport='tennis'] {
+  --accent: #a64622;
+  --glass-tint: #a64622;
+  --canvas: #faf7f4;
+  --line: #e9ded6;
+}
+:root[data-theme='dark'] .app.app--shared[data-sport='tennis'] {
+  --accent: #f0ad8e;
+  --accent-ink: #1e110c;
+  --glass-tint: #f0ad8e;
+  --canvas: #171412;
+  --line: #322925;
+}
+
+.app.app--shared[data-sport='bjj'] {
+  --accent: #2c497a;
+  --glass-tint: #2c497a;
+  --canvas: #f5f7fb;
+  --line: #dce2ee;
+}
+:root[data-theme='dark'] .app.app--shared[data-sport='bjj'] {
+  --accent: #9cbff9;
+  --accent-ink: #0c1424;
+  --glass-tint: #9cbff9;
+  --canvas: #12151c;
+  --line: #272f40;
+}
+
+.sport-team-bar {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: .6rem 0 .25rem;
+  -webkit-overflow-scrolling: touch;
+}
+.sport-team-bar::-webkit-scrollbar { display: none; }
+.sport-team-label {
+  flex: none;
+  font-size: .78rem;
+  font-weight: 650;
+  color: var(--muted);
+  padding-inline-end: .2rem;
+}
+.sport-team-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 34px;
+  padding: .3rem .72rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .8rem;
+  font-weight: 640;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.sport-team-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+}
+.sport-team-pill[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.sport-team-pill[aria-pressed='true'] .sport-team-dot {
+  box-shadow: 0 0 0 1.5px currentColor;
+}
+
 .app.app--shared[data-sport-world='racket'] {
   --category-light: #984224;
   --category-dark: #f0ad8e;
@@ -35,6 +112,20 @@
   --category-dark: #e6be7c;
 }
 
+/* Core focus sport palette overrides (win over generic sport-world categories) */
+.app.app--shared[data-sport='fussball'] {
+  --category-light: #1e6b40;
+  --category-dark: #7fe0a6;
+}
+.app.app--shared[data-sport='laufen'] {
+  --category-light: #bf441d;
+  --category-dark: #ff9f74;
+}
+.app.app--shared[data-sport='basketball'] {
+  --category-light: #b35512;
+  --category-dark: #f6ad67;
+}
+
 .app.app--shared[data-sport-world]:not([data-sport='tennis'], [data-sport='bjj'], [data-sport-world='open']) {
   --accent: var(--category-light);
   --glass-tint: var(--category-light);
@@ -48,6 +139,36 @@
   --canvas: color-mix(in srgb, var(--category-light) 12%, #151617);
   --line: color-mix(in srgb, var(--category-dark) 19%, #292b2d);
 }
+
+/* Optional team theme override (applies ONLY inside that sport's feed) */
+.app.app--shared[data-sport-world][data-team-accent='true'] {
+  --accent: var(--team-accent-light);
+  --accent-ink: var(--team-ink-light);
+  --glass-tint: var(--team-accent-light);
+  --canvas: color-mix(in srgb, var(--team-accent-light) 5%, #fafaf9);
+  --line: color-mix(in srgb, var(--team-accent-light) 22%, #e6e7e8);
+}
+:root[data-theme='dark'] .app.app--shared[data-sport-world][data-team-accent='true'] {
+  --accent: var(--team-accent-dark);
+  --accent-ink: var(--team-ink-dark);
+  --glass-tint: var(--team-accent-dark);
+  --canvas: color-mix(in srgb, var(--team-accent-light) 14%, #101215);
+  --line: color-mix(in srgb, var(--team-accent-dark) 22%, #242830);
+}
+
+/* Sport Switcher custom icon badges for the 5 focus sports */
+.sport-switch-dialog .select-sport-row[data-sport='fussball'] { --option-tint: #23864e; }
+.sport-switch-dialog .select-sport-row[data-sport='laufen'] { --option-tint: #d94e20; }
+.sport-switch-dialog .select-sport-row[data-sport='basketball'] { --option-tint: #c85c14; }
+.sport-switch-dialog .selector-symbol--sport {
+  background: color-mix(in srgb, var(--option-tint, var(--ink)) 14%, var(--surface));
+  color: var(--option-tint, var(--ink));
+}
+:root[data-theme='dark'] .sport-switch-dialog .select-sport-row[data-sport='tennis'] { --option-tint: #f0ad8e; }
+:root[data-theme='dark'] .sport-switch-dialog .select-sport-row[data-sport='bjj'] { --option-tint: #9cbff9; }
+:root[data-theme='dark'] .sport-switch-dialog .select-sport-row[data-sport='fussball'] { --option-tint: #7fe0a6; }
+:root[data-theme='dark'] .sport-switch-dialog .select-sport-row[data-sport='laufen'] { --option-tint: #ff9f74; }
+:root[data-theme='dark'] .sport-switch-dialog .select-sport-row[data-sport='basketball'] { --option-tint: #f6ad67; }
 
 .app--shared .compact-sport:not([data-pilot]) {
   --sport-text: var(--ink);
@@ -126,6 +247,21 @@
   --sport-text: #f1f8f2;
   --sport-secondary: #a4e0b6;
   --sport-edge: #49765d;
+}
+[data-sport='basketball'] .compact-sport:not([data-pilot]) {
+  --sport-fill: #331f12;
+  --sport-text: #fdf6ef;
+  --sport-secondary: #f6ad67;
+  --sport-edge: #7b4c29;
+}
+.app.app--shared[data-team-accent='true'] .compact-sport:not([data-pilot]) {
+  --sport-fill: var(--team-banner-bg, #16243b);
+  --sport-text: #f7f9fc;
+  --sport-secondary: var(--team-accent-dark);
+  --sport-edge: color-mix(in srgb, var(--team-accent-dark) 42%, transparent);
+}
+.app.app--shared[data-team-accent='true'] .compact-sport:not([data-pilot]) .compact-sport-actions {
+  background: color-mix(in srgb, var(--team-banner-bg, #16243b) 78%, #000);
 }
 [data-sport-world='team'] [data-motif] h1,
 [data-sport-world='combat'] [data-motif] h1 {

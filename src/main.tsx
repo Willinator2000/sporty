@@ -18,7 +18,9 @@ import { RoundsOverview } from './RoundsOverview'
 import { SharedInbox, type MessagePeer } from './SharedInbox'
 import { SharedMatch, hasConnection as sharedMatchAvailable } from './SharedMatch'
 import { SportCatalog } from './SportCatalog'
+import { SportIcon, hasCustomSportIcon } from './SportIcon'
 import { SportWorld } from './SportWorld'
+import { readSelectedTeams, resolveTeamTheme, saveSelectedTeam, teamsForSport } from './teamThemes'
 import { Training } from './Training'
 import { sportyStateKey, watchSportyTheme } from './sportyTheme'
 import { getSportWorld, type WorldAction } from './sportWorlds'
@@ -378,7 +380,9 @@ function SportSelector({ state, current, onSelect, onManage }: {
       {!current ? <Check className="sport-option-check" size={18} aria-hidden="true" /> : sharedApp && <ChevronRight className="sport-option-arrow" size={17} aria-hidden="true" />}
     </button>
     {state.sports.map((sport) => <button type="button" className="select-sport-row" key={sport} onClick={() => onSelect(sport)} aria-pressed={sport === current} data-sport={sport}>
-      <SportyMark size={43} sport={isFeaturedSport(sport) ? sport : 'sporty'} />
+      {hasCustomSportIcon(sport)
+        ? <span className="selector-symbol selector-symbol--sport" data-sport={sport}><SportIcon sport={sport} size={21} /></span>
+        : <SportyMark size={43} sport={isFeaturedSport(sport) ? sport : 'sporty'} />}
       <span><strong>{describeSport(sport).label}</strong><small>{state.primary === sport ? 'Priorisierte Sportart' : sharedApp ? getSportWorld(sport).eyebrow : 'Sportwelt öffnen'}</small></span>
       {sport === current ? <Check className="sport-option-check" size={18} aria-hidden="true" /> : sharedApp && <ChevronRight className="sport-option-arrow" size={17} aria-hidden="true" />}
     </button>)}
@@ -499,6 +503,8 @@ function App() {
   const [nudgeReady, setNudgeReady] = useState(false)
   const [waitingLevel, setWaitingLevel] = useState<Sport | null>(null)
   const [composerMode, setComposerMode] = useState<ComposerMode | null>(null)
+  const [selectedTeams, setSelectedTeams] = useState(readSelectedTeams)
+  const [viewingLinkedPost, setViewingLinkedPost] = useState(() => sharedApp && new URLSearchParams(location.search).has('post'))
   const sportTrigger = useRef<HTMLButtonElement>(null)
   const scrollHeader = useScrollHeader(sharedApp && state.complete)
 
@@ -659,8 +665,17 @@ function App() {
     { label: sharedApp ? 'Profil' : world?.nav.profile ?? 'Profil', Icon: UserRound, value: 'profile' },
   ] as const
   const activeTabIndex = links.findIndex(({ value }) => value === tab)
+  const activeTeam = tab === 'home' ? resolveTeamTheme(sport, selectedTeams) : null
+  const availableTeams = tab === 'home' ? teamsForSport(sport) : []
+  const appStyle = activeTeam ? {
+    '--team-accent-light': activeTeam.accentLight,
+    '--team-accent-dark': activeTeam.accentDark,
+    '--team-ink-light': activeTeam.inkLight,
+    '--team-ink-dark': activeTeam.inkDark,
+    '--team-banner-bg': activeTeam.bannerBg,
+  } as CSSProperties : undefined
 
-  return <div className={sharedApp ? 'app app--shared' : 'app'} data-page={tab} data-sport={sport ?? 'all'} data-sport-world={presentation?.theme} data-world-tone={world?.tone} data-world-layout={world?.layout}>
+  return <div className={sharedApp ? 'app app--shared' : 'app'} data-page={tab} data-sport={sport ?? 'all'} data-sport-world={presentation?.theme} data-world-tone={world?.tone} data-world-layout={world?.layout} data-team-accent={activeTeam ? 'true' : undefined} style={appStyle}>
     <header className="topbar" ref={scrollHeader}>
       <div className="topbar-inner">
         <button className="brand-button" aria-label={world ? `${world.title} Startseite` : 'Sporty-Übersicht öffnen'} onClick={() => navigate('home')}>
@@ -694,8 +709,8 @@ function App() {
             else navigate(value)
           }}>
           <span className="nav-icon">
-            {sharedApp && value === 'sport' && featured
-              ? <SportyMark size={21} sport={featured} />
+            {sharedApp && value === 'sport' && sport && hasCustomSportIcon(sport)
+              ? <SportIcon sport={sport} size={21} strokeWidth={1.9} />
               : <Icon size={22} strokeWidth={tab === value ? 2.15 : 1.75} aria-hidden="true" />}
           </span>
           <span className="nav-label">{sharedApp && value === 'sport' && <span className="desktop-sport-label" aria-hidden="true">Sport · </span>}{label}</span>
@@ -722,18 +737,30 @@ function App() {
               onFindOpenMat={sharedApp && featured === 'bjj' ? () => explore('bookings', undefined, 'Open Mat') : undefined}
               onCompose={compose}
               onLevel={() => { setWaitingLevel(sport); setModal('level') }} />
+            {sharedApp && availableTeams.length > 0 && <div className="sport-team-bar" role="group" aria-label="Team-Akzent wählen">
+              <span className="sport-team-label">Team</span>
+              <button type="button" className="sport-team-pill" aria-pressed={!activeTeam}
+                onClick={() => setSelectedTeams(saveSelectedTeam(sport, null))}>Standard</button>
+              {availableTeams.map((team) => <button key={team.id} type="button" className="sport-team-pill"
+                aria-pressed={activeTeam?.id === team.id}
+                onClick={() => setSelectedTeams(saveSelectedTeam(sport, activeTeam?.id === team.id ? null : team.id))}>
+                <span className="sport-team-dot" style={{ background: team.accentDark }} aria-hidden="true" />
+                {team.shortName}
+              </button>)}
+            </div>}
             {showNudge && <div className="inline-prompt">
               <span className="prompt-icon"><House size={21} /></span>
               <div><strong>{describeSport(sport).label} direkt beim Start?</strong><p>Öffne beim nächsten Besuch gleich diese Sportwelt.</p></div>
               <div className="prompt-actions"><button className="btn primary compact" onClick={() => patch({ defaultSport: sport })}>Festlegen</button>
                 <button className="btn plain compact" onClick={() => patch({ dismissed: [...state.dismissed, sport] })}>Nicht jetzt</button></div>
             </div>}
-          </> : sharedApp ? <h1 className="app-feed-heading">Feed</h1>
+          </> : sharedApp ? (!viewingLinkedPost && <h1 className="app-feed-heading">Feed</h1>)
             : <Overview state={state} onTraining={() => navigate('training')} onMatches={() => showMatches(active)} onExplore={explore} />}
           <div id="world-feed">
             <SportFeed key={`${sport ?? 'all'}:${auth.session?.account?.id ?? 'guest'}`} sport={active} sports={sport ? undefined : selectedSports} onNavigate={navigate} onMessage={message}
               onMatch={showMatches} onExplore={explore} initialFollowing={state.contacts} blocked={state.blocked}
               shared={sharedApp} roundsPath={publicRoundsPath} onSharedMessage={sharedMessage}
+              onExitLinkedPost={() => setViewingLinkedPost(false)}
               composerMode={composerMode} onCompose={compose} onCloseComposer={() => setComposerMode(null)}
               showOverview={false} feedTitle={world ? `${world.title} im Feed` : 'Feed'} />
           </div>

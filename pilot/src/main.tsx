@@ -529,8 +529,7 @@ function RoundPage({ id }: { id: string }) {
 
   return <div className="internal" data-sport={group.sport}>
     <div className="round-links">
-      {cameFromRounds && <BackLink href={returnToRounds}>Zur Rundenübersicht</BackLink>}
-      <BackLink href={groupTarget}>Zur Gruppe</BackLink>
+      <BackLink href={groupTarget}><ArrowLeft size={15} aria-hidden="true" /> Gruppe</BackLink>
     </div>
     <header className="page-intro round-intro">
       <p className="location">{sportName[group.sport]} · Berlin</p>

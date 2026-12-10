@@ -16,9 +16,9 @@
   inline-size: 41px;
   block-size: 41px;
   border: 1px solid currentColor;
-  border-color: color-mix(in srgb, currentColor 14%, transparent);
+  border-color: color-mix(in srgb, currentColor 16%, transparent);
   border-radius: 12px;
-  background: #ffffffa6;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
 }
 .participation-summary p { display: grid; gap: 3px; }
 .participation-summary strong { font-size: 1.07rem; line-height: 1.28; }
@@ -68,13 +68,13 @@
   height: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: #d7e3d8;
+  background: var(--line);
 }
 .participation-meter > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #397154;
+  background: var(--accent);
   transform-origin: left center;
 }
 
@@ -99,14 +99,15 @@
   align-items: center;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 8px;
-  padding: 9px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #f8faf7;
+  background: var(--soft);
+  color: var(--ink);
 }
-.participation-person.is-confirmed { background: #f1f7ee; }
-.participation-person.is-confirmed.is-just-saved { border-color: #b4dcab; background: #e8f4e3; }
-.participation-person.is-declined-feedback { border-color: #e8bfb8; background: #fae4e0; }
+.participation-person.is-confirmed { background: color-mix(in srgb, #22734b 8%, var(--surface)); }
+.participation-person.is-confirmed.is-just-saved { border-color: #b4dcab; background: #e8f4e3; color: #175035; }
+.participation-person.is-declined-feedback { border-color: #e8bfb8; background: #fae4e0; color: #782421; }
 .participation-person.is-confirmed > svg { color: #22734b; }
 .participation-person.is-declined-feedback > svg { color: #8b2b29; }
 .participation-person:not(.is-confirmed, .is-declined-feedback) > svg { color: #805c1e; }
@@ -114,7 +115,7 @@
 .participation-person-feedback { font-size: .84rem; font-weight: 660; line-height: 1.35; }
 .participation-person-feedback.is-positive { color: #175035; }
 .participation-person-feedback.is-negative { color: #782421; }
-.participation-person strong, .participation-closed-person strong { overflow-wrap: anywhere; }
+.participation-person strong, .participation-closed-person strong { color: inherit; overflow-wrap: anywhere; }
 .participation-person .row-actions { grid-column: 2; }
 .participation-history summary {
   align-content: center;
@@ -124,10 +125,50 @@
   font-size: .9rem;
   font-weight: 660;
 }
-.participation-history summary:focus-visible { outline: 3px solid #3b845f; outline-offset: 3px; }
+.participation-history summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .participation-closed-person { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 
-.participation h2:focus-visible { outline: 3px solid #3b845f; outline-offset: 4px; }
+.participation h2:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+
+:root[data-theme='dark'] .participation-summary.is-positive,
+:root[data-theme='dark'] .participation-person.is-confirmed.is-just-saved {
+  color: #c5edd3;
+  background: #1c3325;
+  border-color: #366346;
+}
+:root[data-theme='dark'] .participation-summary.is-waiting,
+:root[data-theme='dark'] .participation-join-state.is-waiting {
+  color: #f8d991;
+  background: #362c19;
+  border-color: #6b562e;
+}
+:root[data-theme='dark'] .participation-summary.is-negative,
+:root[data-theme='dark'] .participation-person.is-declined-feedback {
+  color: #ffd5d1;
+  background: #3b2221;
+  border-color: #764743;
+}
+:root[data-theme='dark'] .participation-join-state.is-positive {
+  color: #0e2418;
+  background: #84d6a6;
+  border-color: #84d6a6;
+}
+:root[data-theme='dark'] .participation-count {
+  color: #f8d991;
+  background: #493a22;
+}
+:root[data-theme='dark'] .participation-person {
+  background: var(--subtle);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .participation-person.is-confirmed {
+  background: color-mix(in srgb, #84d6a6 11%, var(--subtle));
+}
+:root[data-theme='dark'] .participation-person.is-confirmed > svg { color: #84d6a6; }
+:root[data-theme='dark'] .participation-person.is-declined-feedback > svg { color: #f0a8a2; }
+:root[data-theme='dark'] .participation-person:not(.is-confirmed, .is-declined-feedback) > svg { color: #f3cd7a; }
+:root[data-theme='dark'] .participation-person-feedback.is-positive { color: #c5edd3; }
+:root[data-theme='dark'] .participation-person-feedback.is-negative { color: #ffd5d1; }
 
 @media (prefers-reduced-motion: no-preference) {
   .participation .button {

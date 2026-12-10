@@ -97,6 +97,100 @@
   margin-top: 27px;
 }
 
+.community-shared .community-timeline {
+  margin-top: 8px;
+}
+
+.community-post-detail-bar {
+  display: flex;
+  align-items: center;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--community-line);
+  margin-bottom: 6px;
+}
+
+.community-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px 6px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--community-ink);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 760;
+  letter-spacing: -.02em;
+  cursor: pointer;
+}
+
+.community-back-button svg {
+  padding: 6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--community-ink) 8%, var(--community-surface));
+}
+
+.community-back-button:hover svg {
+  background: var(--community-tint);
+}
+
+.community-post-sport {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.community-post-sport svg {
+  color: var(--accent);
+  flex: none;
+}
+
+.community-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 2px;
+  padding: 0;
+}
+
+.community-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--community-surface));
+  color: var(--community-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.community-pill-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid var(--community-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--community-surface));
+  color: var(--community-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.community-pill-action:hover {
+  border-color: var(--accent);
+}
+
 .community-section-heading {
   display: flex;
   justify-content: space-between;
@@ -900,6 +994,11 @@
   display: block;
   font-size: .78rem;
   overflow-wrap: anywhere;
+}
+.community-shared .community-post-byline span.community-post-sport {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .community-shared .community-post-header .community-icon-button { margin-right: -.52rem; }
 

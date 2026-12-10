@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import type { SportWorldConfig, WorldAction } from './sportWorlds'
 import { getSportPresentation } from './sportPersonalization'
+import { SportIcon, hasCustomSportIcon } from './SportIcon'
 import { venues } from './discoveryData'
 import './world.css'
 
@@ -55,7 +56,7 @@ export function SportWorld({ world, city, level, onAction, onLevel, compact = fa
   onCompose?: (mode: 'invitation' | 'question') => void
 }) {
   const heading = useId()
-  const SportIcon = sportIcons[world.tone]
+  const FallbackToneIcon = sportIcons[world.tone]
   const PrimaryIcon = actionIcons[world.primary.action]
   const SpotlightIcon = actionIcons[world.spotlight.action]
   const photo = heroPhotos[world.id] === world.photo ? world.photo : undefined
@@ -66,7 +67,7 @@ export function SportWorld({ world, city, level, onAction, onLevel, compact = fa
     const bjj = world.id === 'bjj'
     const pilot = tennis || bjj
     const style = getSportPresentation(world.id)
-    const Motif = sportMotifs.get(world.id) ?? (style.theme === 'precision' ? Target : SportIcon)
+    const Motif = sportMotifs.get(world.id) ?? (style.theme === 'precision' ? Target : FallbackToneIcon)
     const hasPlaces = venues.some((venue) => venue.city === city && venue.sports.includes(world.id))
     const context = tennis ? 'Sandplätze, Halle und das nächste Doppel' : bjj ? 'Gi, No-Gi und die nächste Open Mat' : style.signature ?? world.eyebrow
     const primaryLabel = tennis ? 'Platz finden' : bjj && onFindOpenMat ? 'Open Mats finden' : style.invite
@@ -84,7 +85,9 @@ export function SportWorld({ world, city, level, onAction, onLevel, compact = fa
           <p className="compact-sport-context">{context}</p>
         </div>
         {photo && <img className="compact-sport-photo" src={photo} alt="" decoding="async" />}
-        {!pilot && <span className="compact-sport-motif" aria-hidden="true"><Motif size={28} strokeWidth={1.4} /></span>}
+        {!pilot && <span className="compact-sport-motif" aria-hidden="true">
+          {hasCustomSportIcon(world.id) ? <SportIcon sport={world.id} size={32} strokeWidth={1.65} /> : <Motif size={28} strokeWidth={1.4} />}
+        </span>}
       </div>
       <div className="compact-sport-actions">
         <button type="button" className="compact-sport-primary" onClick={primary}>
@@ -141,7 +144,9 @@ export function SportWorld({ world, city, level, onAction, onLevel, compact = fa
           </div>
         )}
         <div className="sport-world-intro">
-          <p className="sport-world-eyebrow"><SportIcon size={16} aria-hidden="true" /> {world.eyebrow}</p>
+          <p className="sport-world-eyebrow">
+            {hasCustomSportIcon(world.id) ? <SportIcon sport={world.id} size={17} /> : <FallbackToneIcon size={16} aria-hidden="true" />} {world.eyebrow}
+          </p>
           <h1 id={heading}>{world.title}</h1>
           <p className="sport-world-tagline">{world.tagline}</p>
         </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowUpRight, Bell, Bookmark, CalendarDays, CalendarPlus, Check, ChevronRight, CircleHelp,
+  ArrowLeft, ArrowUpRight, Bell, Bookmark, CalendarDays, CalendarPlus, Check, ChevronRight, CircleHelp,
   Clock3, Ellipsis, FileText, Flag, Globe2, Heart, ImagePlus, ListFilter, MapPin, MessageCircle, Plus, RotateCw, Send,
   ShoppingBag, Trash2, Trophy, UserRoundPlus, Users, Video, X,
 } from 'lucide-react'
@@ -11,6 +11,7 @@ import {
   type CommunityViewer, type SharedPost, type SharedPostKind, type SharedRound,
 } from './communityApi'
 import { readSavedFeedPreference, saveFeedPreference } from './cookiePreferences'
+import { SportIcon, hasCustomSportIcon } from './SportIcon'
 import { describeSport, isFeaturedSport, type FeaturedSport, type Sport } from './sports'
 import { getSportPresentation } from './sportPersonalization'
 import './community.css'
@@ -495,6 +496,21 @@ type SportFeedProps = CommunityProps & {
   onCompose?: (mode: ComposerMode) => void
   onCloseComposer?: () => void
   onSharedMessage?: (target: CommunityViewer) => void
+  onExitLinkedPost?: () => void
+}
+
+function splitPostBody(text: string): { body: string; meta: { label: string; value: string }[] } {
+  const lines = text.split('\n').map(line => line.trim())
+  const meta: { label: string; value: string }[] = []
+  const kept: string[] = []
+  for (const line of lines) {
+    const match = line.match(/^([A-Za-zÄÖÜäöüß &/-]{2,28})\s*·\s*(.{1,48})$/)
+    if (match) meta.push({ label: match[1].trim(), value: match[2].trim() })
+    else kept.push(line)
+  }
+  if (meta.length < 2) return { body: text, meta: [] }
+  const body = kept.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  return { body, meta }
 }
 
 export function SportFeed(props: SportFeedProps) {
@@ -788,7 +804,7 @@ function SharedReportSheet({ needsName, onClose, onReport }: {
   </Sheet>
 }
 
-function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, feedTitle = 'Feed', composerMode, onCompose, onCloseComposer, roundsPath }: SportFeedProps) {
+function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, onExitLinkedPost, feedTitle = 'Feed', composerMode, onCompose, onCloseComposer, roundsPath }: SportFeedProps) {
   const [posts, setPosts] = useState<SharedPost[]>([])
   const [viewer, setViewer] = useState<CommunityViewer | null>(null)
   const [saved, setSaved] = useLocal<string[]>('sporty:shared-saved-posts-v1', [])
@@ -910,6 +926,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
     url.searchParams.delete('post')
     history.replaceState(null, '', url.href)
     setPostId(null)
+    onExitLinkedPost?.()
   }
 
   async function updateViewer(name: string) {
@@ -1024,7 +1041,12 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
           <RotateCw size={17} aria-hidden="true" />
         </button>
       </div>}
-      {postId && <button className="community-text-button" type="button" onClick={exitLinkedPost}>Zum Feed</button>}
+      {postId && <div className="community-post-detail-bar">
+        <button className="community-back-button" type="button" onClick={exitLinkedPost} aria-label="Zurück zum Feed">
+          <ArrowLeft size={20} aria-hidden="true" />
+          <span>Beitrag</span>
+        </button>
+      </div>}
       {hasNewPosts && !savedOnly && !postId && !loadError && <button type="button" className="community-secondary community-new-posts"
         disabled={refreshing} onClick={refreshFeed}>Neue Beiträge anzeigen</button>}
       {(loadError || savedFailed) && <div className="community-feed-error">
@@ -1055,12 +1077,16 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
           const canPlanRound = post.kind === 'invitation' && roundsPath && isFeaturedSport(post.sport)
           const planUrl = canPlanRound ? new URL(roundsPath, window.location.origin) : null
           planUrl?.searchParams.set('sport', post.sport)
+          const parsedBody = post.text ? splitPostBody(post.text) : { body: '', meta: [] }
           return <article className="community-post" key={post.id} id={'post-' + post.id}>
             <header className="community-post-header">
               <Avatar name={post.author} />
               <div className="community-post-byline">
                 <strong><a className="community-author-link" href={communityProfilePath(post.authorId)}>{post.author}</a></strong>
-                <span>{describeSport(post.sport).label} · <time dateTime={post.createdAt}>{formatPostAge(post.createdAt)}</time></span>
+                <span className="community-post-sport">
+                  {hasCustomSportIcon(post.sport) && <SportIcon sport={post.sport} size={13} />}
+                  {describeSport(post.sport).label} · <time dateTime={post.createdAt}>{formatPostAge(post.createdAt)}</time>
+                </span>
               </div>
               <button type="button" className="community-icon-button" aria-label="Beitragsoptionen" title="Beitragsoptionen" aria-haspopup="dialog"
                 onClick={() => setOptionsPost(post)}><Ellipsis size={22} strokeWidth={1.7} /></button>
@@ -1072,14 +1098,21 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
             {!post.round && !post.mediaUrl && (post.text || post.kind === 'invitation') && <div className="community-post-copy">
               {post.kind === 'question' && <span className="community-tag"><CircleHelp size={14} />Frage</span>}
               {post.kind === 'invitation' && <span className="community-tag"><Users size={14} />Einladung</span>}
-              {post.text && <p>{post.text}</p>}
+              {parsedBody.body && <p>{parsedBody.body}</p>}
+              {parsedBody.meta.length > 0 && <ul className="community-meta-pills" aria-label="Details">
+                {parsedBody.meta.map((entry, index) => (
+                  <li key={`${entry.label}-${index}`} className="community-meta-pill" title={`${entry.label}: ${entry.value}`}>
+                    {entry.value}
+                  </li>
+                ))}
+              </ul>}
               {post.kind === 'invitation' && <div className="community-invite-actions">
-                {planUrl && <a className="community-text-button" href={withRoundsReturn(planUrl.href, post.sport)}>
-                  <CalendarPlus size={16} aria-hidden="true" /> Eigene Runde planen
-                </a>}
-                <button type="button" className="community-text-button" onClick={() => onMatch ? onMatch(post.sport) : onNavigate('matches')}>
+                <button type="button" className="community-pill-action" onClick={() => onMatch ? onMatch(post.sport) : onNavigate('matches')}>
                   {post.sport === 'tennis' ? 'Tennisrunden ansehen' : post.sport === 'bjj' ? 'Open Mats ansehen' : 'Runden ansehen'} <ArrowUpRight size={15} />
                 </button>
+                {planUrl && <a className="community-text-button" href={withRoundsReturn(planUrl.href, post.sport)}>
+                  <CalendarPlus size={15} aria-hidden="true" /> Runde planen
+                </a>}
               </div>}
             </div>}
             <footer className="community-post-actions">
