@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronRight, CircleCheck, CircleX, Clock3, Plus, Users } from 'lucide-react'
 import { groupHref, roundHref, shortDate, timeLabel, useResource, withRoundsReturn, type Dashboard } from '../pilot/src/data'
-import { describeSport, isFeaturedSport, type Sport } from './sports'
+import { describeSport, isCoreRoundSport, type Sport } from './sports'
 import './rounds-overview.css'
 
 type StatusTone = 'waiting' | 'confirmed' | 'cancelled' | 'neutral'
@@ -186,7 +186,7 @@ export function RoundsOverview({ sport, heading = 'Runden', createHref, onInvite
   createHref: string
   onInvite: () => void
 }) {
-  const supported = !sport || isFeaturedSport(sport)
+  const supported = !sport || isCoreRoundSport(sport)
   return <section className="rounds-overview" id="runden" aria-labelledby="rounds-heading">
     <header className="rounds-overview-heading">
       <div>

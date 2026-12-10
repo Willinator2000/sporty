@@ -2,6 +2,8 @@ import groups from '../shared/sport-groups.json'
 
 export type Sport = string
 export type FeaturedSport = 'tennis' | 'bjj'
+export const coreRoundSports = ['tennis', 'bjj', 'fussball', 'laufen', 'basketball'] as const
+export type CoreRoundSport = typeof coreRoundSports[number]
 
 export interface SportInfo {
   id: Sport
@@ -24,6 +26,10 @@ const normalize = (value: string) => value.toLowerCase().normalize('NFD').replac
 
 export function isFeaturedSport(sport: Sport | null | undefined): sport is FeaturedSport {
   return sport === 'tennis' || sport === 'bjj'
+}
+
+export function isCoreRoundSport(sport: Sport | null | undefined): sport is CoreRoundSport {
+  return sport === 'tennis' || sport === 'bjj' || sport === 'fussball' || sport === 'laufen' || sport === 'basketball'
 }
 
 export function describeSport(id: Sport): SportInfo {

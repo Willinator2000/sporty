@@ -5,7 +5,7 @@ import { handlePreviewAccess, hasPreviewAccess, previewAccessRedirect } from './
 const headers = {
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
-  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.basemaps.cartocdn.com https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self'",
 }
 
 const communityEntryParams = ['anmeldung', 'post', 'profil', 'rundensport', 'admin']

@@ -12,7 +12,7 @@ import {
 } from './communityApi'
 import { readSavedFeedPreference, saveFeedPreference } from './cookiePreferences'
 import { SportIcon, hasCustomSportIcon } from './SportIcon'
-import { describeSport, isFeaturedSport, type FeaturedSport, type Sport } from './sports'
+import { describeSport, isCoreRoundSport, isFeaturedSport, type FeaturedSport, type Sport } from './sports'
 import { getSportPresentation } from './sportPersonalization'
 import './community.css'
 
@@ -1322,7 +1322,7 @@ function SharedSportFeed({ sport, sports, onNavigate, onMatch, onSharedMessage, 
       <div className="community-post-grid">
         {visible.map(post => {
           const bookmarked = saved.includes(post.id)
-          const canPlanRound = post.kind === 'invitation' && roundsPath && isFeaturedSport(post.sport)
+          const canPlanRound = post.kind === 'invitation' && roundsPath && isCoreRoundSport(post.sport)
           const planUrl = canPlanRound ? new URL(roundsPath, window.location.origin) : null
           planUrl?.searchParams.set('sport', post.sport)
           const parsedBody = post.text ? splitPostBody(post.text) : { body: '', meta: [] }

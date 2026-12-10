@@ -11,7 +11,7 @@
 .spx button:disabled, .spx-drawer button:disabled { cursor: default; opacity: .46; }
 .spx svg, .spx-drawer svg { flex: 0 0 auto; }
 .spx h2, .spx h3, .spx h4, .spx p, .spx-drawer h3, .spx-drawer h4, .spx-drawer p { margin: 0; }
-.spx button:focus-visible, .spx select:focus-visible, .spx input:focus-visible, .spx-drawer :is(button, a, input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.spx :is(button, a, select, input):focus-visible, .spx-drawer :is(button, a, input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .spx-section-nav {
   display: flex;
   gap: 7px;
@@ -177,12 +177,12 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 42px;
+  min-height: 44px;
   border: 1px solid var(--line, #e7e9e2);
   border-radius: 10px;
-  padding: 0 9px;
-  font-size: .76rem !important;
-  font-weight: 750 !important;
+  padding: 0 10px;
+  font-size: .78rem !important;
+  font-weight: 720 !important;
   white-space: nowrap;
   background: var(--surface, #fff);
 }
@@ -411,6 +411,9 @@ body:has(.spx-drawer[open]) { overflow: hidden; }
 @media (max-width: 365px) {
   .spx-place { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 7px; padding: 9px; }
   .spx-place-icon { width: 34px; height: 34px; }
-  .spx-filters button { padding-inline: 8px; }
-  .spx-compact { padding-inline: 6px; }
+  .spx-filters button { padding-inline: 10px; }
+  .spx-compact { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spx *, .spx-drawer * { scroll-behavior: auto; }
 }

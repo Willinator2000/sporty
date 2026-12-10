@@ -132,9 +132,11 @@ const roundFields = (id, groupId, round, now) => [
 const insertRound = `INSERT INTO pilot_rounds (id, group_id, starts_at, duration_minutes, venue, address, level, capacity, cost_cents, created_at)
   SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
 
+const coreRoundSports = new Set(['tennis', 'bjj', 'fussball', 'laufen', 'basketball'])
+
 async function createGroup(db, fields, hash, now) {
-  if (fields.sport !== 'tennis' && fields.sport !== 'bjj') {
-    throw new ApiError(400, 'Wähle Tennis oder Brazilian Jiu-Jitsu.')
+  if (!coreRoundSports.has(fields.sport)) {
+    throw new ApiError(400, 'Wähle eine der fünf Sportarten: Tennis, BJJ, Fußball, Laufen oder Basketball.')
   }
   const title = line(fields.title, 'Der Name der Runde', 3, 80)
   const hostName = line(fields.hostName, 'Dein Anzeigename', 2, 40)

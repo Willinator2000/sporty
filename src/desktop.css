@@ -10,7 +10,7 @@
 .shared-inbox-layout[data-thread-active='true'] .shared-inbox-sidebar {
   display: none;
 }
-.rounds-overview-split, .spx-map-layout, .spx-venue-results { display: contents; }
+.rounds-overview-split { display: contents; }
 
 @media (min-width: 60rem) {
   .app.app--shared {
@@ -206,18 +206,19 @@
   .desktop-inbox-dialog .shared-inbox-list button { border-radius: .65rem; padding-inline: .35rem; }
   .desktop-inbox-dialog .shared-inbox-list button:is(:hover, [aria-current]) { background: var(--subtle); }
 
-  .app--shared .spx-map-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 1rem;
-    margin-top: 1rem;
-  }
-  .app--shared .spx-map-area { position: sticky; top: 1.5rem; min-width: 0; }
+  .app--shared .spx-map-area { min-width: 0; }
   .app--shared .spx-map-area :is(.spx-real-map-panel, .spx-map-loading) { margin-top: 0; }
-  .app--shared .spx-map-area .spx-real-map { height: min(56dvh, 32rem); min-height: 16rem; }
-  .app--shared .spx-venue-results { display: block; min-width: 0; }
-  .app--shared .spx-venue-results:not(:has(.spx-active-venue)) .spx-venue-header { margin-top: 0; }
+  .app--shared .spx-map-area .spx-real-map-wrap { height: min(64dvh, 36rem); min-height: 24rem; }
+  .app--shared .spx-map-detail-card {
+    inset: auto auto 14px 14px;
+    width: min(100% - 28px, 28rem);
+  }
+  .app--shared .spx-venue-results { min-width: 0; }
+  .app--shared .spx-place-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 
   .app--shared[data-page='profile'] .main-column { max-width: 57rem; }
   .app--shared .sp-profile-hero {

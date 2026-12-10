@@ -572,3 +572,136 @@ test('server validates round data, matches origin and requires JSON for writes',
   assert.equal(typeof deniedType.data.error, 'string')
   assert.deepEqual((await guest('/api/me')).data, { groups: [], requests: [] })
 })
+
+test('all 5 core sports support group and round creation and invalid sports are rejected', async (t) => {
+  const env = { DB: testDatabase(t) }
+  const host = browser(env)
+  const guest = browser(env)
+  const cases = [
+    { sport: 'tennis', title: 'Tennis am Grunewald', venue: 'LTTC „Rot-Weiß“ e. V.', address: 'Gottfried-von-Cramm-Weg 47–55, 14193 Berlin' },
+    { sport: 'bjj', title: 'Freitag Open Mat', venue: 'Fenriz Gym / Gracie Academy', address: 'Lobeckstraße 36, 10969 Berlin' },
+    { sport: 'fussball', title: 'Kleinfeld am Abend', venue: 'Tempelhofer Feld', address: 'Tempelhofer Damm 45, 12101 Berlin' },
+    { sport: 'laufen', title: 'Tempoläufe im Park', venue: 'Großer Tiergarten', address: 'Straße des 17. Juni, 10785 Berlin' },
+    { sport: 'basketball', title: '3x3 auf dem Freiplatz', venue: 'Boxhagener Platz Basketballfeld', address: 'Boxhagener Platz, 10245 Berlin' },
+  ]
+
+  for (const [index, entry] of cases.entries()) {
+    const created = await host('/api/groups', {
+      method: 'POST',
+      body: {
+        ...roundFields(index + 2),
+        title: entry.title,
+        hostName: 'Mika',
+        sport: entry.sport,
+        venue: entry.venue,
+        address: entry.address,
+      },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    const group = await guest(`/api/groups/${created.data.groupId}`)
+    assert.equal(group.status, 200)
+    assert.equal(group.data.group.sport, entry.sport)
+    assert.equal(group.data.rounds.length, 1)
+
+    const round = await guest(`/api/rounds/${created.data.roundId}`)
+    assert.equal(round.status, 200)
+    assert.equal(round.data.group.sport, entry.sport)
+    assert.equal(round.data.round.venue, entry.venue)
+    assert.equal(round.data.round.address, entry.address)
+  }
+
+  const activity = await host('/api/me')
+  assert.equal(activity.status, 200)
+  assert.deepEqual(
+    activity.data.groups.map(({ sport }) => sport).sort(),
+    ['basketball', 'bjj', 'fussball', 'laufen', 'tennis'],
+  )
+
+  for (const invalidSport of ['schwimmen', 'klettern', 'unknown', '']) {
+    const rejected = await host('/api/groups', {
+      method: 'POST',
+      body: { ...roundFields(2), title: 'Ungültige Sportart', hostName: 'Mika', sport: invalidSport },
+    })
+    assert.equal(rejected.status, 400)
+    assert.equal(typeof rejected.data.error, 'string')
+    assert.match(rejected.data.error, /Tennis.*BJJ.*Fußball.*Laufen.*Basketball/)
+  }
+})
+
+test('0008_pilot_core_sports.sql preserves existing rounds, requests, and feed links in a foreign-key-safe transaction', (t) => {
+  const migrationIndex = journal.entries.findIndex(({ tag }) => tag === '0008_pilot_core_sports')
+  assert.ok(migrationIndex > 0, '0008_pilot_core_sports must be registered in _journal.json')
+  const sqlite = new DatabaseSync(':memory:')
+  t.after(() => sqlite.close())
+  sqlite.exec('PRAGMA foreign_keys = ON')
+
+  for (const sql of migrations.slice(0, migrationIndex)) {
+    sqlite.exec(sql)
+  }
+
+  const now = '2026-12-10T10:00:00.000Z'
+  const future = '2026-12-20T18:00:00.000Z'
+  sqlite.prepare(`INSERT INTO pilot_groups (id, owner_hash, title, host_name, sport, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+    .run('group-tennis', 'owner-1', 'Tennisrunde', 'Alex', 'tennis', now)
+  sqlite.prepare(`INSERT INTO pilot_groups (id, owner_hash, title, host_name, sport, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+    .run('group-bjj', 'owner-2', 'BJJ-Matte', 'Jo', 'bjj', now)
+  sqlite.prepare(`INSERT INTO pilot_rounds (id, group_id, starts_at, duration_minutes, venue, address, level, capacity, cost_cents, state, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?)`)
+    .run('round-tennis', 'group-tennis', future, 90, 'Tennispark', 'Parkweg 1, Berlin', 'Mittel', 2, 500, now)
+  sqlite.prepare(`INSERT INTO pilot_rounds (id, group_id, starts_at, duration_minutes, venue, address, level, capacity, cost_cents, state, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?)`)
+    .run('round-bjj', 'group-bjj', future, 60, 'Fenriz Gym', 'Lobeckstraße 36, Berlin', 'Alle Gürtel', 4, 0, now)
+  sqlite.prepare(`INSERT INTO pilot_requests (id, round_id, visitor_hash, name, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'accepted', ?, ?)`)
+    .run('req-1', 'round-tennis', 'visitor-1', 'Lina', now, now)
+  sqlite.prepare(`INSERT INTO community_profiles (id, session_hash, name) VALUES (?, ?, ?)`)
+    .run('profile-1', 'owner-1', 'Alex')
+  sqlite.prepare(`INSERT INTO community_posts (id, author_id, sport, kind, text, created_at, round_id)
+    VALUES (?, ?, 'tennis', 'invitation', ?, ?, ?)`)
+    .run('post-shared', 'profile-1', 'Kommt vorbei!', now, 'round-tennis')
+  sqlite.prepare(`INSERT INTO community_comments (id, post_id, author_id, text, created_at)
+    VALUES (?, ?, ?, ?, ?)`)
+    .run('comment-1', 'post-shared', 'profile-1', 'Bin dabei', now)
+
+  sqlite.exec('BEGIN')
+  try {
+    sqlite.exec(migrations[migrationIndex])
+    sqlite.exec('COMMIT')
+  } catch (error) {
+    sqlite.exec('ROLLBACK')
+    throw error
+  }
+
+  assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(), [])
+  const plain = (rows) => rows.map((row) => ({ ...row }))
+  assert.deepEqual(
+    plain(sqlite.prepare('SELECT id, sport FROM pilot_groups ORDER BY id').all()),
+    [{ id: 'group-bjj', sport: 'bjj' }, { id: 'group-tennis', sport: 'tennis' }],
+  )
+  assert.deepEqual(
+    plain(sqlite.prepare('SELECT id, group_id FROM pilot_rounds ORDER BY id').all()),
+    [{ id: 'round-bjj', group_id: 'group-bjj' }, { id: 'round-tennis', group_id: 'group-tennis' }],
+  )
+  assert.deepEqual(
+    plain(sqlite.prepare('SELECT id, round_id, status FROM pilot_requests').all()),
+    [{ id: 'req-1', round_id: 'round-tennis', status: 'accepted' }],
+  )
+  assert.deepEqual(
+    plain(sqlite.prepare('SELECT id, round_id FROM community_posts').all()),
+    [{ id: 'post-shared', round_id: 'round-tennis' }],
+  )
+  assert.deepEqual(
+    plain(sqlite.prepare('SELECT id, post_id FROM community_comments').all()),
+    [{ id: 'comment-1', post_id: 'post-shared' }],
+  )
+
+  for (const sport of ['fussball', 'laufen', 'basketball']) {
+    sqlite.prepare(`INSERT INTO pilot_groups (id, owner_hash, title, host_name, sport, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(`group-${sport}`, 'owner-3', `Runde ${sport}`, 'Sam', sport, now)
+  }
+  assert.throws(
+    () => sqlite.prepare(`INSERT INTO pilot_groups (id, owner_hash, title, host_name, sport, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .run('group-invalid', 'owner-3', 'Ungültig', 'Sam', 'schwimmen', now),
+    /CHECK constraint failed/,
+  )
+})

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { cities, equipment, sourceCheckDate, type City } from './discoveryData'
 import { OfficialRankings } from './OfficialRankings'
-import type { PlacesView } from './placesReturn'
+import type { PlaceFilter as PlacesReturnFilter, PlacesView } from './placesReturn'
 import { describeSport, isFeaturedSport, type Sport as SportId } from './sports'
 import { getSportPresentation } from './sportPersonalization'
 import { CitySelect, VerifiedPlaces } from './VerifiedPlaces'
@@ -693,7 +693,7 @@ function Events({ sport, city }: { sport: Sport | null; city: City }) {
 function Places({ sport, initialCity, initialFilter, shared, roundsPath, restoredView }: {
   sport: SportId | null
   initialCity: City
-  initialFilter?: PlaceFilter | 'Open Mat'
+  initialFilter?: PlacesReturnFilter
   shared: boolean
   roundsPath?: string
   restoredView?: PlacesView
@@ -703,8 +703,8 @@ function Places({ sport, initialCity, initialFilter, shared, roundsPath, restore
   const demoSport = isFeaturedSport(sport) ? sport : null
   return <>
     {showDemo
-      ? <DemoBookings sport={demoSport} city={city} onCityChange={setCity} initialKind={initialFilter === 'Open Mat' ? undefined : initialFilter} />
-      : <VerifiedPlaces sport={sport} city={city} onCityChange={setCity} initialFilter={initialFilter === 'club' || initialFilter === 'Open Mat' ? initialFilter : 'all'}
+      ? <DemoBookings sport={demoSport} city={city} onCityChange={setCity} initialKind={initialFilter === 'club' || initialFilter === 'all' ? initialFilter : undefined} />
+      : <VerifiedPlaces sport={sport} city={city} onCityChange={setCity} initialFilter={initialFilter ?? 'all'}
           roundsPath={roundsPath} restoredView={restoredView} />}
     {!shared && (!sport || demoSport) && <div className="spx-demo-booking-switch">
       <button className="spx-compact" type="button" onClick={() => {
@@ -737,7 +737,7 @@ function OfficialEvents({ sport }: { sport: Sport | null }) {
 
 export function Discover({ sport, city, section, onSection, onMessage, onInvite, initialPlaceFilter, shared = false, roundsPath, restoredPlaces }: {
   sport: SportId | null
-  initialPlaceFilter?: PlaceFilter | 'Open Mat'
+  initialPlaceFilter?: PlacesReturnFilter
   city?: string
   section: ExploreSection
   onSection: (section: ExploreSection) => void

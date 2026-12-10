@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export type Sport = 'tennis' | 'bjj'
+export type Sport = 'tennis' | 'bjj' | 'fussball' | 'laufen' | 'basketball'
 export type Group = { id: string; title: string; hostName: string; sport: Sport }
 export type Round = {
   id: string
@@ -38,7 +38,45 @@ export type Dashboard = {
   }>
 }
 
-export const sportName: Record<Sport, string> = { tennis: 'Tennis', bjj: 'Brazilian Jiu-Jitsu' }
+export const sportName: Record<Sport, string> = {
+  tennis: 'Tennis',
+  bjj: 'Brazilian Jiu-Jitsu',
+  fussball: 'Fußball',
+  laufen: 'Laufen',
+  basketball: 'Basketball',
+}
+
+export const defaultRoundTitle: Record<Sport, string> = {
+  tennis: 'Tennisrunde',
+  bjj: 'BJJ-Runde',
+  fussball: 'Fußballrunde',
+  laufen: 'Laufrunde',
+  basketball: 'Basketballrunde',
+}
+
+export const sportVenuePlaceholder: Record<Sport, string> = {
+  tennis: 'Name des Vereins oder Tennisplatzes',
+  bjj: 'Name des Gyms oder Dojos',
+  fussball: 'Name des Sportplatzes oder Vereins',
+  laufen: 'Park, Laufbahn oder Treffpunkt',
+  basketball: 'Name des Courts oder Vereins',
+}
+
+export const sportLevelLabel: Record<Sport, string> = {
+  tennis: 'Spielniveau',
+  bjj: 'Gürtel oder Niveau',
+  fussball: 'Spielniveau',
+  laufen: 'Tempo oder Niveau',
+  basketball: 'Spielniveau',
+}
+
+export const sportLevelPlaceholder: Record<Sport, string> = {
+  tennis: 'z. B. Anfänger oder LK 18–23',
+  bjj: 'z. B. Weiß- und Blaugurt',
+  fussball: 'z. B. Freizeitkick oder Verein',
+  laufen: 'z. B. 5:30–6:00 min/km, locker',
+  basketball: 'z. B. 3x3 Freizeit oder Liga',
+}
 export const requestLabel: Record<Participation['status'], string> = {
   pending: 'Anfrage offen', accepted: 'Dabei', declined: 'Abgelehnt', withdrawn: 'Zurückgezogen',
 }

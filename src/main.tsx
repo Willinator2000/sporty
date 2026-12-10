@@ -25,7 +25,7 @@ import { Training } from './Training'
 import { sportyStateKey, watchSportyTheme } from './sportyTheme'
 import { getSportWorld, type WorldAction } from './sportWorlds'
 import { coreSportLevels, getSportPresentation, sportRank } from './sportPersonalization'
-import { describeSport, isFeaturedSport, type Sport } from './sports'
+import { describeSport, isCoreRoundSport, isFeaturedSport, type Sport } from './sports'
 import './styles.css'
 import './app-shell.css'
 import './sport-personalization.css'
@@ -628,7 +628,7 @@ function App() {
   const world = sport ? getSportWorld(sport) : null
   const presentation = sport ? getSportPresentation(sport) : null
   const alternateWorld = presentation && !featured && presentation.theme !== 'open'
-  const roundUrl = active === 'bjj' ? `${publicRoundsPath}?sport=bjj` : publicRoundsPath
+  const roundUrl = isCoreRoundSport(active) ? `${publicRoundsPath}?sport=${active}` : publicRoundsPath
 
   function showMatches(selected: Sport) {
     if (selected !== active) setSport(selected)

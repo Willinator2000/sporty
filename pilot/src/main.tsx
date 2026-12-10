@@ -1,16 +1,17 @@
 import { createRoot } from 'react-dom/client'
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { venues, type Venue } from '../../src/discoveryData'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { venues, type Venue, type VenueAccess } from '../../src/discoveryData'
+import { coreRoundSports, isCoreRoundSport } from '../../src/sports'
 import { SportyMark } from '../../src/Brand'
 import { readSportyTheme, watchSportyTheme } from '../../src/sportyTheme'
 import { placesHash } from '../../src/placesReturn'
 import {
-  AlertTriangle, ArrowLeft, CalendarDays, ChevronDown, CircleCheck, CircleX, Clock3, Copy, Download, MapPin, Share2, Smartphone, Users, X,
+  AlertTriangle, ArrowLeft, CalendarDays, Check, ChevronDown, CircleCheck, CircleX, Clock3, Copy, Download, MapPin, Search, Share2, Smartphone, Users, X,
 } from 'lucide-react'
 import {
-  api, berlinInput, costLabel, dateLabel, downloadCalendar, errorMessage, googleCalendar,
-  groupHref, isUpcoming, parseBerlinInput, requestLabel, roundHref, roundsOverviewHash, shortDate, sportName,
-  timeLabel, useResource, withRoundsReturn,
+  api, berlinInput, costLabel, dateLabel, defaultRoundTitle, downloadCalendar, errorMessage, googleCalendar,
+  groupHref, isUpcoming, parseBerlinInput, requestLabel, roundHref, roundsOverviewHash, shortDate,
+  sportLevelLabel, sportLevelPlaceholder, sportName, sportVenuePlaceholder, timeLabel, useResource, withRoundsReturn,
   type Dashboard, type Group, type GroupView, type Participation, type Round, type RoundView, type Sport,
 } from './data'
 import './styles.css'
@@ -24,7 +25,9 @@ const returnToRounds = '/app' + (roundsScope ? '?' + new URLSearchParams({ runde
 const fromPlaces = navigationParams.get('quelle') === 'sportstaetten'
 const returnToApp = fromPlaces ? '/app' + placesHash : cameFromRounds ? returnToRounds : '/app'
 const roundContext = navigationParams.get('sport')
-document.documentElement.dataset.sport = (cameFromRounds ? roundsScope : roundContext) || 'all'
+const validRoundContext = isCoreRoundSport(roundContext) ? roundContext : null
+const validRoundsScope = isCoreRoundSport(roundsScope) ? roundsScope : null
+document.documentElement.dataset.sport = validRoundContext || validRoundsScope || 'all'
 watchSportyTheme(readSportyTheme())
 
 function roundNavigation(href: string) {
@@ -126,19 +129,105 @@ function RequestBadge({ status, cancelled = false }: { status: Participation['st
   return <Badge tone={tone}>{cancelled ? 'Runde abgesagt' : requestLabel[status]}</Badge>
 }
 
-function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: {
+type InitialVenueSelection = {
+  id?: string
+  name: string
+  address: string
+}
+
+const venueFilterChips: ReadonlyArray<{ value: 'all' | VenueAccess; label: string }> = [
+  { value: 'all', label: 'Alle' },
+  { value: 'free', label: 'Kostenlos' },
+  { value: 'club', label: 'Verein' },
+  { value: 'bookable', label: 'Buchbar' },
+]
+
+const venueAccessBadge: Record<VenueAccess, string> = {
+  free: 'Kostenlos',
+  club: 'Verein',
+  bookable: 'Platz buchbar',
+}
+
+function normalizeVenueSearch(value: string) {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replaceAll('ß', 'ss')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function RoundForm({ group, previous, initialSport = 'tennis', initialVenue }: {
   group?: Group
   previous?: Round
   initialSport?: Sport
-  selectedVenue?: Pick<Venue, 'name' | 'address'>
+  initialVenue?: InitialVenueSelection
 }) {
+  const searchId = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [sport, setSport] = useState(group?.sport ?? initialSport)
+  const [sport, setSport] = useState<Sport>(group?.sport ?? initialSport)
+  const matchedPrevious = previous
+    ? venues.find((venue) =>
+        venue.city === 'Berlin'
+        && venue.sports.includes(group?.sport ?? initialSport)
+        && venue.name === previous.venue
+        && venue.address === previous.address)
+    : undefined
+  const [selectedVenueId, setSelectedVenueId] = useState<string | null>(
+    previous ? (matchedPrevious?.id ?? null) : (initialVenue?.id ?? null),
+  )
+  const [venueName, setVenueName] = useState(previous?.venue ?? initialVenue?.name ?? '')
+  const [venueAddress, setVenueAddress] = useState(previous?.address ?? initialVenue?.address ?? '')
+  const [venueAccessFilter, setVenueAccessFilter] = useState<'all' | VenueAccess>('all')
+  const [venueQuery, setVenueQuery] = useState('')
   const [duration, setDuration] = useState(String(previous?.durationMinutes ?? 90))
   const [cost, setCost] = useState(String((previous?.costCents ?? 0) / 100))
-  const title = sport === 'bjj' ? 'BJJ-Runde' : 'Tennisrunde'
+  const title = defaultRoundTitle[sport]
   const costSummary = cost === '' ? 'Kosten offen' : costLabel(Math.round(Number(cost) * 100))
+
+  const sportVenues = useMemo(
+    () => venues.filter((venue) => venue.city === 'Berlin' && venue.sports.includes(sport)),
+    [sport],
+  )
+
+  const filteredVenues = useMemo(() => {
+    const terms = normalizeVenueSearch(venueQuery).split(' ').filter(Boolean)
+    return sportVenues.filter((venue) => {
+      if (venueAccessFilter !== 'all' && venue.access !== venueAccessFilter) return false
+      if (!terms.length) return true
+      const haystack = normalizeVenueSearch(`${venue.name} ${venue.district} ${venue.address} ${venue.tags.join(' ')}`)
+      return terms.every((term) => haystack.includes(term))
+    })
+  }, [sportVenues, venueAccessFilter, venueQuery])
+
+  const pickedVenue = selectedVenueId
+    ? sportVenues.find((venue) => venue.id === selectedVenueId) ?? null
+    : null
+
+  function handleSportChange(nextSport: Sport) {
+    setSport(nextSport)
+    if (!group) {
+      document.documentElement.dataset.sport = nextSport
+    }
+    if (selectedVenueId) {
+      const currentVenue = venues.find((venue) => venue.id === selectedVenueId)
+      if (!currentVenue || !currentVenue.sports.includes(nextSport)) {
+        setSelectedVenueId(null)
+        if (currentVenue && venueName === currentVenue.name && venueAddress === currentVenue.address) {
+          setVenueName('')
+          setVenueAddress('')
+        }
+      }
+    }
+  }
+
+  function selectVenue(venue: Venue) {
+    setSelectedVenueId(venue.id)
+    setVenueName(venue.name)
+    setVenueAddress(venue.address)
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -167,15 +256,124 @@ function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: 
     <fieldset className="round-form-section" disabled={busy}>
       <legend>Termin und Ort</legend>
       {!group && <label>Sportart<span className="round-sport-select">
-        <select name="sport" value={sport} onChange={event => setSport(event.target.value as Sport)}>
-          <option value="tennis">Tennis</option><option value="bjj">Brazilian Jiu-Jitsu</option>
+        <select name="sport" value={sport} onChange={event => handleSportChange(event.target.value as Sport)}>
+          {coreRoundSports.map((sportId) => (
+            <option key={sportId} value={sportId}>{sportName[sportId]}</option>
+          ))}
         </select><ChevronDown size={18} aria-hidden="true" />
       </span></label>}
       <label>Start in Berliner Zeit<input name="startsAt" type="datetime-local" required min={berlinInput(new Date())}
         max={berlinInput(new Date(Date.now() + 366 * 86_400_000))} /></label>
-      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} enterKeyHint="next" placeholder={sport === 'bjj' ? 'Name des Gyms oder Dojos' : 'Name des Vereins oder Tennisplatzes'} defaultValue={previous?.venue ?? selectedVenue?.name} /></label>
-      <label>Adresse der Sportstätte<input name="address" type="text" required minLength={3} maxLength={160} enterKeyHint="next" placeholder="Straße, Hausnummer, Berlin" defaultValue={previous?.address ?? selectedVenue?.address} /></label>
-      {selectedVenue && <p className="fine-print">Kläre Termin, Zugang und eine nötige Buchung direkt mit der Sportstätte.</p>}
+      <div className="venue-picker">
+        <div className="venue-picker-head">
+          <label className="venue-picker-label" htmlFor={searchId}>Sportstätte in Berlin wählen</label>
+          <span className="venue-picker-count" aria-live="polite">{filteredVenues.length} {filteredVenues.length === 1 ? 'Ort' : 'Orte'}</span>
+        </div>
+        <div className="venue-filter-chips" role="group" aria-label="Sportstätten nach Art filtern">
+          {venueFilterChips.map((chip) => (
+            <button
+              key={chip.value}
+              type="button"
+              className="venue-filter-chip"
+              aria-pressed={venueAccessFilter === chip.value}
+              onClick={() => setVenueAccessFilter(chip.value)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+        <div className="venue-search-wrap">
+          <Search size={17} aria-hidden="true" />
+          <input
+            id={searchId}
+            type="search"
+            className="venue-search-input"
+            value={venueQuery}
+            onChange={(event) => setVenueQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
+            }}
+            placeholder="Sportstätte oder Bezirk suchen"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+        </div>
+        {filteredVenues.length > 0 ? (
+          <ul className="venue-picker-list" role="list" aria-label={`Sportstätten in Berlin für ${sportName[sport]}`}>
+            {filteredVenues.map((venue) => {
+              const isSelected = selectedVenueId === venue.id
+              return (
+                <li key={venue.id}>
+                  <button
+                    type="button"
+                    className="venue-picker-item"
+                    aria-pressed={isSelected}
+                    onClick={() => selectVenue(venue)}
+                  >
+                    <span className="venue-picker-item-top">
+                      <strong>{venue.name}</strong>
+                      <span className={'venue-access-badge is-' + venue.access}>
+                        {isSelected && <Check size={13} aria-hidden="true" />}
+                        {venueAccessBadge[venue.access]}
+                      </span>
+                    </span>
+                    <span className="venue-picker-item-meta">{venue.district} · {venue.address}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <div className="venue-picker-empty">
+            <p className="fine-print">Keine passende Sportstätte in dieser Auswahl. Du kannst Ort und Adresse unten auch frei eintragen.</p>
+            {(venueAccessFilter !== 'all' || venueQuery.trim() !== '') && (
+              <button
+                type="button"
+                className="button secondary small"
+                onClick={() => { setVenueAccessFilter('all'); setVenueQuery('') }}
+              >
+                Filter zurücksetzen
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <label>Sportstätte<input name="venue" type="text" required minLength={2} maxLength={120} enterKeyHint="next"
+        placeholder={sportVenuePlaceholder[sport]} value={venueName} onChange={(event) => {
+          const nextName = event.target.value
+          setVenueName(nextName)
+          if (pickedVenue && nextName !== pickedVenue.name) setSelectedVenueId(null)
+        }} /></label>
+      <label>Adresse der Sportstätte<input name="address" type="text" required minLength={3} maxLength={160} enterKeyHint="next"
+        placeholder="Straße, Hausnummer, Berlin" value={venueAddress} onChange={(event) => {
+          const nextAddress = event.target.value
+          setVenueAddress(nextAddress)
+          if (pickedVenue && nextAddress !== pickedVenue.address) setSelectedVenueId(null)
+        }} /></label>
+      {pickedVenue ? (
+        pickedVenue.booking?.href || pickedVenue.access === 'bookable' || pickedVenue.access === 'club' ? (
+          <div className="venue-booking-hint">
+            <a
+              className="venue-booking-link"
+              href={pickedVenue.booking?.href ?? pickedVenue.source}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Platz direkt beim Anbieter/Verein buchen ↗
+            </a>
+            <p className="fine-print">Kläre Termin und Zugang direkt vor Ort.</p>
+          </div>
+        ) : (
+          <div className="venue-booking-hint is-free">
+            <p className="fine-print">Öffentliche Anlage in Berlin · Keine Platzbuchung nötig.</p>
+          </div>
+        )
+      ) : initialVenue ? (
+        <p className="fine-print">Kläre Termin, Zugang und eine nötige Buchung direkt mit der Sportstätte.</p>
+      ) : null}
     </fieldset>
     <fieldset className="round-form-section" disabled={busy}>
       <legend>Einladung</legend>
@@ -201,7 +399,7 @@ function RoundForm({ group, previous, initialSport = 'tennis', selectedVenue }: 
       </summary>
       <fieldset disabled={busy} aria-label="Weitere Angaben zur Runde">
         {!group && <label>Titel der Runde<input name="title" type="text" minLength={3} maxLength={80} placeholder={title} /></label>}
-        <label>Spielniveau oder Gürtel<input name="level" type="text" minLength={2} maxLength={60} placeholder={sport === 'bjj' ? 'z. B. Weiß- und Blaugurt' : 'z. B. Anfänger oder LK 18–23'} defaultValue={previous?.level} /></label>
+        <label>{sportLevelLabel[sport]}<input name="level" type="text" minLength={2} maxLength={60} placeholder={sportLevelPlaceholder[sport]} defaultValue={previous?.level} /></label>
         <div className="form-grid round-option-numbers">
           <label>Dauer in Minuten<input name="durationMinutes" type="number" inputMode="numeric" min={15} max={360} step={1} required value={duration} onChange={event => setDuration(event.target.value)} /></label>
           <label>Kosten pro Person in €<input name="cost" type="number" min={0} max={1000} step="0.01" inputMode="decimal" required value={cost} onChange={event => setCost(event.target.value)} /></label>
@@ -237,12 +435,27 @@ function MyRounds() {
 }
 
 function Home() {
+  const venueId = navigationParams.get('ort')?.trim() ?? ''
+  const ortVenue = venueId ? venues.find((venue) => venue.id === venueId && venue.city === 'Berlin') : undefined
   const requestedSport = navigationParams.get('sport')
-  const initialSport = requestedSport === 'bjj' ? 'bjj' : 'tennis'
-  const venueId = navigationParams.get('ort')
-  const selectedVenue = requestedSport === 'tennis' || requestedSport === 'bjj'
-    ? venues.find((venue) => venue.id === venueId && venue.city === 'Berlin' && venue.sports.includes(requestedSport))
-    : undefined
+  const initialSport: Sport = isCoreRoundSport(requestedSport)
+    ? requestedSport
+    : (ortVenue?.sports.find(isCoreRoundSport) ?? 'tennis')
+  const matchedOrtVenue = ortVenue && ortVenue.sports.includes(initialSport) ? ortVenue : undefined
+  const fallbackVenueName = navigationParams.get('venue')?.trim() ?? ''
+  const fallbackVenueAddress = navigationParams.get('address')?.trim() ?? ''
+  const initialVenue: InitialVenueSelection | undefined = matchedOrtVenue
+    ? { id: matchedOrtVenue.id, name: matchedOrtVenue.name, address: matchedOrtVenue.address }
+    : (fallbackVenueName || fallbackVenueAddress)
+      ? { name: fallbackVenueName, address: fallbackVenueAddress }
+      : undefined
+
+  useEffect(() => {
+    if (requestedSport || ortVenue) {
+      document.documentElement.dataset.sport = initialSport
+    }
+  }, [initialSport, ortVenue, requestedSport])
+
   useEffect(() => {
     if (window.location.hash === '#meine-runden') document.getElementById('meine-runden')?.scrollIntoView()
   }, [])
@@ -251,7 +464,7 @@ function Home() {
       <section className="card create-card" id="runde-erstellen" aria-labelledby="runde-erstellen-titel">
         <h1 id="runde-erstellen-titel">Runde erstellen</h1>
         <p className="muted">Trag den vereinbarten Termin ein und lade deine Gruppe per Link ein.</p>
-        <RoundForm initialSport={initialSport} selectedVenue={selectedVenue} />
+        <RoundForm initialSport={initialSport} initialVenue={initialVenue} />
       </section>
       <MyRounds />
     </div>
@@ -439,7 +652,7 @@ function RoundDetails({ group, round }: { group: Group; round: Round }) {
   return <div className="round-facts">
     <div><CalendarDays size={22} aria-hidden="true" /><div><span>Termin</span><strong>{dateLabel(round.startsAt)}</strong><small>{timeLabel(round.startsAt)} · {round.durationMinutes} Minuten</small></div></div>
     <div><MapPin size={22} aria-hidden="true" /><div><span>Treffpunkt</span><strong>{round.venue}</strong><small>{round.address}</small><a className="text-link" href={maps} target="_blank" rel="noreferrer">In Karte öffnen</a></div></div>
-    <div><Users size={22} aria-hidden="true" /><div><span>{group.sport === 'bjj' ? 'Gürtel oder Niveau' : 'Spielniveau'}</span><strong>{round.level}</strong><small>{round.openSpots} von {round.capacity} {round.capacity === 1 ? 'Platz' : 'Plätzen'} frei</small></div></div>
+    <div><Users size={22} aria-hidden="true" /><div><span>{sportLevelLabel[group.sport]}</span><strong>{round.level}</strong><small>{round.openSpots} von {round.capacity} {round.capacity === 1 ? 'Platz' : 'Plätzen'} frei</small></div></div>
     <div><span className="euro" aria-hidden="true">€</span><div><span>Pro Person</span><strong>{costLabel(round.costCents)}</strong></div></div>
   </div>
 }
