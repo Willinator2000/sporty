@@ -3,10 +3,14 @@ package de.sporty.app
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Currency
 import java.util.Locale
+import kotlin.math.roundToInt
 
 enum class RoundState {
     SCHEDULED,
@@ -217,6 +221,114 @@ data class MyRoundsDashboard(
     val groups: List<HostedGroupItem>,
     val requests: List<GuestRequestItem>,
 )
+
+data class FeedRoundPreview(
+    val id: String,
+    val title: String,
+    val startsAt: String,
+    val venue: String,
+    val state: RoundState,
+)
+
+data class FeedPost(
+    val id: String,
+    val author: String,
+    val sport: String,
+    val text: String,
+    val createdAt: String,
+    val round: FeedRoundPreview?,
+) {
+    val sportLabel: String
+        get() = formatSportLabel(sport)
+}
+
+data class CreateRoundInput(
+    val sport: String,
+    val date: LocalDate,
+    val time: LocalTime,
+    val venue: String,
+    val address: String,
+    val hostName: String = "",
+    val capacityText: String = "2",
+    val title: String = "",
+    val level: String = "",
+    val durationText: String = "90",
+    val costEuroText: String = "0",
+    val isFollowUp: Boolean = false,
+)
+
+object CreateRoundPayloadBuilder {
+    private val berlinZone: ZoneId = ZoneId.of("Europe/Berlin")
+
+    fun berlinToUtcIso(date: LocalDate, time: LocalTime): String =
+        ZonedDateTime.of(date, time, berlinZone).toInstant().toString()
+
+    fun parseCostCents(raw: String): Int? {
+        val normalized = raw.trim().replace(',', '.')
+        if (normalized.isEmpty()) return 0
+        val euros = normalized.toDoubleOrNull() ?: return null
+        if (!euros.isFinite() || euros < 0.0 || euros > 1000.0) return null
+        return (euros * 100.0).roundToInt()
+    }
+
+    fun build(input: CreateRoundInput, nowMillis: Long = System.currentTimeMillis()): Result<JSONObject> {
+        val venue = input.venue.trim()
+        if (venue.length !in 2..120) {
+            return Result.failure(IllegalArgumentException("Bitte gib eine Sportstätte ein (mindestens 2 Zeichen)."))
+        }
+        val address = input.address.trim()
+        if (address.length !in 3..160) {
+            return Result.failure(IllegalArgumentException("Bitte gib die Adresse ein (mindestens 3 Zeichen)."))
+        }
+        val hostName = input.hostName.trim()
+        if (!input.isFollowUp && hostName.length !in 2..40) {
+            return Result.failure(IllegalArgumentException("Bitte gib deinen Anzeigenamen ein (mindestens 2 Zeichen)."))
+        }
+        val capacity = input.capacityText.trim().toIntOrNull()
+        if (capacity == null || capacity !in 1..40) {
+            return Result.failure(IllegalArgumentException("Plätze für Gäste müssen zwischen 1 und 40 liegen."))
+        }
+        val duration = if (input.durationText.trim().isEmpty()) 90 else input.durationText.trim().toIntOrNull()
+        if (duration == null || duration !in 15..360) {
+            return Result.failure(IllegalArgumentException("Die Dauer muss zwischen 15 und 360 Minuten liegen."))
+        }
+        val costCents = parseCostCents(input.costEuroText)
+            ?: return Result.failure(IllegalArgumentException("Bitte gib gültige Kosten in Euro ein (z. B. 0 oder 12,50)."))
+
+        val instant = ZonedDateTime.of(input.date, input.time, berlinZone).toInstant()
+        if (instant.toEpochMilli() <= nowMillis) {
+            return Result.failure(IllegalArgumentException("Wähle einen Termin in der Zukunft."))
+        }
+
+        val defaultTitle = if (input.sport == "bjj") "BJJ-Runde" else "Tennisrunde"
+        val resolvedTitle = input.title.trim().ifEmpty { defaultTitle }
+        if (resolvedTitle.length !in 3..80) {
+            return Result.failure(IllegalArgumentException("Der Titel muss zwischen 3 und 80 Zeichen lang sein."))
+        }
+        val resolvedLevel = input.level.trim().ifEmpty { "Niveau nach Absprache" }
+        if (resolvedLevel.length !in 2..60) {
+            return Result.failure(IllegalArgumentException("Das Niveau muss zwischen 2 und 60 Zeichen lang sein."))
+        }
+
+        val payload = JSONObject()
+            .put("venue", venue)
+            .put("address", address)
+            .put("level", resolvedLevel)
+            .put("startsAt", instant.toString())
+            .put("durationMinutes", duration)
+            .put("capacity", capacity)
+            .put("costCents", costCents)
+
+        if (!input.isFollowUp) {
+            payload
+                .put("title", resolvedTitle)
+                .put("hostName", hostName)
+                .put("sport", if (input.sport == "bjj") "bjj" else "tennis")
+        }
+
+        return Result.success(payload)
+    }
+}
 
 data class DashboardRequestBadge(
     val label: String,
@@ -469,6 +581,36 @@ object RoundJsonParser {
         }
 
         return MyRoundsDashboard(groups = groups, requests = requests)
+    }
+
+    fun parseFeed(jsonText: String): List<FeedPost> {
+        val root = JSONObject(jsonText)
+        val postsArray = root.getJSONArray("posts")
+        return buildList {
+            for (i in 0 until postsArray.length()) {
+                val obj = postsArray.optJSONObject(i) ?: continue
+                val roundObj = obj.optJSONObject("round")
+                val round = roundObj?.let { r ->
+                    FeedRoundPreview(
+                        id = r.getString("id"),
+                        title = r.optString("title"),
+                        startsAt = r.optString("startsAt"),
+                        venue = r.optString("venue"),
+                        state = RoundState.fromWire(r.optString("state")),
+                    )
+                }
+                add(
+                    FeedPost(
+                        id = obj.getString("id"),
+                        author = obj.optString("author"),
+                        sport = obj.optString("sport"),
+                        text = obj.optString("text"),
+                        createdAt = obj.optString("createdAt"),
+                        round = round,
+                    ),
+                )
+            }
+        }
     }
 }
 

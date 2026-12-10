@@ -45,6 +45,39 @@ class SportyApiClient(
         }
     }
 
+    fun fetchFeed(sport: String? = null): List<FeedPost> {
+        val path = if (sport.isNullOrBlank()) {
+            "/api/community/feed"
+        } else {
+            "/api/community/feed?sport=${encodeSegment(sport)}"
+        }
+        val body = request("GET", path, null)
+        return try {
+            RoundJsonParser.parseFeed(body)
+        } catch (_: Exception) {
+            throw SportyApiException("Sporty konnte den Feed gerade nicht laden.")
+        }
+    }
+
+    fun createGroupAndRound(payload: JSONObject): String {
+        val body = request("POST", "/api/groups", payload.toString())
+        return try {
+            JSONObject(body).getString("roundId")
+        } catch (_: Exception) {
+            throw SportyApiException("Die neue Runde konnte nicht gelesen werden.")
+        }
+    }
+
+    fun createFollowUpRound(groupId: String, payload: JSONObject): String {
+        val encoded = encodeSegment(groupId)
+        val body = request("POST", "/api/groups/$encoded/rounds", payload.toString())
+        return try {
+            JSONObject(body).getString("roundId")
+        } catch (_: Exception) {
+            throw SportyApiException("Der neue Termin konnte nicht gelesen werden.")
+        }
+    }
+
     fun fetchRound(roundId: String): RoundDetail {
         val encoded = encodeSegment(roundId)
         val body = request("GET", "/api/rounds/$encoded", null)

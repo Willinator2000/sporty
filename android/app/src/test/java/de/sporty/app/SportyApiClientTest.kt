@@ -335,4 +335,63 @@ class SportyApiClientTest {
             pool.shutdownNow()
         }
     }
+
+    @Test
+    fun fetchesFeedWithOptionalSportFilterAndCreatesFollowUpRound() {
+        val seenUrls = mutableListOf<String>()
+        val seenCookies = mutableListOf<String>()
+        val transport = ApiTransport { method, url, headers, _ ->
+            seenUrls.add("$method $url")
+            headers["Cookie"]?.let { seenCookies.add(it) }
+            when {
+                method == "POST" && url.endsWith("/api/groups") -> ApiHttpResponse(
+                    statusCode = 201,
+                    body = """{"roundId":"rnd-new-1"}""",
+                    setCookies = listOf("sporty_session=host-abc; Path=/; HttpOnly"),
+                )
+                method == "POST" && url.endsWith("/api/groups/grp-1/rounds") -> ApiHttpResponse(
+                    statusCode = 201,
+                    body = """{"roundId":"rnd-next-2"}""",
+                    setCookies = emptyList(),
+                )
+                method == "GET" && url.contains("/api/community/feed") -> ApiHttpResponse(
+                    statusCode = 200,
+                    body = """
+                        {
+                          "posts":[
+                            {
+                              "id":"post-1","author":"Willem","sport":"tennis","text":"Wer hat Lust auf Doppel?",
+                              "createdAt":"2026-12-10T10:00:00Z",
+                              "round":{"id":"rnd-new-1","title":"Tennisrunde","startsAt":"2026-12-12T17:00:00Z","venue":"TC Tiergarten","state":"scheduled"}
+                            }
+                          ]
+                        }
+                    """.trimIndent(),
+                    setCookies = emptyList(),
+                )
+                else -> ApiHttpResponse(404, """{"error":"Not found"}""", emptyList())
+            }
+        }
+
+        val store = InMemoryCookieStore()
+        val client = SportyApiClient(store, "https://sporty-app.de", transport)
+
+        val createdId = client.createGroupAndRound(org.json.JSONObject().put("title", "Tennisrunde"))
+        assertEquals("rnd-new-1", createdId)
+
+        val nextId = client.createFollowUpRound("grp-1", org.json.JSONObject().put("venue", "TC Tiergarten"))
+        assertEquals("rnd-next-2", nextId)
+        assertTrue(seenCookies.any { it.contains("sporty_session=host-abc") })
+
+        val allPosts = client.fetchFeed(null)
+        assertEquals(1, allPosts.size)
+        assertEquals("rnd-new-1", allPosts[0].round?.id)
+        assertTrue(seenUrls.contains("GET https://sporty-app.de/api/community/feed"))
+
+        client.fetchFeed("tennis")
+        assertTrue(seenUrls.contains("GET https://sporty-app.de/api/community/feed?sport=tennis"))
+
+        client.fetchFeed("bjj")
+        assertTrue(seenUrls.contains("GET https://sporty-app.de/api/community/feed?sport=bjj"))
+    }
 }

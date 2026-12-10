@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 
 class RoundModelsTest {
     private val futureIso = Instant.now().plusSeconds(86_400).toString()
@@ -141,5 +143,46 @@ class RoundModelsTest {
         assertTrue(cancelledHost.cancelled)
         assertFalse(cancelledHost.canShareInvite)
         assertFalse(cancelledHost.canCancel)
+    }
+
+    @Test
+    fun convertsBerlinDstAndAppliesCreateRoundDefaults() {
+        // Summer time (CEST = UTC+2) and Winter time (CET = UTC+1)
+        assertEquals(
+            "2026-07-15T16:00:00Z",
+            CreateRoundPayloadBuilder.berlinToUtcIso(LocalDate.of(2026, 7, 15), LocalTime.of(18, 0)),
+        )
+        assertEquals(
+            "2026-12-15T17:00:00Z",
+            CreateRoundPayloadBuilder.berlinToUtcIso(LocalDate.of(2026, 12, 15), LocalTime.of(18, 0)),
+        )
+        assertEquals(1250, CreateRoundPayloadBuilder.parseCostCents("12,50"))
+        assertEquals(0, CreateRoundPayloadBuilder.parseCostCents(""))
+
+        val futureDate = LocalDate.of(2027, 7, 15)
+        val built = CreateRoundPayloadBuilder.build(
+            CreateRoundInput(
+                sport = "bjj",
+                date = futureDate,
+                time = LocalTime.of(19, 30),
+                venue = "Spitfire Gym",
+                address = "Potsdamer Str. 98, Berlin",
+                hostName = "Willem",
+                capacityText = "3",
+                title = "",
+                level = "",
+                durationText = "",
+                costEuroText = "7,50",
+            ),
+            nowMillis = Instant.parse("2026-01-01T00:00:00Z").toEpochMilli(),
+        )
+        assertTrue(built.isSuccess)
+        val json = built.getOrThrow()
+        assertEquals("BJJ-Runde", json.getString("title"))
+        assertEquals("Niveau nach Absprache", json.getString("level"))
+        assertEquals(90, json.getInt("durationMinutes"))
+        assertEquals(750, json.getInt("costCents"))
+        assertEquals("2027-07-15T17:30:00Z", json.getString("startsAt"))
+        assertEquals("bjj", json.getString("sport"))
     }
 }

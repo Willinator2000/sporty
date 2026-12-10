@@ -6,17 +6,15 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.CalendarContract
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -28,9 +26,11 @@ import java.util.concurrent.Executors
 
 class RoundDetailActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
+    private lateinit var colors: SportyColors
     private lateinit var apiClient: SportyApiClient
     private lateinit var roundId: String
     private var baseUrl: String = SportyApiClient.PRODUCTION_BASE_URL
+    private var justCreated = false
 
     private var currentDetail: RoundDetail? = null
     private var savedDecision: HostDecisionFeedback? = null
@@ -50,8 +50,14 @@ class RoundDetailActivity : Activity() {
     private lateinit var dateTimeText: TextView
     private lateinit var hostVenueText: TextView
 
+    private lateinit var createdBanner: LinearLayout
+    private lateinit var createdBannerSummary: TextView
+    private lateinit var createdBannerShareButton: Button
+
     private lateinit var topCancelledBanner: LinearLayout
+    private lateinit var topCancelledHeading: TextView
     private lateinit var topCancelledSubtitle: TextView
+    private lateinit var topPlanNextButton: Button
 
     private lateinit var participationHeading: TextView
     private lateinit var statusBox: LinearLayout
@@ -67,19 +73,15 @@ class RoundDetailActivity : Activity() {
 
     private lateinit var detailWhenValue: TextView
     private lateinit var detailWhereValue: TextView
+    private lateinit var openMapsButton: Button
     private lateinit var detailLevelValue: TextView
     private lateinit var detailCostValue: TextView
+    private lateinit var calendarButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.decorView.post {
-                window.insetsController?.setSystemBarsAppearance(
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                )
-            }
-        }
+        colors = SportyTheme.colors(this)
+        SportyTheme.configureSystemBars(this, colors)
 
         val resolvedId = resolveRoundId(intent)
         if (resolvedId == null) {
@@ -88,11 +90,26 @@ class RoundDetailActivity : Activity() {
             return
         }
         roundId = resolvedId
+        justCreated = intent.getBooleanExtra(EXTRA_JUST_CREATED, false)
         baseUrl = resolveBaseUrl(intent)
         apiClient = SportyApiClient(SharedPreferencesCookieStore(this), baseUrl)
         saveLastRoundId(this, roundId)
 
         buildUi()
+        loadRound(showSpinner = true)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val newId = resolveRoundId(intent) ?: return
+        roundId = newId
+        justCreated = intent.getBooleanExtra(EXTRA_JUST_CREATED, false)
+        baseUrl = resolveBaseUrl(intent)
+        apiClient = SportyApiClient(SharedPreferencesCookieStore(this), baseUrl)
+        saveLastRoundId(this, roundId)
+        currentDetail = null
+        savedDecision = null
         loadRound(showSpinner = true)
     }
 
@@ -124,7 +141,7 @@ class RoundDetailActivity : Activity() {
 
     private fun buildUi() {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(COLOR_PAPER)
+            setBackgroundColor(colors.paper)
             isFillViewport = true
         }
 
@@ -148,7 +165,7 @@ class RoundDetailActivity : Activity() {
             }
         }
 
-        // Top navigation bar
+        // Top bar
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -174,14 +191,14 @@ class RoundDetailActivity : Activity() {
         loadingContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = cardBackground(COLOR_WHITE, COLOR_LINE)
+            background = cardBackground(colors.white, colors.line)
             setPadding(dp(18), dp(18), dp(18), dp(18))
             addView(ProgressBar(this@RoundDetailActivity))
             addView(
                 TextView(this@RoundDetailActivity).apply {
                     text = "Runde wird geladen …"
                     textSize = 15f
-                    setTextColor(COLOR_MUTED)
+                    setTextColor(colors.muted)
                     setPadding(dp(14), 0, 0, 0)
                 },
             )
@@ -192,12 +209,12 @@ class RoundDetailActivity : Activity() {
         errorCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            background = cardBackground(COLOR_ALERT_BG, COLOR_ALERT_BORDER)
+            background = cardBackground(colors.alertBg, colors.alertBorder)
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         errorText = TextView(this).apply {
             textSize = 15f
-            setTextColor(COLOR_ALERT_INK)
+            setTextColor(colors.alertInk)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         retryButton = makeSecondaryButton("Erneut versuchen").apply {
@@ -207,7 +224,7 @@ class RoundDetailActivity : Activity() {
         errorCard.addView(retryButton, marginParams(top = 12))
         root.addView(errorCard, marginParams(bottom = 14))
 
-        // Main content container (shown once loaded)
+        // Main content container
         contentContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -217,63 +234,97 @@ class RoundDetailActivity : Activity() {
         sportText = TextView(this).apply {
             textSize = 13.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_LOCATION)
+            setTextColor(colors.location)
         }
         titleText = TextView(this).apply {
             id = R.id.round_title
             textSize = 28f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
+            setTextColor(colors.ink)
             accessibilityHeadingIfSupported()
         }
         dateTimeText = TextView(this).apply {
             textSize = 15.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_DEEP)
+            setTextColor(colors.deep)
         }
         hostVenueText = TextView(this).apply {
             textSize = 14.5f
-            setTextColor(COLOR_MUTED)
+            setTextColor(colors.muted)
         }
         contentContainer.addView(sportText)
         contentContainer.addView(titleText, marginParams(top = 4))
         contentContainer.addView(dateTimeText, marginParams(top = 8))
         contentContainer.addView(hostVenueText, marginParams(top = 4, bottom = 14))
 
-        // Prominent upper cancelled banner
+        // Just-created banner
+        createdBanner = LinearLayout(this).apply {
+            id = R.id.round_created_banner
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = cardBackground(colors.posBg, colors.posBorder)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        createdBanner.addView(
+            TextView(this).apply {
+                text = "Runde gespeichert"
+                textSize = 17f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(colors.posInk)
+            },
+        )
+        createdBannerSummary = TextView(this).apply {
+            textSize = 14f
+            setTextColor(colors.posInk)
+        }
+        createdBannerShareButton = makePrimaryButton("Einladung teilen").apply {
+            setOnClickListener { currentDetail?.let { shareInvitation(it) } }
+        }
+        createdBanner.addView(createdBannerSummary, marginParams(top = 4))
+        createdBanner.addView(createdBannerShareButton, marginParams(top = 12))
+        contentContainer.addView(createdBanner, marginParams(bottom = 14))
+
+        // Prominent upper status banner (cancelled or past host)
         topCancelledBanner = LinearLayout(this).apply {
             id = R.id.round_cancelled_banner
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            background = cardBackground(COLOR_NEG_BG, COLOR_NEG_BORDER)
+            background = cardBackground(colors.negBg, colors.negBorder)
             setPadding(dp(16), dp(14), dp(16), dp(14))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        val cancelledHeading = TextView(this).apply {
+        topCancelledHeading = TextView(this).apply {
             text = "Runde abgesagt"
             textSize = 17f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_NEG_INK)
+            setTextColor(colors.negInk)
         }
         topCancelledSubtitle = TextView(this).apply {
             textSize = 14.5f
-            setTextColor(COLOR_NEG_INK)
+            setTextColor(colors.negInk)
         }
-        topCancelledBanner.addView(cancelledHeading)
+        topPlanNextButton = makePrimaryButton("Nächsten Termin planen").apply {
+            id = R.id.plan_next_round_button
+            visibility = View.GONE
+            setOnClickListener { currentDetail?.let { openFollowUpCreator(it) } }
+        }
+        topCancelledBanner.addView(topCancelledHeading)
         topCancelledBanner.addView(topCancelledSubtitle, marginParams(top = 4))
+        topCancelledBanner.addView(topPlanNextButton, marginParams(top = 12))
         contentContainer.addView(topCancelledBanner, marginParams(bottom = 14))
 
         // Participation card
         val participationCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = cardBackground(COLOR_WHITE, COLOR_LINE)
+            background = cardBackground(colors.white, colors.line)
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
         participationHeading = TextView(this).apply {
             text = "Deine Teilnahme"
             textSize = 20f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
+            setTextColor(colors.ink)
             accessibilityHeadingIfSupported()
         }
         participationCard.addView(participationHeading)
@@ -299,8 +350,8 @@ class RoundDetailActivity : Activity() {
         actionErrorText = TextView(this).apply {
             visibility = View.GONE
             textSize = 14f
-            setTextColor(COLOR_ALERT_INK)
-            background = cardBackground(COLOR_ALERT_BG, COLOR_ALERT_BORDER, radiusDp = 12)
+            setTextColor(colors.alertInk)
+            background = cardBackground(colors.alertBg, colors.alertBorder, radiusDp = 12)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -315,7 +366,7 @@ class RoundDetailActivity : Activity() {
             text = "Dein Anzeigename"
             textSize = 14.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
+            setTextColor(colors.ink)
         }
         guestNameInput = EditText(this).apply {
             id = R.id.guest_name_input
@@ -323,9 +374,9 @@ class RoundDetailActivity : Activity() {
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
             textSize = 16f
-            setTextColor(COLOR_INK)
-            setHintTextColor(COLOR_MUTED)
-            background = cardBackground(COLOR_INPUT_BG, COLOR_INPUT_BORDER, radiusDp = 10)
+            setTextColor(colors.ink)
+            setHintTextColor(colors.muted)
+            background = cardBackground(colors.inputBg, colors.inputBorder, radiusDp = 10)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             minHeight = dp(48)
             setText(getSavedGuestName(this@RoundDetailActivity))
@@ -337,7 +388,7 @@ class RoundDetailActivity : Activity() {
         val joinHint = TextView(this).apply {
             text = "Der Gastgeber sieht deinen Namen. Deine Gastsitzung bleibt in der Sporty-App gespeichert."
             textSize = 13f
-            setTextColor(COLOR_MUTED)
+            setTextColor(colors.muted)
         }
         joinFormContainer.addView(nameLabel, marginParams(top = 14))
         joinFormContainer.addView(guestNameInput, marginParams(top = 6))
@@ -348,7 +399,7 @@ class RoundDetailActivity : Activity() {
         withdrawButton = makeSecondaryButton("Teilnahme zurückziehen").apply {
             id = R.id.withdraw_button
             visibility = View.GONE
-            setTextColor(COLOR_NEG_INK)
+            setTextColor(colors.negInk)
             setOnClickListener { withdrawSpot() }
         }
         participationCard.addView(withdrawButton, marginParams(top = 12))
@@ -364,22 +415,35 @@ class RoundDetailActivity : Activity() {
         // Round details card
         val detailsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = cardBackground(COLOR_WHITE, COLOR_LINE)
+            background = cardBackground(colors.white, colors.line)
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
         val detailsHeading = TextView(this).apply {
             text = "Zur Runde"
             textSize = 20f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
+            setTextColor(colors.ink)
             accessibilityHeadingIfSupported()
         }
         detailsCard.addView(detailsHeading)
 
         detailWhenValue = addDetailRow(detailsCard, "Termin")
         detailWhereValue = addDetailRow(detailsCard, "Treffpunkt")
+        openMapsButton = makeSecondaryButton("In Karte öffnen").apply {
+            id = R.id.open_maps_button
+            setOnClickListener { currentDetail?.let { openInMaps(it) } }
+        }
+        detailsCard.addView(openMapsButton, marginParams(top = 8))
+
         detailLevelValue = addDetailRow(detailsCard, "Niveau & Plätze")
         detailCostValue = addDetailRow(detailsCard, "Pro Person")
+
+        calendarButton = makeSecondaryButton("In Kalender eintragen").apply {
+            id = R.id.calendar_export_button
+            visibility = View.GONE
+            setOnClickListener { currentDetail?.let { exportToCalendar(it) } }
+        }
+        detailsCard.addView(calendarButton, marginParams(top = 14))
 
         val openInBrowser = makeSecondaryButton("Im Browser öffnen").apply {
             setOnClickListener {
@@ -390,7 +454,7 @@ class RoundDetailActivity : Activity() {
                 }
             }
         }
-        detailsCard.addView(openInBrowser, marginParams(top = 14))
+        detailsCard.addView(openInBrowser, marginParams(top = 10))
         contentContainer.addView(detailsCard)
 
         root.addView(contentContainer)
@@ -548,6 +612,45 @@ class RoundDetailActivity : Activity() {
         }
     }
 
+    private fun openFollowUpCreator(detail: RoundDetail) {
+        val override = if (baseUrl != SportyApiClient.PRODUCTION_BASE_URL) baseUrl else null
+        startActivity(CreateRoundActivity.createFollowUpIntent(this, detail, override))
+    }
+
+    private fun exportToCalendar(detail: RoundDetail) {
+        val startMillis = detail.round.parseStartMillis() ?: return
+        val endMillis = startMillis + detail.round.durationMinutes * 60_000L
+        val location = listOf(detail.round.venue, detail.round.address).filter { it.isNotBlank() }.joinToString(", ")
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+            putExtra(CalendarContract.Events.TITLE, detail.group.title)
+            putExtra(CalendarContract.Events.EVENT_LOCATION, location)
+            putExtra(CalendarContract.Events.DESCRIPTION, RoundLinkParser.invitationUrl(detail.round.id, baseUrl))
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Keine Kalender-App verfügbar.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openInMaps(detail: RoundDetail) {
+        val query = detail.round.address.ifBlank { detail.round.venue }
+        val uri = Uri.parse("geo:0,0?q=${Uri.encode(query)}")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${Uri.encode(query)}")
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, webUri))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, "Keine Karten-App verfügbar.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun confirmCancelRound(detail: RoundDetail) {
         if (busy) return
         val message = buildString {
@@ -579,6 +682,7 @@ class RoundDetailActivity : Activity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     cancelling = false
+                    justCreated = false
                     savedDecision = null
                     currentDetail = updated
                     setBusy(false, "Platz anfragen")
@@ -599,24 +703,37 @@ class RoundDetailActivity : Activity() {
     private fun renderDetail(detail: RoundDetail) {
         val group = detail.group
         val round = detail.round
+        val upcoming = round.isUpcoming()
 
         sportText.text = "${group.sportLabel} · Berlin"
-        sportText.setTextColor(
-            when (group.sport.lowercase()) {
-                "tennis" -> COLOR_TENNIS
-                "bjj" -> COLOR_BJJ
-                else -> COLOR_LOCATION
-            },
-        )
+        sportText.setTextColor(colors.sportColor(group.sport))
         titleText.text = group.title
         dateTimeText.text = RoundFormatter.dateAndTime(round.startsAt)
         hostVenueText.text = "${round.venue} · organisiert von ${group.hostName}"
 
+        val showCreated = justCreated && detail.isHost && upcoming
+        createdBanner.visibility = if (showCreated) View.VISIBLE else View.GONE
+        createdBannerSummary.text = "${group.sportLabel} · ${RoundFormatter.shortDateAndTime(round.startsAt)} · ${round.venue}\nTeile jetzt die Einladung mit deiner Gruppe."
+
         if (detail.isHost) {
             val host = HostStatusResolver.resolve(detail)
             participationHeading.text = "Teilnehmende"
-            topCancelledBanner.visibility = if (host.cancelled) View.VISIBLE else View.GONE
-            topCancelledSubtitle.text = "Dieser Termin wurde abgesagt. Gäste können keinen Platz mehr anfragen."
+            val showTopStatus = host.cancelled || !host.upcoming
+            topCancelledBanner.visibility = if (showTopStatus) View.VISIBLE else View.GONE
+            if (host.cancelled) {
+                topCancelledBanner.background = cardBackground(colors.negBg, colors.negBorder)
+                topCancelledHeading.text = "Runde abgesagt"
+                topCancelledHeading.setTextColor(colors.negInk)
+                topCancelledSubtitle.text = "Dieser Termin wurde abgesagt. Gäste können keinen Platz mehr anfragen."
+                topCancelledSubtitle.setTextColor(colors.negInk)
+            } else if (!host.upcoming) {
+                topCancelledBanner.background = cardBackground(colors.soft, colors.line)
+                topCancelledHeading.text = "Termin vergangen"
+                topCancelledHeading.setTextColor(colors.ink)
+                topCancelledSubtitle.text = "Plane direkt den nächsten Termin für „${group.title}“."
+                topCancelledSubtitle.setTextColor(colors.muted)
+            }
+            topPlanNextButton.visibility = if (showTopStatus && group.id.isNotBlank()) View.VISIBLE else View.GONE
 
             applyStatusTone(host.tone)
             statusTitle.text = host.title
@@ -626,11 +743,17 @@ class RoundDetailActivity : Activity() {
             withdrawButton.visibility = View.GONE
             hostContainer.visibility = View.VISIBLE
             renderHostControls(detail, host)
+            calendarButton.visibility = if (host.upcoming) View.VISIBLE else View.GONE
         } else {
             val banner = GuestStatusResolver.resolve(detail)
             participationHeading.text = "Deine Teilnahme"
             topCancelledBanner.visibility = if (banner.showTopCancelledBanner) View.VISIBLE else View.GONE
+            topCancelledBanner.background = cardBackground(colors.negBg, colors.negBorder)
+            topCancelledHeading.text = "Runde abgesagt"
+            topCancelledHeading.setTextColor(colors.negInk)
             topCancelledSubtitle.text = banner.subtitle
+            topCancelledSubtitle.setTextColor(colors.negInk)
+            topPlanNextButton.visibility = View.GONE
 
             applyStatusTone(banner.tone)
             statusTitle.text = banner.title
@@ -643,6 +766,7 @@ class RoundDetailActivity : Activity() {
             if (detail.myRequest != null && guestNameInput.text.isNullOrBlank()) {
                 guestNameInput.setText(detail.myRequest.name)
             }
+            calendarButton.visibility = if (upcoming && detail.myRequest?.status == RequestStatus.ACCEPTED) View.VISIBLE else View.GONE
         }
 
         detailWhenValue.text = "${RoundFormatter.dateAndTime(round.startsAt)} · ${round.durationMinutes} Minuten"
@@ -691,7 +815,7 @@ class RoundDetailActivity : Activity() {
             }
             textSize = 16.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_DEEP)
+            setTextColor(colors.deep)
             accessibilityHeadingIfSupported()
         }
         hostContainer.addView(pendingHeading, marginParams(top = 12))
@@ -700,8 +824,8 @@ class RoundDetailActivity : Activity() {
             val fullNote = TextView(this).apply {
                 text = "Alle Plätze sind vergeben. Zusagen ist erst wieder möglich, wenn ein Platz frei wird."
                 textSize = 13.5f
-                setTextColor(COLOR_MUTED)
-                background = cardBackground(COLOR_SOFT, COLOR_LINE, radiusDp = 12)
+                setTextColor(colors.muted)
+                background = cardBackground(colors.soft, colors.line, radiusDp = 12)
                 setPadding(dp(12), dp(9), dp(12), dp(9))
             }
             hostContainer.addView(fullNote, marginParams(top = 8))
@@ -712,7 +836,7 @@ class RoundDetailActivity : Activity() {
                 TextView(this).apply {
                     text = "Keine offenen Anfragen."
                     textSize = 14f
-                    setTextColor(COLOR_MUTED)
+                    setTextColor(colors.muted)
                 },
                 marginParams(top = 6),
             )
@@ -720,21 +844,20 @@ class RoundDetailActivity : Activity() {
             for (req in host.pending) {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = cardBackground(COLOR_INPUT_BG, COLOR_LINE, radiusDp = 12)
+                    background = cardBackground(colors.inputBg, colors.line, radiusDp = 12)
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                 }
-                val nameView = TextView(this).apply {
-                    text = req.name
-                    textSize = 15.5f
-                    setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(COLOR_INK)
-                }
-                card.addView(nameView)
+                card.addView(
+                    TextView(this).apply {
+                        text = req.name
+                        textSize = 15.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(colors.ink)
+                    },
+                )
 
                 if (host.upcoming) {
-                    val actions = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                    }
+                    val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                     val acceptBtn = makePrimaryButton("Zusagen").apply {
                         textSize = 14f
                         minHeight = dp(44)
@@ -750,9 +873,7 @@ class RoundDetailActivity : Activity() {
                     }
                     actions.addView(
                         acceptBtn,
-                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            marginEnd = dp(8)
-                        },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) },
                     )
                     actions.addView(
                         declineBtn,
@@ -766,7 +887,7 @@ class RoundDetailActivity : Activity() {
             if (declinedInline != null) {
                 val feedbackCard = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = cardBackground(COLOR_NEG_BG, COLOR_NEG_BORDER, radiusDp = 12)
+                    background = cardBackground(colors.negBg, colors.negBorder, radiusDp = 12)
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 }
@@ -775,7 +896,7 @@ class RoundDetailActivity : Activity() {
                         text = declinedInline.name
                         textSize = 15.5f
                         setTypeface(typeface, Typeface.BOLD)
-                        setTextColor(COLOR_INK)
+                        setTextColor(colors.ink)
                     },
                 )
                 feedbackCard.addView(
@@ -783,7 +904,7 @@ class RoundDetailActivity : Activity() {
                         text = declinedInline.message
                         textSize = 13.5f
                         setTypeface(typeface, Typeface.BOLD)
-                        setTextColor(COLOR_NEG_INK)
+                        setTextColor(colors.negInk)
                     },
                     marginParams(top = 2),
                 )
@@ -796,7 +917,7 @@ class RoundDetailActivity : Activity() {
             text = if (host.upcoming) "Dabei" else "Hatten zugesagt"
             textSize = 16.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_DEEP)
+            setTextColor(colors.deep)
             accessibilityHeadingIfSupported()
         }
         hostContainer.addView(acceptedHeading, marginParams(top = 16))
@@ -806,7 +927,7 @@ class RoundDetailActivity : Activity() {
                 TextView(this).apply {
                     text = if (host.upcoming) "Noch keine Zusagen." else "Keine Zusagen."
                     textSize = 14f
-                    setTextColor(COLOR_MUTED)
+                    setTextColor(colors.muted)
                 },
                 marginParams(top = 6),
             )
@@ -818,9 +939,9 @@ class RoundDetailActivity : Activity() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = if (justAccepted != null) {
-                        cardBackground(COLOR_POS_BG, COLOR_POS_BORDER, radiusDp = 12)
+                        cardBackground(colors.posBg, colors.posBorder, radiusDp = 12)
                     } else {
-                        cardBackground(COLOR_SOFT, COLOR_LINE, radiusDp = 12)
+                        cardBackground(colors.soft, colors.line, radiusDp = 12)
                     }
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                 }
@@ -829,7 +950,7 @@ class RoundDetailActivity : Activity() {
                         text = req.name
                         textSize = 15.5f
                         setTypeface(typeface, Typeface.BOLD)
-                        setTextColor(COLOR_INK)
+                        setTextColor(colors.ink)
                     },
                 )
                 if (justAccepted != null) {
@@ -838,7 +959,7 @@ class RoundDetailActivity : Activity() {
                             text = justAccepted.message
                             textSize = 13.5f
                             setTypeface(typeface, Typeface.BOLD)
-                            setTextColor(COLOR_POS_INK)
+                            setTextColor(colors.posInk)
                             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                         },
                         marginParams(top = 2),
@@ -850,9 +971,9 @@ class RoundDetailActivity : Activity() {
 
         if (prioritizePending) addShareButton()
 
-        // Management / Cancel section
+        // Management section
         if (host.canCancel) {
-            val divider = View(this).apply { setBackgroundColor(COLOR_LINE) }
+            val divider = View(this).apply { setBackgroundColor(colors.line) }
             hostContainer.addView(
                 divider,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
@@ -865,15 +986,22 @@ class RoundDetailActivity : Activity() {
                     text = "Verwaltung"
                     textSize = 16.5f
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(COLOR_DEEP)
+                    setTextColor(colors.deep)
                     accessibilityHeadingIfSupported()
                 },
             )
+            if (detail.group.id.isNotBlank()) {
+                val nextButton = makeSecondaryButton("Nächsten Termin planen").apply {
+                    isEnabled = !busy
+                    setOnClickListener { openFollowUpCreator(detail) }
+                }
+                hostContainer.addView(nextButton, marginParams(top = 10))
+            }
             val cancelButton = makeSecondaryButton(if (cancelling) "Wird abgesagt …" else "Runde absagen").apply {
                 id = R.id.cancel_round_button
                 isEnabled = !busy
-                setTextColor(COLOR_NEG_INK)
-                background = cardBackground(COLOR_NEG_BG, COLOR_NEG_BORDER, radiusDp = 12)
+                setTextColor(colors.negInk)
+                background = cardBackground(colors.negBg, colors.negBorder, radiusDp = 12)
                 setOnClickListener { confirmCancelRound(detail) }
             }
             hostContainer.addView(cancelButton, marginParams(top = 10))
@@ -881,12 +1009,7 @@ class RoundDetailActivity : Activity() {
     }
 
     private fun applyStatusTone(tone: StatusTone) {
-        val (bg, border, ink) = when (tone) {
-            StatusTone.POSITIVE -> Triple(COLOR_POS_BG, COLOR_POS_BORDER, COLOR_POS_INK)
-            StatusTone.WAITING -> Triple(COLOR_WAIT_BG, COLOR_WAIT_BORDER, COLOR_WAIT_INK)
-            StatusTone.NEGATIVE -> Triple(COLOR_NEG_BG, COLOR_NEG_BORDER, COLOR_NEG_INK)
-            StatusTone.NEUTRAL -> Triple(COLOR_SOFT, COLOR_LINE, COLOR_INK)
-        }
+        val (bg, border, ink) = colors.statusColors(tone)
         statusBox.background = cardBackground(bg, border, radiusDp = 14)
         statusTitle.setTextColor(ink)
         statusSubtitle.setTextColor(ink)
@@ -915,57 +1038,24 @@ class RoundDetailActivity : Activity() {
         val labelView = TextView(this).apply {
             text = label
             textSize = 13f
-            setTextColor(COLOR_MUTED)
+            setTextColor(colors.muted)
         }
         val valueView = TextView(this).apply {
             textSize = 15.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
+            setTextColor(colors.ink)
         }
         parent.addView(labelView, marginParams(top = 12))
         parent.addView(valueView, marginParams(top = 2))
         return valueView
     }
 
-    private fun makePrimaryButton(label: String): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 16f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(Color.WHITE)
-        background = cardBackground(COLOR_DEEP, COLOR_DEEP, radiusDp = 13)
-        minHeight = dp(48)
-        setPadding(dp(16), dp(10), dp(16), dp(10))
-    }
-
-    private fun makeSecondaryButton(label: String): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 14.5f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(COLOR_DEEP)
-        background = cardBackground(COLOR_SOFT, COLOR_LINE, radiusDp = 12)
-        minHeight = dp(44)
-        setPadding(dp(14), dp(8), dp(14), dp(8))
-    }
-
-    private fun cardBackground(fillColor: Int, strokeColor: Int, radiusDp: Int = 18): GradientDrawable =
-        GradientDrawable().apply {
-            setColor(fillColor)
-            setStroke(dp(1), strokeColor)
-            cornerRadius = dp(radiusDp).toFloat()
-        }
-
-    private fun marginParams(top: Int = 0, bottom: Int = 0): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply {
-            topMargin = dp(top)
-            bottomMargin = dp(bottom)
-        }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun makePrimaryButton(label: String): Button = SportyTheme.makePrimaryButton(this, colors, label)
+    private fun makeSecondaryButton(label: String): Button = SportyTheme.makeSecondaryButton(this, colors, label)
+    private fun cardBackground(fillColor: Int, strokeColor: Int, radiusDp: Int = 18) =
+        SportyTheme.cardBackground(this, fillColor, strokeColor, radiusDp)
+    private fun marginParams(top: Int = 0, bottom: Int = 0) = SportyTheme.marginParams(this, top, bottom)
+    private fun dp(value: Int): Int = SportyTheme.dp(this, value)
 
     private fun TextView.accessibilityHeadingIfSupported() {
         if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
@@ -974,6 +1064,7 @@ class RoundDetailActivity : Activity() {
     companion object {
         const val EXTRA_ROUND_ID = "de.sporty.app.EXTRA_ROUND_ID"
         const val EXTRA_BASE_URL = "de.sporty.app.EXTRA_BASE_URL"
+        const val EXTRA_JUST_CREATED = "de.sporty.app.EXTRA_JUST_CREATED"
 
         private val LOOPBACK_ORIGIN = Regex("http://127[.]0[.]0[.]1:[0-9]{1,5}")
 
@@ -984,34 +1075,15 @@ class RoundDetailActivity : Activity() {
         private const val KEY_LAST_ROUND_ID = "last_round_id"
         private const val KEY_GUEST_NAME = "guest_name"
 
-        private val COLOR_PAPER = Color.parseColor("#F4F6F1")
-        private val COLOR_WHITE = Color.parseColor("#FFFFFF")
-        private val COLOR_INK = Color.parseColor("#172620")
-        private val COLOR_MUTED = Color.parseColor("#52635A")
-        private val COLOR_DEEP = Color.parseColor("#122B24")
-        private val COLOR_SOFT = Color.parseColor("#EEF3EB")
-        private val COLOR_LINE = Color.parseColor("#D7E1D7")
-        private val COLOR_LOCATION = Color.parseColor("#476D57")
-        private val COLOR_TENNIS = Color.parseColor("#9A451E")
-        private val COLOR_BJJ = Color.parseColor("#2D4775")
-        private val COLOR_INPUT_BG = Color.parseColor("#FBFCFA")
-        private val COLOR_INPUT_BORDER = Color.parseColor("#B9C9BD")
-        private val COLOR_POS_BG = Color.parseColor("#E8F4E3")
-        private val COLOR_POS_BORDER = Color.parseColor("#B4DCAB")
-        private val COLOR_POS_INK = Color.parseColor("#175035")
-        private val COLOR_WAIT_BG = Color.parseColor("#F7F0DB")
-        private val COLOR_WAIT_BORDER = Color.parseColor("#DEC896")
-        private val COLOR_WAIT_INK = Color.parseColor("#5A410F")
-        private val COLOR_NEG_BG = Color.parseColor("#FAE4E0")
-        private val COLOR_NEG_BORDER = Color.parseColor("#E5B7B0")
-        private val COLOR_NEG_INK = Color.parseColor("#782421")
-        private val COLOR_ALERT_BG = Color.parseColor("#FFF0EF")
-        private val COLOR_ALERT_BORDER = Color.parseColor("#FFD1CF")
-        private val COLOR_ALERT_INK = Color.parseColor("#7E2928")
-
-        fun createIntent(context: Context, roundId: String, baseUrlOverride: String? = null): Intent =
+        fun createIntent(
+            context: Context,
+            roundId: String,
+            baseUrlOverride: String? = null,
+            justCreated: Boolean = false,
+        ): Intent =
             Intent(context, RoundDetailActivity::class.java).apply {
                 putExtra(EXTRA_ROUND_ID, roundId)
+                if (justCreated) putExtra(EXTRA_JUST_CREATED, true)
                 if (!baseUrlOverride.isNullOrBlank()) {
                     putExtra(EXTRA_BASE_URL, baseUrlOverride)
                 }

@@ -5,9 +5,7 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,7 +15,6 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -29,19 +26,36 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
+    private enum class HomeTab { ROUNDS, FEED, DISCOVER }
+
     private data class Sport(val label: String, val category: String, val aliases: String) {
         val searchText = listOf(label, category, aliases).joinToString(" ")
     }
 
     private val executor = Executors.newSingleThreadExecutor()
+    private lateinit var colors: SportyColors
     private lateinit var apiClient: SportyApiClient
     private var baseUrl: String = SportyApiClient.PRODUCTION_BASE_URL
 
+    private var activeTab: HomeTab = HomeTab.ROUNDS
     private var currentDashboard: MyRoundsDashboard? = null
-    private var hasLoadedOnce = false
+    private var hasLoadedDashboard = false
     private var loadingDashboard = false
 
+    private var feedSportFilter: String? = null
+    private var currentFeed: List<FeedPost>? = null
+    private var loadingFeed = false
+
     private lateinit var refreshButton: Button
+    private lateinit var roundsTabView: LinearLayout
+    private lateinit var feedTabView: LinearLayout
+    private lateinit var discoverTabView: LinearLayout
+
+    private lateinit var tabRoundsButton: Button
+    private lateinit var tabFeedButton: Button
+    private lateinit var tabDiscoverButton: Button
+
+    // Rounds tab views
     private lateinit var dashboardLoadingRow: LinearLayout
     private lateinit var dashboardErrorCard: LinearLayout
     private lateinit var dashboardErrorText: TextView
@@ -49,13 +63,24 @@ class MainActivity : Activity() {
     private lateinit var hostedListContainer: LinearLayout
     private lateinit var requestsListContainer: LinearLayout
 
+    // Feed tab views
+    private lateinit var feedFilterAll: Button
+    private lateinit var feedFilterTennis: Button
+    private lateinit var feedFilterBjj: Button
+    private lateinit var feedLoadingRow: LinearLayout
+    private lateinit var feedErrorCard: LinearLayout
+    private lateinit var feedErrorText: TextView
+    private lateinit var feedListContainer: LinearLayout
+
+    // Discover tab views
     private lateinit var sportsResultsText: TextView
     private lateinit var sportsListContainer: LinearLayout
     private lateinit var allSports: List<Sport>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureLightStatusBar()
+        colors = SportyTheme.colors(this)
+        SportyTheme.configureSystemBars(this, colors)
 
         baseUrl = resolveBaseUrl(intent)
         apiClient = SportyApiClient(SharedPreferencesCookieStore(this), baseUrl)
@@ -63,13 +88,25 @@ class MainActivity : Activity() {
 
         buildUi()
         showSports("")
+        selectTab(HomeTab.ROUNDS)
         loadDashboard(showSpinner = true)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        baseUrl = resolveBaseUrl(intent)
+        apiClient = SportyApiClient(SharedPreferencesCookieStore(this), baseUrl)
+        loadDashboard(showSpinner = currentDashboard == null)
     }
 
     override fun onResume() {
         super.onResume()
-        if (hasLoadedOnce && !loadingDashboard) {
+        if (hasLoadedDashboard && !loadingDashboard) {
             loadDashboard(showSpinner = false)
+        }
+        if (activeTab == HomeTab.FEED && !loadingFeed) {
+            loadFeed(showSpinner = currentFeed == null)
         }
     }
 
@@ -80,46 +117,25 @@ class MainActivity : Activity() {
 
     private fun resolveBaseUrl(intent: Intent): String {
         val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        if (!isDebuggable) return SportyApiClient.PRODUCTION_BASE_URL
-
-        return RoundDetailActivity.debugLoopbackOrigin(intent) ?: SportyApiClient.PRODUCTION_BASE_URL
-    }
-
-    private fun configureLightStatusBar() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.decorView.post {
-                window.insetsController?.setSystemBarsAppearance(
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                )
-            }
+        if (isDebuggable) {
+            RoundDetailActivity.debugLoopbackOrigin(intent)?.let { return it }
         }
+        return SportyApiClient.PRODUCTION_BASE_URL
     }
 
     private fun buildUi() {
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(colors.paper)
+        }
+
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(COLOR_PAPER)
+            setBackgroundColor(colors.paper)
             isFillViewport = true
         }
 
-        val root = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val gutter = dp(18)
-            setOnApplyWindowInsetsListener { view, insets ->
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                    view.setPadding(gutter + bars.left, dp(16) + bars.top, gutter + bars.right, dp(28) + bars.bottom)
-                } else {
-                    @Suppress("DEPRECATION")
-                    view.setPadding(
-                        gutter + insets.systemWindowInsetLeft,
-                        dp(16) + insets.systemWindowInsetTop,
-                        gutter + insets.systemWindowInsetRight,
-                        dp(28) + insets.systemWindowInsetBottom,
-                    )
-                }
-                insets
-            }
         }
 
         // Top header
@@ -131,40 +147,125 @@ class MainActivity : Activity() {
             text = "Sporty"
             textSize = 30f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
+            setTextColor(colors.ink)
             accessibilityHeadingIfSupported()
         }
-        refreshButton = makeSecondaryButton("Aktualisieren").apply {
+        refreshButton = SportyTheme.makeSecondaryButton(this, colors, "Aktualisieren").apply {
             id = R.id.refresh_dashboard_button
-            setOnClickListener { loadDashboard(showSpinner = currentDashboard == null) }
+            setOnClickListener {
+                when (activeTab) {
+                    HomeTab.ROUNDS -> loadDashboard(showSpinner = currentDashboard == null)
+                    HomeTab.FEED -> loadFeed(showSpinner = currentFeed == null)
+                    HomeTab.DISCOVER -> Unit
+                }
+            }
         }
         header.addView(title)
         header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         header.addView(refreshButton)
-        root.addView(header, marginParams(bottom = 14))
+        content.addView(header, marginParams(bottom = 14))
 
-        // Invite CTA
-        val openInvite = makePrimaryButton("Einladung öffnen").apply {
+        roundsTabView = buildRoundsTab()
+        feedTabView = buildFeedTab()
+        discoverTabView = buildDiscoverTab()
+
+        content.addView(roundsTabView)
+        content.addView(feedTabView)
+        content.addView(discoverTabView)
+        scroll.addView(content)
+
+        // Bottom 3-tab navigation bar
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(colors.white)
+            setPadding(dp(12), dp(8), dp(12), dp(10))
+        }
+        val barDivider = View(this).apply { setBackgroundColor(colors.line) }
+
+        tabRoundsButton = makeNavButton("Runden", R.id.tab_rounds_button) { selectTab(HomeTab.ROUNDS) }
+        tabFeedButton = makeNavButton("Feed", R.id.tab_feed_button) { selectTab(HomeTab.FEED) }
+        tabDiscoverButton = makeNavButton("Entdecken", R.id.tab_discover_button) { selectTab(HomeTab.DISCOVER) }
+
+        bottomBar.addView(tabRoundsButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+        bottomBar.addView(tabFeedButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+        bottomBar.addView(tabDiscoverButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        shell.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        shell.addView(barDivider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+        shell.addView(bottomBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        val gutter = dp(18)
+        shell.setOnApplyWindowInsetsListener { _, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                content.setPadding(gutter + bars.left, dp(16) + bars.top, gutter + bars.right, dp(22))
+                bottomBar.setPadding(dp(12) + bars.left, dp(8), dp(12) + bars.right, dp(10) + bars.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                content.setPadding(
+                    gutter + insets.systemWindowInsetLeft,
+                    dp(16) + insets.systemWindowInsetTop,
+                    gutter + insets.systemWindowInsetRight,
+                    dp(22),
+                )
+                @Suppress("DEPRECATION")
+                bottomBar.setPadding(
+                    dp(12) + insets.systemWindowInsetLeft,
+                    dp(8),
+                    dp(12) + insets.systemWindowInsetRight,
+                    dp(10) + insets.systemWindowInsetBottom,
+                )
+            }
+            insets
+        }
+
+        setContentView(shell)
+        shell.requestApplyInsets()
+    }
+
+    private fun buildRoundsTab(): LinearLayout {
+        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val createButton = SportyTheme.makePrimaryButton(this, colors, "Runde erstellen").apply {
+            id = R.id.create_round_button
+            textSize = 15f
+            setOnClickListener {
+                val override = if (baseUrl != SportyApiClient.PRODUCTION_BASE_URL) baseUrl else null
+                startActivity(CreateRoundActivity.createNewIntent(this@MainActivity, override))
+            }
+        }
+        val openInvite = SportyTheme.makeSecondaryButton(this, colors, "Einladung öffnen").apply {
             id = R.id.open_invite_button
+            minHeight = dp(48)
             setOnClickListener { promptForInviteLink() }
         }
-        root.addView(openInvite, marginParams(bottom = 16))
+        actionRow.addView(
+            createButton,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f).apply { marginEnd = dp(8) },
+        )
+        actionRow.addView(
+            openInvite,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        container.addView(actionRow, marginParams(bottom = 16))
 
         // "Meine Runden" card
         val myRoundsCard = LinearLayout(this).apply {
             id = R.id.my_rounds_section
             orientation = LinearLayout.VERTICAL
-            background = cardBackground(COLOR_WHITE, COLOR_LINE)
+            background = SportyTheme.cardBackground(this@MainActivity, colors.white, colors.line)
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
-        val myRoundsHeading = TextView(this).apply {
-            text = "Meine Runden"
-            textSize = 21f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
-            accessibilityHeadingIfSupported()
-        }
-        myRoundsCard.addView(myRoundsHeading)
+        myRoundsCard.addView(
+            TextView(this).apply {
+                text = "Meine Runden"
+                textSize = 21f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(colors.ink)
+                accessibilityHeadingIfSupported()
+            },
+        )
 
         dashboardLoadingRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -175,7 +276,7 @@ class MainActivity : Activity() {
                 TextView(this@MainActivity).apply {
                     text = "Deine Runden werden geladen …"
                     textSize = 15f
-                    setTextColor(COLOR_MUTED)
+                    setTextColor(colors.muted)
                     setPadding(dp(12), 0, 0, 0)
                 },
             )
@@ -185,15 +286,15 @@ class MainActivity : Activity() {
         dashboardErrorCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            background = cardBackground(COLOR_ALERT_BG, COLOR_ALERT_BORDER, radiusDp = 14)
+            background = SportyTheme.cardBackground(this@MainActivity, colors.alertBg, colors.alertBorder, radiusDp = 14)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
         dashboardErrorText = TextView(this).apply {
             textSize = 14.5f
-            setTextColor(COLOR_ALERT_INK)
+            setTextColor(colors.alertInk)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        val retryButton = makeSecondaryButton("Erneut versuchen").apply {
+        val retryButton = SportyTheme.makeSecondaryButton(this, colors, "Erneut versuchen").apply {
             id = R.id.dashboard_retry_button
             setOnClickListener { loadDashboard(showSpinner = true) }
         }
@@ -206,23 +307,23 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
 
-        val hostedTitle = TextView(this).apply {
-            text = "Ich organisiere"
-            textSize = 16.5f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_DEEP)
-            accessibilityHeadingIfSupported()
-        }
+        dashboardContent.addView(
+            TextView(this).apply {
+                text = "Ich organisiere"
+                textSize = 16.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(colors.deep)
+                accessibilityHeadingIfSupported()
+            },
+            marginParams(top = 14),
+        )
         hostedListContainer = LinearLayout(this).apply {
             id = R.id.hosted_rounds_list
             orientation = LinearLayout.VERTICAL
         }
-        dashboardContent.addView(hostedTitle, marginParams(top = 14))
         dashboardContent.addView(hostedListContainer, marginParams(top = 8))
 
-        val divider = View(this).apply {
-            setBackgroundColor(COLOR_LINE)
-        }
+        val divider = View(this).apply { setBackgroundColor(colors.line) }
         dashboardContent.addView(
             divider,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
@@ -231,55 +332,132 @@ class MainActivity : Activity() {
             },
         )
 
-        val requestsTitle = TextView(this).apply {
-            text = "Meine Anfragen"
-            textSize = 16.5f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_DEEP)
-            accessibilityHeadingIfSupported()
-        }
+        dashboardContent.addView(
+            TextView(this).apply {
+                text = "Meine Anfragen"
+                textSize = 16.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(colors.deep)
+                accessibilityHeadingIfSupported()
+            },
+        )
         requestsListContainer = LinearLayout(this).apply {
             id = R.id.guest_requests_list
             orientation = LinearLayout.VERTICAL
         }
-        dashboardContent.addView(requestsTitle)
         dashboardContent.addView(requestsListContainer, marginParams(top = 8))
 
         myRoundsCard.addView(dashboardContent)
-        root.addView(myRoundsCard, marginParams(bottom = 16))
+        container.addView(myRoundsCard)
+        return container
+    }
 
-        // Sportarten catalog card
+    private fun buildFeedTab(): LinearLayout {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+
+        // Sport filter row: Alle / Tennis / BJJ
+        val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        feedFilterAll = SportyTheme.makeSecondaryButton(this, colors, "Alle").apply {
+            id = R.id.feed_filter_all
+            setOnClickListener { setFeedFilter(null) }
+        }
+        feedFilterTennis = SportyTheme.makeSecondaryButton(this, colors, "Tennis").apply {
+            id = R.id.feed_filter_tennis
+            setOnClickListener { setFeedFilter("tennis") }
+        }
+        feedFilterBjj = SportyTheme.makeSecondaryButton(this, colors, "BJJ").apply {
+            id = R.id.feed_filter_bjj
+            setOnClickListener { setFeedFilter("bjj") }
+        }
+        filterRow.addView(feedFilterAll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        filterRow.addView(feedFilterTennis, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        filterRow.addView(feedFilterBjj, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        container.addView(filterRow, marginParams(bottom = 14))
+        updateFeedFilterButtons()
+
+        feedLoadingRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            background = SportyTheme.cardBackground(this@MainActivity, colors.white, colors.line)
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            addView(ProgressBar(this@MainActivity))
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = "Feed wird geladen …"
+                    textSize = 15f
+                    setTextColor(colors.muted)
+                    setPadding(dp(12), 0, 0, 0)
+                },
+            )
+        }
+        container.addView(feedLoadingRow, marginParams(bottom = 12))
+
+        feedErrorCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = SportyTheme.cardBackground(this@MainActivity, colors.alertBg, colors.alertBorder, radiusDp = 14)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        feedErrorText = TextView(this).apply {
+            textSize = 14.5f
+            setTextColor(colors.alertInk)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val feedRetry = SportyTheme.makeSecondaryButton(this, colors, "Erneut versuchen").apply {
+            setOnClickListener { loadFeed(showSpinner = true) }
+        }
+        feedErrorCard.addView(feedErrorText)
+        feedErrorCard.addView(feedRetry, marginParams(top = 10))
+        container.addView(feedErrorCard, marginParams(bottom = 12))
+
+        feedListContainer = LinearLayout(this).apply {
+            id = R.id.feed_list_container
+            orientation = LinearLayout.VERTICAL
+        }
+        container.addView(feedListContainer)
+        return container
+    }
+
+    private fun buildDiscoverTab(): LinearLayout {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
         val catalogCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = cardBackground(COLOR_WHITE, COLOR_LINE)
+            background = SportyTheme.cardBackground(this@MainActivity, colors.white, colors.line)
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
-        val catalogHeading = TextView(this).apply {
-            text = "Sportarten entdecken"
-            textSize = 19f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
-            accessibilityHeadingIfSupported()
-        }
+        catalogCard.addView(
+            TextView(this).apply {
+                text = "Sportarten entdecken"
+                textSize = 20f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(colors.ink)
+                accessibilityHeadingIfSupported()
+            },
+        )
         val search = EditText(this).apply {
             id = R.id.sport_search
             hint = "Sportart suchen"
             isSingleLine = true
             textSize = 15.5f
-            setTextColor(COLOR_INK)
-            setHintTextColor(COLOR_MUTED)
-            background = cardBackground(COLOR_INPUT_BG, COLOR_INPUT_BORDER, radiusDp = 10)
+            setTextColor(colors.ink)
+            setHintTextColor(colors.muted)
+            background = SportyTheme.cardBackground(this@MainActivity, colors.inputBg, colors.inputBorder, radiusDp = 10)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             minHeight = dp(46)
         }
         sportsResultsText = TextView(this).apply {
             textSize = 13.5f
-            setTextColor(COLOR_MUTED)
+            setTextColor(colors.muted)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        sportsListContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        sportsListContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -287,7 +465,7 @@ class MainActivity : Activity() {
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        val website = makeSecondaryButton("Sporty im Browser öffnen").apply {
+        val website = SportyTheme.makeSecondaryButton(this, colors, "Sporty im Browser öffnen").apply {
             setOnClickListener {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://sporty-app.de/")))
@@ -296,16 +474,71 @@ class MainActivity : Activity() {
                 }
             }
         }
-        catalogCard.addView(catalogHeading)
         catalogCard.addView(search, marginParams(top = 10))
         catalogCard.addView(sportsResultsText, marginParams(top = 6))
         catalogCard.addView(sportsListContainer, marginParams(top = 8))
-        catalogCard.addView(website, marginParams(top = 12))
-        root.addView(catalogCard)
+        catalogCard.addView(website, marginParams(top = 14))
+        container.addView(catalogCard)
+        return container
+    }
 
-        scroll.addView(root)
-        setContentView(scroll)
-        root.requestApplyInsets()
+    private fun selectTab(tab: HomeTab) {
+        activeTab = tab
+        roundsTabView.visibility = if (tab == HomeTab.ROUNDS) View.VISIBLE else View.GONE
+        feedTabView.visibility = if (tab == HomeTab.FEED) View.VISIBLE else View.GONE
+        discoverTabView.visibility = if (tab == HomeTab.DISCOVER) View.VISIBLE else View.GONE
+        refreshButton.visibility = if (tab == HomeTab.DISCOVER) View.INVISIBLE else View.VISIBLE
+
+        styleNavButton(tabRoundsButton, tab == HomeTab.ROUNDS)
+        styleNavButton(tabFeedButton, tab == HomeTab.FEED)
+        styleNavButton(tabDiscoverButton, tab == HomeTab.DISCOVER)
+
+        if (tab == HomeTab.FEED && currentFeed == null && !loadingFeed) {
+            loadFeed(showSpinner = true)
+        }
+    }
+
+    private fun makeNavButton(label: String, idRes: Int, onClick: () -> Unit): Button = Button(this).apply {
+        id = idRes
+        text = label
+        isAllCaps = false
+        textSize = 14f
+        setTypeface(typeface, Typeface.BOLD)
+        minHeight = dp(44)
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+        setOnClickListener { onClick() }
+    }
+
+    private fun styleNavButton(button: Button, selected: Boolean) {
+        if (selected) {
+            button.setTextColor(colors.deepInk)
+            button.background = SportyTheme.cardBackground(this, colors.deep, colors.deep, radiusDp = 99)
+        } else {
+            button.setTextColor(colors.muted)
+            button.background = SportyTheme.cardBackground(this, colors.white, colors.white, radiusDp = 99)
+        }
+    }
+
+    private fun setFeedFilter(sport: String?) {
+        feedSportFilter = sport
+        updateFeedFilterButtons()
+        loadFeed(showSpinner = true)
+    }
+
+    private fun updateFeedFilterButtons() {
+        styleFilterButton(feedFilterAll, feedSportFilter == null)
+        styleFilterButton(feedFilterTennis, feedSportFilter == "tennis")
+        styleFilterButton(feedFilterBjj, feedSportFilter == "bjj")
+    }
+
+    private fun styleFilterButton(button: Button, selected: Boolean) {
+        if (selected) {
+            button.setTextColor(colors.deepInk)
+            button.background = SportyTheme.cardBackground(this, colors.deep, colors.deep, radiusDp = 99)
+        } else {
+            button.setTextColor(colors.ink)
+            button.background = SportyTheme.cardBackground(this, colors.white, colors.line, radiusDp = 99)
+        }
     }
 
     private fun loadDashboard(showSpinner: Boolean) {
@@ -326,7 +559,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     loadingDashboard = false
-                    hasLoadedOnce = true
+                    hasLoadedDashboard = true
                     currentDashboard = dashboard
                     refreshButton.isEnabled = true
                     dashboardLoadingRow.visibility = View.GONE
@@ -350,16 +583,48 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun loadFeed(showSpinner: Boolean) {
+        if (loadingFeed) return
+        loadingFeed = true
+        refreshButton.isEnabled = false
+        if (showSpinner) {
+            feedLoadingRow.visibility = View.VISIBLE
+            feedErrorCard.visibility = View.GONE
+        }
+        val filter = feedSportFilter
+
+        executor.execute {
+            try {
+                val posts = apiClient.fetchFeed(filter)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    loadingFeed = false
+                    currentFeed = posts
+                    refreshButton.isEnabled = true
+                    feedLoadingRow.visibility = View.GONE
+                    feedErrorCard.visibility = View.GONE
+                    renderFeed(posts)
+                }
+            } catch (error: SportyApiException) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    loadingFeed = false
+                    refreshButton.isEnabled = true
+                    feedLoadingRow.visibility = View.GONE
+                    feedErrorText.text = error.message
+                    feedErrorCard.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
     private fun renderDashboard(dashboard: MyRoundsDashboard) {
         hostedListContainer.removeAllViews()
         if (dashboard.groups.isEmpty()) {
             hostedListContainer.addView(makeEmptyText("Noch keine eigenen Runden."))
         } else {
             for ((index, group) in dashboard.groups.withIndex()) {
-                hostedListContainer.addView(
-                    makeHostedRow(group),
-                    marginParams(top = if (index == 0) 0 else 8),
-                )
+                hostedListContainer.addView(makeHostedRow(group), marginParams(top = if (index == 0) 0 else 8))
             }
         }
 
@@ -370,11 +635,113 @@ class MainActivity : Activity() {
             )
         } else {
             for ((index, request) in dashboard.requests.withIndex()) {
-                requestsListContainer.addView(
-                    makeRequestRow(request),
-                    marginParams(top = if (index == 0) 0 else 8),
+                requestsListContainer.addView(makeRequestRow(request), marginParams(top = if (index == 0) 0 else 8))
+            }
+        }
+    }
+
+    private fun renderFeed(posts: List<FeedPost>) {
+        feedListContainer.removeAllViews()
+        if (posts.isEmpty()) {
+            val emptyCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = SportyTheme.cardBackground(this@MainActivity, colors.white, colors.line)
+                setPadding(dp(18), dp(18), dp(18), dp(18))
+                addView(makeEmptyText("Noch keine Beiträge in diesem Sport-Feed."))
+            }
+            feedListContainer.addView(emptyCard)
+            return
+        }
+
+        for ((index, post) in posts.withIndex()) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = SportyTheme.cardBackground(this@MainActivity, colors.white, colors.line)
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+            }
+
+            val topRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            topRow.addView(
+                TextView(this).apply {
+                    text = post.author.ifBlank { "Sporty" }
+                    textSize = 15f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(colors.ink)
+                },
+            )
+            topRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            topRow.addView(
+                TextView(this).apply {
+                    text = post.sportLabel
+                    textSize = 12.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(colors.sportColor(post.sport))
+                },
+            )
+            card.addView(topRow)
+
+            if (post.text.isNotBlank()) {
+                card.addView(
+                    TextView(this).apply {
+                        text = post.text
+                        textSize = 15f
+                        setTextColor(colors.ink)
+                    },
+                    marginParams(top = 8),
                 )
             }
+
+            val round = post.round
+            if (round != null) {
+                val roundCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    isClickable = true
+                    isFocusable = true
+                    background = SportyTheme.cardBackground(this@MainActivity, colors.soft, colors.line, radiusDp = 13)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    setOnClickListener { openRound(round.id) }
+                }
+                val rTop = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                rTop.addView(
+                    TextView(this).apply {
+                        text = round.title.ifBlank { "Spielrunde" }
+                        textSize = 15.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(colors.ink)
+                    },
+                )
+                rTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                if (round.state == RoundState.CANCELLED) {
+                    rTop.addView(SportyTheme.makeStatusBadge(this, colors, "Abgesagt", StatusTone.NEGATIVE))
+                }
+                roundCard.addView(rTop)
+                roundCard.addView(
+                    TextView(this).apply {
+                        text = "${RoundFormatter.shortDateAndTime(round.startsAt)} · ${round.venue}"
+                        textSize = 13.5f
+                        setTextColor(colors.muted)
+                    },
+                    marginParams(top = 3),
+                )
+                roundCard.addView(
+                    TextView(this).apply {
+                        text = "Runde öffnen →"
+                        textSize = 13.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(colors.deep)
+                    },
+                    marginParams(top = 6),
+                )
+                card.addView(roundCard, marginParams(top = 10))
+            }
+
+            feedListContainer.addView(card, marginParams(top = if (index == 0) 0 else 10))
         }
     }
 
@@ -442,7 +809,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             isClickable = true
             isFocusable = true
-            background = cardBackground(COLOR_SOFT, COLOR_LINE, radiusDp = 14)
+            background = SportyTheme.cardBackground(this@MainActivity, colors.soft, colors.line, radiusDp = 14)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             setOnClickListener { onClick() }
         }
@@ -451,62 +818,42 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val sportView = TextView(this).apply {
-            text = sportLabel
-            textSize = 12.5f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(
-                when (sport.lowercase()) {
-                    "tennis" -> COLOR_TENNIS
-                    "bjj" -> COLOR_BJJ
-                    else -> COLOR_LOCATION
-                },
-            )
-        }
-        val badgeView = makeStatusBadge(badgeLabel, badgeTone)
-        topRow.addView(sportView)
+        topRow.addView(
+            TextView(this).apply {
+                text = sportLabel
+                textSize = 12.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(colors.sportColor(sport))
+            },
+        )
         topRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        topRow.addView(badgeView)
-
-        val titleView = TextView(this).apply {
-            text = title
-            textSize = 16.5f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(COLOR_INK)
-        }
-        val subtitleView = TextView(this).apply {
-            text = subtitle
-            textSize = 13.5f
-            setTextColor(COLOR_MUTED)
-        }
+        topRow.addView(SportyTheme.makeStatusBadge(this, colors, badgeLabel, badgeTone))
 
         card.addView(topRow)
-        card.addView(titleView, marginParams(top = 4))
-        card.addView(subtitleView, marginParams(top = 2))
+        card.addView(
+            TextView(this).apply {
+                text = title
+                textSize = 16.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(colors.ink)
+            },
+            marginParams(top = 4),
+        )
+        card.addView(
+            TextView(this).apply {
+                text = subtitle
+                textSize = 13.5f
+                setTextColor(colors.muted)
+            },
+            marginParams(top = 2),
+        )
         return card
-    }
-
-    private fun makeStatusBadge(label: String, tone: StatusTone): TextView {
-        val (bg, border, ink) = when (tone) {
-            StatusTone.POSITIVE -> Triple(COLOR_POS_BG, COLOR_POS_BORDER, COLOR_POS_INK)
-            StatusTone.WAITING -> Triple(COLOR_WAIT_BG, COLOR_WAIT_BORDER, COLOR_WAIT_INK)
-            StatusTone.NEGATIVE -> Triple(COLOR_NEG_BG, COLOR_NEG_BORDER, COLOR_NEG_INK)
-            StatusTone.NEUTRAL -> Triple(COLOR_WHITE, COLOR_LINE, COLOR_MUTED)
-        }
-        return TextView(this).apply {
-            text = label
-            textSize = 12.5f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(ink)
-            background = cardBackground(bg, border, radiusDp = 99)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-        }
     }
 
     private fun makeEmptyText(copy: String): TextView = TextView(this).apply {
         text = copy
         textSize = 14f
-        setTextColor(COLOR_MUTED)
+        setTextColor(colors.muted)
     }
 
     private fun openRound(roundId: String) {
@@ -544,13 +891,13 @@ class MainActivity : Activity() {
             else -> "${visibleSports.size} Sportarten"
         }
         sportsListContainer.removeAllViews()
-        val limit = if (query.isBlank()) 8 else 20
+        val limit = if (query.isBlank()) 12 else 25
         for ((index, sport) in visibleSports.take(limit).withIndex()) {
             val row = TextView(this).apply {
                 text = "${sport.label} · ${sport.category}"
                 textSize = 14.5f
-                setTextColor(COLOR_INK)
-                background = cardBackground(COLOR_INPUT_BG, COLOR_LINE, radiusDp = 10)
+                setTextColor(colors.ink)
+                background = SportyTheme.cardBackground(this@MainActivity, colors.inputBg, colors.line, radiusDp = 10)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 setOnClickListener {
                     AlertDialog.Builder(this@MainActivity)
@@ -570,45 +917,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun makePrimaryButton(label: String): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 16f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(Color.WHITE)
-        background = cardBackground(COLOR_DEEP, COLOR_DEEP, radiusDp = 13)
-        minHeight = dp(48)
-        setPadding(dp(16), dp(10), dp(16), dp(10))
-    }
-
-    private fun makeSecondaryButton(label: String): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 14.5f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(COLOR_DEEP)
-        background = cardBackground(COLOR_SOFT, COLOR_LINE, radiusDp = 12)
-        minHeight = dp(44)
-        setPadding(dp(14), dp(8), dp(14), dp(8))
-    }
-
-    private fun cardBackground(fillColor: Int, strokeColor: Int, radiusDp: Int = 18): GradientDrawable =
-        GradientDrawable().apply {
-            setColor(fillColor)
-            setStroke(dp(1), strokeColor)
-            cornerRadius = dp(radiusDp).toFloat()
-        }
-
-    private fun marginParams(top: Int = 0, bottom: Int = 0): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply {
-            topMargin = dp(top)
-            bottomMargin = dp(bottom)
-        }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun marginParams(top: Int = 0, bottom: Int = 0) = SportyTheme.marginParams(this, top, bottom)
+    private fun dp(value: Int): Int = SportyTheme.dp(this, value)
 
     private fun TextView.accessibilityHeadingIfSupported() {
         if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
@@ -625,33 +935,5 @@ class MainActivity : Activity() {
                 }
             }
         }
-    }
-
-    companion object {
-        private val COLOR_PAPER = Color.parseColor("#F4F6F1")
-        private val COLOR_WHITE = Color.parseColor("#FFFFFF")
-        private val COLOR_INK = Color.parseColor("#172620")
-        private val COLOR_MUTED = Color.parseColor("#52635A")
-        private val COLOR_DEEP = Color.parseColor("#122B24")
-        private val COLOR_SOFT = Color.parseColor("#EEF3EB")
-        private val COLOR_LINE = Color.parseColor("#D7E1D7")
-        private val COLOR_LOCATION = Color.parseColor("#476D57")
-        private val COLOR_TENNIS = Color.parseColor("#9A451E")
-        private val COLOR_BJJ = Color.parseColor("#2D4775")
-        private val COLOR_INPUT_BG = Color.parseColor("#FBFCFA")
-        private val COLOR_INPUT_BORDER = Color.parseColor("#B9C9BD")
-        private val COLOR_POS_BG = Color.parseColor("#E8F4E3")
-        private val COLOR_POS_BORDER = Color.parseColor("#B4DCAB")
-        private val COLOR_POS_INK = Color.parseColor("#175035")
-        private val COLOR_WAIT_BG = Color.parseColor("#F7F0DB")
-        private val COLOR_WAIT_BORDER = Color.parseColor("#DEC896")
-        private val COLOR_WAIT_INK = Color.parseColor("#5A410F")
-        private val COLOR_NEG_BG = Color.parseColor("#FAE4E0")
-        private val COLOR_NEG_BORDER = Color.parseColor("#E5B7B0")
-        private val COLOR_NEG_INK = Color.parseColor("#782421")
-        private val COLOR_ALERT_BG = Color.parseColor("#FFF0EF")
-        private val COLOR_ALERT_BORDER = Color.parseColor("#FFD1CF")
-        private val COLOR_ALERT_INK = Color.parseColor("#7E2928")
-
     }
 }
