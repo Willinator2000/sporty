@@ -120,14 +120,37 @@ function getGuestState(round: RoundView['round'], request: Participation | null,
   return { icon: UserRoundPlus, tone: 'neutral', title: round.openSpots === 1 ? '1 Platz frei' : `${round.openSpots} Plätze frei`, copy: 'Der Gastgeber entscheidet über deine Anfrage.' }
 }
 
+const joinActionStates = {
+  pending: {
+    icon: Clock3,
+    tone: 'waiting',
+    label: 'Anfrage abgeschickt · Wartet auf Zusage',
+  },
+  accepted: {
+    icon: CircleCheck,
+    tone: 'positive',
+    label: 'Platz bestätigt',
+  },
+} as const
+
 function GuestParticipation({
   round, myRequest, busy, error, onRequest, onDecision, children,
 }: Pick<RoundView, 'round' | 'myRequest'> & Pick<Props, 'busy' | 'error' | 'onRequest' | 'onDecision' | 'children'>) {
   const upcoming = isUpcoming(round)
   const canRequest = upcoming && round.openSpots > 0 && (!myRequest || myRequest.status === 'withdrawn')
+  const joinState = upcoming && myRequest && (myRequest.status === 'pending' || myRequest.status === 'accepted')
+    ? joinActionStates[myRequest.status]
+    : null
   const status = getGuestState(round, myRequest, upcoming)
+  const summaryCopy = joinState && myRequest
+    ? myRequest.status === 'pending'
+      ? `Als ${myRequest.name} angefragt · Prüfe die Antwort später im selben Browser.`
+      : `Als ${myRequest.name} angemeldet.`
+    : status.copy
   const StatusIcon = status.icon
+  const JoinStateIcon = joinState?.icon
   const mark = useRef<HTMLSpanElement>(null)
+  const actionState = useRef<HTMLDivElement>(null)
   const requestedLocally = useRef(false)
 
   useEffect(() => {
@@ -136,6 +159,9 @@ function GuestParticipation({
     if (!error && (status.tone === 'waiting' || status.tone === 'positive')) {
       playConfirmation(mark.current, [
         { transform: 'translateY(3px) scale(.94)', opacity: .7 }, { transform: 'none', opacity: 1 },
+      ])
+      playConfirmation(actionState.current, [
+        { transform: 'translateY(3px) scale(.98)', opacity: .78 }, { transform: 'none', opacity: 1 },
       ])
     }
   }, [busy, error, status.tone])
@@ -151,13 +177,20 @@ function GuestParticipation({
   return <>
     <div className={`participation-summary participation-summary--guest is-${status.tone}`} role="status" aria-atomic="true">
       <span ref={mark} className="participation-mark" aria-hidden="true"><StatusIcon size={22} /></span>
-      <p><strong>{status.title}</strong>{status.copy && <span>{status.copy}</span>}</p>
+      <p><strong>{status.title}</strong>{summaryCopy && <span>{summaryCopy}</span>}</p>
     </div>
     {canRequest && <form className="guest-form" onSubmit={submit}>
-      <label>Dein Anzeigename<input name="name" minLength={2} maxLength={40} autoComplete="nickname" required defaultValue={myRequest?.name} /></label>
-      <button type="submit" className="button primary" disabled={busy}>{busy ? 'Wird gesendet …' : 'Platz anfragen'}</button>
+      <label>Dein Anzeigename<input name="name" minLength={2} maxLength={40} autoComplete="nickname" enterKeyHint="send" required defaultValue={myRequest?.name} /></label>
+      <button type="submit" className="button primary participation-join-button" disabled={busy} aria-busy={busy || undefined}>
+        {busy ? <><Clock3 size={18} aria-hidden="true" /> Anfrage wird gesendet …</>
+          : <><UserRoundPlus size={18} aria-hidden="true" /> Platz anfragen</>}
+      </button>
       <p className="fine-print">Der Gastgeber sieht deinen Namen. Öffne diesen Link später im selben Browser, um die Antwort zu sehen.</p>
     </form>}
+    {joinState && JoinStateIcon && <div ref={actionState} className={`participation-join-state is-${joinState.tone}`}>
+      <JoinStateIcon size={18} aria-hidden="true" />
+      <span>{joinState.label}</span>
+    </div>}
     {children}
     {upcoming && myRequest && (myRequest.status === 'pending' || myRequest.status === 'accepted') && <button className="text-button" type="button" disabled={busy} onClick={() => onDecision(myRequest.id, 'withdraw')}>Teilnahme zurückziehen</button>}
   </>

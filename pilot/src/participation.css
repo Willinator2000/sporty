@@ -27,6 +27,42 @@
 .participation-summary.is-waiting { color: #5a410f; background: #f7f0db; border-color: #e9dcba; }
 .participation-summary.is-negative { color: #782421; background: #fae4e0; border-color: #efd0c9; }
 
+.participation-join-button { width: 100%; }
+.participation-join-button[aria-busy='true'] { cursor: progress; }
+
+.participation-join-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  min-height: 46px;
+  padding: 9px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 13px;
+  background: var(--soft);
+  font-size: .95rem;
+  font-weight: 720;
+  line-height: 1.25;
+  text-align: center;
+}
+.participation-join-state > svg { flex: none; }
+.participation-join-state.is-waiting {
+  color: #5a410f;
+  background: #f7f0db;
+  border-color: #dec896;
+}
+.participation-join-state.is-positive {
+  color: #fff;
+  background: #1f6a46;
+  border-color: #1f6a46;
+}
+
+@media (forced-colors: active) {
+  .participation-join-state { border-color: CanvasText; }
+}
+
 .participation-meter {
   grid-column: 1 / -1;
   height: 5px;
