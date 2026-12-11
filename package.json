@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "build:pilot": "tsc -p pilot/tsconfig.json && node pilot/scripts/build.mjs",
     "test:pilot": "node --test pilot/test/*.test.mjs",
-    "sync:sports": "node scripts/sync-sports-data.mjs"
+    "sync:sports": "node scripts/sync-sports-data.mjs",
+    "import:venues": "node scripts/import-osm-venues.mjs"
   },
   "dependencies": {
     "@types/three": "^0.187.0",

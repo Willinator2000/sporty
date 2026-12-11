@@ -361,6 +361,59 @@
   box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--surface);
 }
 
+.spx-sport-cluster {
+  background: transparent;
+  border: 0;
+  display: grid;
+  place-items: center;
+  outline: none;
+}
+.spx-sport-cluster-badge {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  background: var(--cluster-bg, #23262d);
+  color: #ffffff;
+  font-size: .78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 30%);
+  pointer-events: none;
+  transition: transform 140ms ease;
+}
+.spx-sport-cluster-badge[data-tier='md'] { font-size: .82rem; }
+.spx-sport-cluster-badge[data-tier='lg'] { font-size: .86rem; }
+.spx-sport-cluster-badge[data-sport='tennis'] { --cluster-bg: #a64622; }
+.spx-sport-cluster-badge[data-sport='bjj'] { --cluster-bg: #2c497a; }
+.spx-sport-cluster-badge[data-sport='fussball'] { --cluster-bg: #1e6b40; }
+.spx-sport-cluster-badge[data-sport='laufen'] { --cluster-bg: #0f7b82; }
+.spx-sport-cluster-badge[data-sport='basketball'] { --cluster-bg: #b35512; }
+.spx-sport-cluster:hover .spx-sport-cluster-badge { transform: scale(1.08); }
+.spx-sport-cluster:focus-visible .spx-sport-cluster-badge {
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--surface);
+}
+
+.spx-court-count-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--ink);
+  font-size: .72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.spx-load-more {
+  justify-self: center;
+  margin-top: 6px;
+}
+
 .spx-map-detail-card {
   position: absolute;
   inset: auto 10px 10px;

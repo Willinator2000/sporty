@@ -76,6 +76,59 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
   })
   const [viewMode, setViewMode] = useState<PlacesViewMode>(() => restoredView?.viewMode ?? 'list')
   const [selection, setSelection] = useState<{ id: string } | null>(() => restoredView?.venueId ? { id: restoredView.venueId } : null)
+  const [remoteVenues, setRemoteVenues] = useState<Venue[] | null>(null)
+  const [remoteTotal, setRemoteTotal] = useState<number | null>(null)
+  const [remoteCityTotal, setRemoteCityTotal] = useState<number | null>(null)
+  const [remoteLoading, setRemoteLoading] = useState(false)
+  const [listLimit, setListLimit] = useState(40)
+
+  useEffect(() => {
+    setListLimit(40)
+  }, [city, localSport, filter, tagFilter, query])
+
+  useEffect(() => {
+    if (city !== 'Berlin') {
+      setRemoteVenues(null)
+      setRemoteTotal(null)
+      setRemoteCityTotal(null)
+      return
+    }
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      setRemoteLoading(true)
+      try {
+        const params = new URLSearchParams({ city })
+        if (localSport && isCoreRoundSport(localSport)) params.set('sport', localSport)
+        if (filter !== 'all') params.set('access', filter)
+        if (tagFilter) params.set('tag', tagFilter)
+        if (query.trim()) params.set('q', query.trim())
+        params.set('limit', viewMode === 'map' ? '1800' : String(listLimit))
+        const res = await fetch('/api/venues?' + params.toString(), {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        })
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        const data = (await res.json()) as { venues?: Venue[]; total?: number; cityTotal?: number }
+        if (Array.isArray(data.venues)) {
+          setRemoteVenues(data.venues)
+          setRemoteTotal(typeof data.total === 'number' ? data.total : data.venues.length)
+          setRemoteCityTotal(typeof data.cityTotal === 'number' ? data.cityTotal : data.venues.length)
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setRemoteVenues(null)
+          setRemoteTotal(null)
+          setRemoteCityTotal(null)
+        }
+      } finally {
+        if (!controller.signal.aborted) setRemoteLoading(false)
+      }
+    }, query.trim() ? 160 : 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [city, localSport, filter, tagFilter, query, viewMode, listLimit])
 
   useEffect(() => {
     if (previousSportProp.current === sport) return
@@ -102,7 +155,7 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
     [city, localSport],
   )
 
-  const matches = useMemo(() => {
+  const localMatches = useMemo(() => {
     const terms = query.trim().toLocaleLowerCase('de').split(/\s+/).filter(Boolean)
     return applicable.filter((venue) => {
       if (filter !== 'all' && venue.access !== filter) return false
@@ -112,6 +165,12 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
       return terms.every((term) => text.includes(term))
     })
   }, [applicable, filter, tagFilter, query])
+
+  const usingFullCatalog = remoteVenues !== null && (!localSport || isCoreRoundSport(localSport))
+  const matches = usingFullCatalog ? remoteVenues : localMatches
+  const totalCount = usingFullCatalog ? (remoteTotal ?? matches.length) : localMatches.length
+  const totalAvailable = usingFullCatalog ? (remoteCityTotal ?? totalCount) : applicable.length
+  const hasMoreList = usingFullCatalog && viewMode === 'list' && matches.length < totalCount
 
   const active = useMemo(() => matches.find((venue) => venue.id === selection?.id), [matches, selection])
 
@@ -239,8 +298,16 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
             </button>
           </div>
           <div className="spx-places-count" aria-live="polite">
-            <strong>{matches.length === 1 ? '1 geprüfter Ort' : `${matches.length} geprüfte Orte`}</strong>
-            {applicable.length > 0 && <span>Geprüft am {sourceCheckDate}</span>}
+            <strong>
+              {remoteLoading && matches.length === 0
+                ? 'Orte werden geladen …'
+                : totalCount === 1
+                  ? '1 Ort'
+                  : `${totalCount.toLocaleString('de-DE')} Orte`}
+            </strong>
+            {totalAvailable > 0 && (
+              <span>{usingFullCatalog ? 'OpenStreetMap + Sporty geprüft' : `Geprüft am ${sourceCheckDate}`}</span>
+            )}
           </div>
         </div>
       </div>
@@ -344,6 +411,9 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
                         <span className="spx-access-badge" data-access={venue.access}>
                           {accessBadgeLabel(venue.access)}
                         </span>
+                        {venue.courtCount && venue.courtCount > 1 && (
+                          <span className="spx-court-count-pill">{venue.courtCount} Plätze</span>
+                        )}
                         <span className="spx-venue-district">
                           {venue.district} · {venue.sports.map((item) => describeSport(item).label).join(' · ')}
                         </span>
@@ -405,9 +475,22 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
             })}
           </div>
 
-          {applicable.length > 0 && (
+          {hasMoreList && (
+            <button
+              type="button"
+              className="spx-compact spx-load-more"
+              disabled={remoteLoading}
+              onClick={() => setListLimit((current) => current + 60)}
+            >
+              {remoteLoading
+                ? 'Weitere Orte werden geladen …'
+                : `Mehr Orte laden (${matches.length} von ${totalCount.toLocaleString('de-DE')})`}
+            </button>
+          )}
+
+          {totalAvailable > 0 && (
             <p className="spx-source-note">
-              Zeiten, Preise und freie Termine findest du beim Anbieter.{' '}
+              Datenbasis: OpenStreetMap (ODbL) &amp; Sporty-Verzeichnis. Zeiten und freie Termine beim Anbieter.{' '}
               <a href={berlinAddressSource} target="_blank" rel="noopener noreferrer">Amtliche Berliner Adressdaten</a>
             </p>
           )}

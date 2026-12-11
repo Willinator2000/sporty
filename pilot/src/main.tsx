@@ -178,21 +178,76 @@ function RoundForm({ group, previous, initialSport = 'tennis', initialVenue }: {
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(
     previous ? (matchedPrevious?.id ?? null) : (initialVenue?.id ?? null),
   )
+  const [selectedVenueObj, setSelectedVenueObj] = useState<Venue | null>(() => {
+    const id = previous ? matchedPrevious?.id : initialVenue?.id
+    return id ? (venues.find((v) => v.id === id) ?? null) : null
+  })
   const [venueName, setVenueName] = useState(previous?.venue ?? initialVenue?.name ?? '')
   const [venueAddress, setVenueAddress] = useState(previous?.address ?? initialVenue?.address ?? '')
   const [venueAccessFilter, setVenueAccessFilter] = useState<'all' | VenueAccess>('all')
   const [venueQuery, setVenueQuery] = useState('')
+  const [remoteVenues, setRemoteVenues] = useState<Venue[] | null>(null)
+  const [remoteTotal, setRemoteTotal] = useState<number | null>(null)
   const [duration, setDuration] = useState(String(previous?.durationMinutes ?? 90))
   const [cost, setCost] = useState(String((previous?.costCents ?? 0) / 100))
   const title = defaultRoundTitle[sport]
   const costSummary = cost === '' ? 'Kosten offen' : costLabel(Math.round(Number(cost) * 100))
+
+  // Resolve full venue details when navigated with ?ort=<osm-id>
+  useEffect(() => {
+    const targetId = initialVenue?.id
+    if (!targetId || previous || selectedVenueObj?.id === targetId) return
+    const controller = new AbortController()
+    void fetch('/api/venues/' + encodeURIComponent(targetId), { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { venue?: Venue } | null) => {
+        if (!data?.venue || controller.signal.aborted) return
+        setSelectedVenueObj(data.venue)
+        setSelectedVenueId(data.venue.id)
+        setVenueName((cur) => cur || data.venue!.name)
+        setVenueAddress((cur) => cur || data.venue!.address)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [initialVenue?.id, previous, selectedVenueObj?.id])
+
+  // Live search against full /api/venues catalog (2,200+ Berlin clubs & courts)
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ city: 'Berlin', sport, limit: '30' })
+        if (venueAccessFilter !== 'all') params.set('access', venueAccessFilter)
+        if (venueQuery.trim()) params.set('q', venueQuery.trim())
+        const res = await fetch('/api/venues?' + params.toString(), {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        })
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        const data = (await res.json()) as { venues?: Venue[]; total?: number }
+        if (Array.isArray(data.venues)) {
+          setRemoteVenues(data.venues)
+          setRemoteTotal(typeof data.total === 'number' ? data.total : data.venues.length)
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setRemoteVenues(null)
+          setRemoteTotal(null)
+        }
+      }
+    }, venueQuery.trim() ? 150 : 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [sport, venueAccessFilter, venueQuery])
 
   const sportVenues = useMemo(
     () => venues.filter((venue) => venue.city === 'Berlin' && venue.sports.includes(sport)),
     [sport],
   )
 
-  const filteredVenues = useMemo(() => {
+  const localFilteredVenues = useMemo(() => {
     const terms = normalizeVenueSearch(venueQuery).split(' ').filter(Boolean)
     return sportVenues.filter((venue) => {
       if (venueAccessFilter !== 'all' && venue.access !== venueAccessFilter) return false
@@ -202,8 +257,14 @@ function RoundForm({ group, previous, initialSport = 'tennis', initialVenue }: {
     })
   }, [sportVenues, venueAccessFilter, venueQuery])
 
+  const filteredVenues = remoteVenues ?? localFilteredVenues
+  const totalMatchingVenues = remoteTotal ?? localFilteredVenues.length
+
   const pickedVenue = selectedVenueId
-    ? sportVenues.find((venue) => venue.id === selectedVenueId) ?? null
+    ? (selectedVenueObj?.id === selectedVenueId ? selectedVenueObj : null)
+      ?? filteredVenues.find((venue) => venue.id === selectedVenueId)
+      ?? sportVenues.find((venue) => venue.id === selectedVenueId)
+      ?? null
     : null
 
   function handleSportChange(nextSport: Sport) {
@@ -212,9 +273,10 @@ function RoundForm({ group, previous, initialSport = 'tennis', initialVenue }: {
       document.documentElement.dataset.sport = nextSport
     }
     if (selectedVenueId) {
-      const currentVenue = venues.find((venue) => venue.id === selectedVenueId)
+      const currentVenue = pickedVenue ?? venues.find((venue) => venue.id === selectedVenueId)
       if (!currentVenue || !currentVenue.sports.includes(nextSport)) {
         setSelectedVenueId(null)
+        setSelectedVenueObj(null)
         if (currentVenue && venueName === currentVenue.name && venueAddress === currentVenue.address) {
           setVenueName('')
           setVenueAddress('')
@@ -225,6 +287,7 @@ function RoundForm({ group, previous, initialSport = 'tennis', initialVenue }: {
 
   function selectVenue(venue: Venue) {
     setSelectedVenueId(venue.id)
+    setSelectedVenueObj(venue)
     setVenueName(venue.name)
     setVenueAddress(venue.address)
   }
@@ -267,7 +330,7 @@ function RoundForm({ group, previous, initialSport = 'tennis', initialVenue }: {
       <div className="venue-picker">
         <div className="venue-picker-head">
           <label className="venue-picker-label" htmlFor={searchId}>Sportstätte in Berlin wählen</label>
-          <span className="venue-picker-count" aria-live="polite">{filteredVenues.length} {filteredVenues.length === 1 ? 'Ort' : 'Orte'}</span>
+          <span className="venue-picker-count" aria-live="polite">{totalMatchingVenues.toLocaleString('de-DE')} {totalMatchingVenues === 1 ? 'Ort' : 'Orte'}</span>
         </div>
         <div className="venue-filter-chips" role="group" aria-label="Sportstätten nach Art filtern">
           {venueFilterChips.map((chip) => (
@@ -320,7 +383,9 @@ function RoundForm({ group, previous, initialSport = 'tennis', initialVenue }: {
                         {venueAccessBadge[venue.access]}
                       </span>
                     </span>
-                    <span className="venue-picker-item-meta">{venue.district} · {venue.address}</span>
+                    <span className="venue-picker-item-meta">
+                      {venue.district}{venue.courtCount && venue.courtCount > 1 ? ` · ${venue.courtCount} Plätze` : ''} · {venue.address}
+                    </span>
                   </button>
                 </li>
               )
@@ -446,9 +511,11 @@ function Home() {
   const fallbackVenueAddress = navigationParams.get('address')?.trim() ?? ''
   const initialVenue: InitialVenueSelection | undefined = matchedOrtVenue
     ? { id: matchedOrtVenue.id, name: matchedOrtVenue.name, address: matchedOrtVenue.address }
-    : (fallbackVenueName || fallbackVenueAddress)
-      ? { name: fallbackVenueName, address: fallbackVenueAddress }
-      : undefined
+    : venueId
+      ? { id: venueId, name: fallbackVenueName, address: fallbackVenueAddress }
+      : (fallbackVenueName || fallbackVenueAddress)
+        ? { name: fallbackVenueName, address: fallbackVenueAddress }
+        : undefined
 
   useEffect(() => {
     if (requestedSport || ortVenue) {

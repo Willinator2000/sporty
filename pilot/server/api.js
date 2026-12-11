@@ -1,5 +1,6 @@
 import { handleAchievements } from './achievements.js'
 import { handleCommunity } from './community.js'
+import { handleVenues } from './venues.js'
 import { acceptedCount, openSpots } from './roundAvailability.js'
 import { ApiError, body, forbidden, json, line, session } from './http.js'
 
@@ -247,6 +248,7 @@ export async function handleApi(request, env) {
     if (!db) throw new ApiError(503, 'Sporty ist gerade nicht mit der Datenbank verbunden.')
     if (resource === 'community') return await handleCommunity(request, url, segments.slice(1), db, now)
     if (resource === 'achievements') return await handleAchievements(request, url, segments.slice(1), env, now)
+    if (resource === 'venues') return await handleVenues(request, url, segments.slice(1), db)
 
     if (method === 'GET') {
       const { hash } = await session(request, url)
