@@ -9,3 +9,16 @@
 - **Kurzbefehle → Sporty** öffnet **Rundenaktivität** oder **Runde planen** direkt in der App.
 
 Die App nutzt die Sporty-Runden als Gast. Ihre Sitzung ist vom Safari-Gastzugang getrennt.
+
+## EAS Build & TestFlight (Native SwiftUI ohne React Native)
+
+Sporty nutzt EAS ausschließlich als Build- und Auslieferungs-Pipeline (`app.json`, `eas.json`, `ios/Podfile`, `.easignore`) — ohne Expo- oder React-Native-Runtime im App-Bundle.
+
+1. Einmalig anmelden: `npx --yes eas-cli@latest login --browser`
+2. Cloud-Simulator-Build testen (funktioniert sofort ohne Apple-Team):
+   `npx --yes eas-cli@latest build --platform ios --profile simulator --no-wait`
+3. Nach Bestätigung des Apple Developer Programms einmalig Signatur verknüpfen:
+   `npx --yes eas-cli@latest credentials -p ios`
+4. TestFlight-Build erzeugen und gezielt hochladen (`BUILD_ID` aus dem Build übernehmen):
+   `npx --yes eas-cli@latest build --platform ios --profile testflight --no-wait`
+   `npx --yes eas-cli@latest submit --platform ios --profile testflight --id <BUILD_ID>`

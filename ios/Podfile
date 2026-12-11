@@ -1,0 +1,4 @@
+platform :ios, '18.0'
+
+target 'Sporty' do
+end

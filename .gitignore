@@ -10,3 +10,6 @@ __pycache__/
 android/.gradle/
 android/**/build/
 android/local.properties
+ios/Pods/
+ios/build/
+ios/DerivedData/
