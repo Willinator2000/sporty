@@ -9,19 +9,21 @@
   isolation: isolate;
   display: grid;
   place-items: center;
-  min-height: 205px;
-  height: min(42dvh, 360px);
+  min-height: 220px;
+  height: min(44dvh, 370px);
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 57%, #50525a, #24262d 58%, #131419 100%);
+  background:
+    radial-gradient(ellipse 68% 42% at 50% 18%, rgba(255, 250, 238, 0.16), transparent 68%),
+    radial-gradient(ellipse at 50% 56%, #454954 0%, #1d2028 56%, #0f1116 100%);
 }
 
 .sp-trophy-stage::after {
   position: absolute;
   z-index: -1;
-  inset: auto 17% 8%;
-  height: 10%;
+  inset: auto 15% 7%;
+  height: 11%;
   border-radius: 50%;
-  background: radial-gradient(ellipse, #040508c0, transparent 70%);
+  background: radial-gradient(ellipse, #030407d8 0%, rgba(4, 5, 8, 0.45) 48%, transparent 74%);
   content: "";
 }
 

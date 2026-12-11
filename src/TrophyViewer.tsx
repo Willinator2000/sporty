@@ -634,16 +634,20 @@ export function TrophyViewer({
   title,
   finish,
   plaqueLines,
+  modelUrl,
 }: {
   shape: TrophyShape
   title: string
   finish?: TrophyFinish
   plaqueLines?: readonly string[]
+  modelUrl?: string
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof createTrophyScene>>(null)
   const angle = useRef(initialAngle(shape))
+  const velocity = useRef({ yaw: 0, pitch: 0 })
   const frame = useRef(0)
+  const inertiaFrame = useRef(0)
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
   const instructions = useId()
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading')
@@ -655,6 +659,14 @@ export function TrophyViewer({
   const interactive = ready || fallback
   const plaqueKey = plaqueLines?.join('\n') ?? ''
 
+  function stopInertia() {
+    if (inertiaFrame.current) {
+      cancelAnimationFrame(inertiaFrame.current)
+      inertiaFrame.current = 0
+    }
+    velocity.current = { yaw: 0, pitch: 0 }
+  }
+
   function draw() {
     if (frame.current) return
     frame.current = requestAnimationFrame(() => {
@@ -664,6 +676,7 @@ export function TrophyViewer({
   }
 
   useEffect(() => {
+    stopInertia()
     const initial = initialAngle(shape)
     angle.current = initial
     setTilt(initial)
@@ -674,6 +687,7 @@ export function TrophyViewer({
     if (!element) return
     let active = true
 
+    stopInertia()
     const initial = initialAngle(shape)
     angle.current = initial
     setTilt(initial)
@@ -684,7 +698,7 @@ export function TrophyViewer({
         .then(({ createTrophyScene }) => {
           if (!active || !element) return
           try {
-            scene.current = createTrophyScene(element, shape, finish, lines)
+            scene.current = createTrophyScene(element, shape, finish, lines, modelUrl)
           } catch {
             scene.current = null
           }
@@ -698,6 +712,7 @@ export function TrophyViewer({
 
     function loseContext(event: Event) {
       event.preventDefault()
+      stopInertia()
       scene.current = null
       setStatus('fallback')
     }
@@ -709,6 +724,7 @@ export function TrophyViewer({
     element.addEventListener('webglcontextrestored', setup)
     return () => {
       active = false
+      stopInertia()
       resize.disconnect()
       cancelAnimationFrame(initialize)
       cancelAnimationFrame(frame.current)
@@ -718,7 +734,7 @@ export function TrophyViewer({
       scene.current?.dispose()
       scene.current = null
     }
-  }, [shape, finish, plaqueKey])
+  }, [shape, finish, plaqueKey, modelUrl])
 
   function rotate(yaw: number, pitch = 0) {
     angle.current.yaw = (angle.current.yaw + yaw) % fullTurn
@@ -728,6 +744,7 @@ export function TrophyViewer({
   }
 
   function reset() {
+    stopInertia()
     const initial = initialAngle(shape)
     angle.current = initial
     setTilt(initial)
@@ -735,6 +752,7 @@ export function TrophyViewer({
   }
 
   function keyRotate(event: KeyboardEvent<HTMLElement>) {
+    stopInertia()
     switch (event.key) {
       case 'ArrowLeft':
         rotate(-turnStep)
@@ -759,6 +777,7 @@ export function TrophyViewer({
 
   function startDrag(event: PointerEvent<HTMLElement>) {
     if (!interactive || event.button !== 0 || drag.current) return
+    stopInertia()
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
     event.currentTarget.setPointerCapture(event.pointerId)
     setDragging(true)
@@ -767,7 +786,13 @@ export function TrophyViewer({
   function dragTrophy(event: PointerEvent<HTMLElement>) {
     const point = drag.current
     if (!point || point.id !== event.pointerId) return
-    rotate((event.clientX - point.x) * .014, (event.clientY - point.y) * .010)
+    const dyaw = (event.clientX - point.x) * .014
+    const dpitch = (event.clientY - point.y) * .010
+    velocity.current = {
+      yaw: velocity.current.yaw * 0.45 + dyaw * 0.55,
+      pitch: velocity.current.pitch * 0.45 + dpitch * 0.55,
+    }
+    rotate(dyaw, dpitch)
     point.x = event.clientX
     point.y = event.clientY
   }
@@ -776,6 +801,25 @@ export function TrophyViewer({
     if (drag.current?.id !== event.pointerId) return
     drag.current = null
     setDragging(false)
+    const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (prefersReduced) {
+      velocity.current = { yaw: 0, pitch: 0 }
+      return
+    }
+    const glide = () => {
+      velocity.current.yaw *= 0.92
+      velocity.current.pitch *= 0.88
+      if (Math.abs(velocity.current.yaw) < 0.0008 && Math.abs(velocity.current.pitch) < 0.0008) {
+        inertiaFrame.current = 0
+        velocity.current = { yaw: 0, pitch: 0 }
+        return
+      }
+      rotate(velocity.current.yaw, velocity.current.pitch)
+      inertiaFrame.current = requestAnimationFrame(glide)
+    }
+    if (Math.abs(velocity.current.yaw) > 0.002 || Math.abs(velocity.current.pitch) > 0.002) {
+      inertiaFrame.current = requestAnimationFrame(glide)
+    }
   }
 
   const tiltY = Math.sin(tilt.yaw) * 34

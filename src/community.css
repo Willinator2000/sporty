@@ -886,20 +886,20 @@
 
 .community-shared .community-feed-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  min-height: 54px;
-  gap: .35rem;
-  padding-block: .25rem;
+  min-height: 48px;
+  gap: .5rem;
+  padding-block: .2rem .45rem;
 }
 
 .community-feed-segments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .18rem;
-  padding: .15rem;
-  border: 1px solid var(--community-line);
-  border-radius: 1.45rem;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: .15rem;
+  padding: .18rem;
+  border: 1px solid color-mix(in srgb, var(--community-line) 85%, transparent);
+  border-radius: 999px;
   background: var(--subtle);
 }
 
@@ -909,25 +909,28 @@
   justify-content: center;
   gap: .35rem;
   min-width: 44px;
-  min-height: 44px;
-  padding: 0 .75rem;
+  min-height: 38px;
+  padding: 0 .88rem;
   border: 1px solid transparent;
-  border-radius: 1.25rem;
+  border-radius: 999px;
   background: transparent;
   color: var(--community-muted);
   font: inherit;
-  font-size: .88rem;
+  font-size: .84rem;
   font-weight: 670;
 }
 
 .community-feed-segments button[aria-pressed='true'] {
   color: var(--community-ink);
   background: var(--community-surface);
-  border-color: var(--community-line);
+  border-color: color-mix(in srgb, var(--community-line) 75%, transparent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
 }
 
 .community-feed-filters .community-shared-refresh {
   margin-inline-start: auto;
+  min-width: 40px;
+  min-height: 40px;
   padding: 0;
   color: var(--community-ink);
   background: var(--community-surface);
@@ -966,30 +969,32 @@
 .community-composer-footer .community-primary { min-inline-size: 11.5rem; margin-inline-start: auto; }
 
 .community-shared .community-avatar {
-  width: 34px;
-  height: 34px;
-  background: color-mix(in srgb, var(--community-tone) 10%, var(--community-surface));
-  font-size: .76rem;
+  width: 36px;
+  height: 36px;
+  background: color-mix(in srgb, var(--community-tone) 14%, var(--community-surface));
+  box-shadow: 0 0 0 1.5px var(--community-surface), 0 0 0 3px color-mix(in srgb, var(--community-tone) 42%, transparent);
+  font-size: .78rem;
 }
 
 .community-shared .community-post-grid { gap: 0; margin-top: 0; }
 .community-shared .community-post {
   scroll-margin-top: var(--header-height, 64px);
   margin-inline: calc(-1 * var(--feed-gutter, 1rem));
+  padding-block: .3rem .6rem;
   border: 0;
-  border-top: 1px solid var(--community-line);
+  border-top: 1px solid color-mix(in srgb, var(--community-line) 75%, transparent);
   border-radius: 0;
   background: transparent;
   overflow: visible;
 }
-.community-shared .community-post:last-child { border-bottom: 1px solid var(--community-line); }
+.community-shared .community-post:last-child { border-bottom: 1px solid color-mix(in srgb, var(--community-line) 75%, transparent); }
 
 .community-shared .community-post-header {
-  gap: 10px;
-  min-height: 56px;
-  padding: .32rem var(--feed-gutter);
+  gap: 11px;
+  min-height: 58px;
+  padding: .42rem var(--feed-gutter);
 }
-.community-shared .community-post-byline strong { font-size: .94rem; }
+.community-shared .community-post-byline strong { font-size: .95rem; letter-spacing: -.015em; }
 .community-shared .community-post-byline span {
   display: block;
   font-size: .78rem;
@@ -1004,9 +1009,9 @@
 
 .community-shared .community-post-media {
   position: relative;
-  aspect-ratio: 4 / 3;
-  max-height: min(60svh, 32rem);
-  background: var(--community-canvas);
+  aspect-ratio: 4 / 5;
+  max-height: min(64svh, 34rem);
+  background: var(--subtle);
   border-radius: 0;
 }
 .community-shared .community-post-media img {
@@ -1015,24 +1020,26 @@
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
-  object-fit: contain;
+  object-fit: cover;
 }
 .community-shared .community-post-media:focus-visible { outline-offset: -3px; }
 
 .community-shared .community-post-copy {
-  padding: .28rem var(--feed-gutter) .17rem;
-  font-size: .97rem;
+  padding: .42rem var(--feed-gutter) .28rem;
+  font-size: .96rem;
+  line-height: 1.54;
 }
 .community-round-card {
   display: grid;
-  gap: .45rem;
-  margin: .25rem var(--feed-gutter) .15rem;
-  padding: .8rem 1rem .35rem;
+  gap: .5rem;
+  margin: .35rem var(--feed-gutter) .25rem;
+  padding: .95rem 1.05rem .55rem;
   border: 1px solid var(--community-line);
-  border-radius: 14px;
+  border-radius: 16px;
+  background: var(--community-surface);
 }
 .community-round-card .community-tag { justify-self: start; }
-.community-round-card h3 { margin: 0; font-size: 1.08rem; overflow-wrap: anywhere; }
+.community-round-card h3 { margin: 0; font-size: 1.08rem; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .community-round-facts, .community-round-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .85rem; }
 .community-round-facts > span { display: inline-flex; align-items: center; gap: .3rem; overflow-wrap: anywhere; }
 .community-round-facts svg { flex: none; }
@@ -1040,11 +1047,11 @@
 .community-round-actions { justify-content: space-between; }
 .community-round-actions .community-text-button { min-height: 44px; }
 .community-round-actions .community-secondary { margin-block: .25rem; }
-.community-invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .85rem; }
+.community-invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .85rem; margin-top: .45rem; }
 .community-invite-actions .community-text-button { min-height: 44px; }
-.community-shared .community-photo-caption { padding-top: .1rem; padding-bottom: .75rem; }
+.community-shared .community-photo-caption { padding-top: .18rem; padding-bottom: .75rem; }
 
-.community-shared .community-post-actions { padding: .2rem calc(var(--feed-gutter) - .55rem); gap: .12rem; }
+.community-shared .community-post-actions { padding: .28rem calc(var(--feed-gutter) - .5rem) .18rem; gap: .2rem; }
 .community-shared .community-icon-button { color: var(--community-ink); min-width: 44px; min-height: 44px; }
 .community-shared .community-like[aria-pressed='true'] { color: #b32946; }
 :root[data-theme='dark'] .community-shared .community-like[aria-pressed='true'] { color: #ff8296; }

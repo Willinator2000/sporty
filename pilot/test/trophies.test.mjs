@@ -16,7 +16,7 @@ import {
   officialTrophies,
   validateHistoricalCatalog,
 } from '../../src/officialTrophies.ts'
-import { TROPHY_SHAPES, createTrophyScene } from '../../src/trophyScene.ts'
+import { TROPHY_SHAPES, createTrophyScene, inspectTrophyModel } from '../../src/trophyScene.ts'
 import {
   MILESTONE_DEFINITIONS,
   MILESTONE_STORAGE_KEY,
@@ -884,127 +884,28 @@ test('userMilestones: saveMilestoneRecords under QuotaExceededError does not thr
   assert.deepEqual(repeat.records, first.records)
 })
 
-function captureSceneTriangles(shape, finish) {
-  let uploaded = null
-  const gl = {
-    VERTEX_SHADER: 1,
-    FRAGMENT_SHADER: 2,
-    COMPILE_STATUS: 3,
-    LINK_STATUS: 4,
-    ARRAY_BUFFER: 5,
-    STATIC_DRAW: 6,
-    TEXTURE_2D: 7,
-    TEXTURE_MIN_FILTER: 8,
-    TEXTURE_MAG_FILTER: 9,
-    TEXTURE_WRAP_S: 10,
-    TEXTURE_WRAP_T: 11,
-    LINEAR: 12,
-    CLAMP_TO_EDGE: 13,
-    RGBA: 14,
-    UNSIGNED_BYTE: 15,
-    FLOAT: 16,
-    DEPTH_TEST: 17,
-    COLOR_BUFFER_BIT: 18,
-    DEPTH_BUFFER_BIT: 19,
-    createShader: () => ({}),
-    shaderSource: () => {},
-    compileShader: () => {},
-    getShaderParameter: () => true,
-    deleteShader: () => {},
-    createProgram: () => ({}),
-    attachShader: () => {},
-    linkProgram: () => {},
-    getProgramParameter: () => true,
-    deleteProgram: () => {},
-    createBuffer: () => ({}),
-    bindBuffer: () => {},
-    bufferData: (_target, data) => { uploaded = new Float32Array(data) },
-    deleteBuffer: () => {},
-    createTexture: () => ({}),
-    bindTexture: () => {},
-    texParameteri: () => {},
-    texImage2D: () => {},
-    deleteTexture: () => {},
-    getUniformLocation: () => ({}),
-    getAttribLocation: () => 0,
-    enableVertexAttribArray: () => {},
-    vertexAttribPointer: () => {},
-    useProgram: () => {},
-    uniform3f: () => {},
-    uniform2f: () => {},
-    uniform1f: () => {},
-    enable: () => {},
-    clearColor: () => {},
-    isContextLost: () => false,
-    viewport: () => {},
-    clear: () => {},
-    drawArrays: () => {},
-  }
-  const scene = createTrophyScene({ clientWidth: 320, clientHeight: 320, getContext: () => gl }, shape, finish)
-  assert.ok(scene, `expected mocked WebGL scene for ${shape}`)
-  assert.ok(uploaded && uploaded.length > 0 && uploaded.length % 21 === 0, `${shape}: expected triangle vertex buffer`)
-  scene.dispose()
+test('trophyScene: Three.js PBR studio HDRI models build cleanly with finite bounds across all 22 shapes and GLB support', () => {
+  const sceneSource = readFileSync(TROPHY_SCENE_PATH, 'utf8')
+  const buildScript = readFileSync(new URL('../scripts/build.mjs', import.meta.url), 'utf8')
 
-  const triangles = []
-  for (let i = 0; i < uploaded.length; i += 21) {
-    triangles.push([
-      { x: uploaded[i], y: uploaded[i + 1], z: uploaded[i + 2], finish: uploaded[i + 6] },
-      { x: uploaded[i + 7], y: uploaded[i + 8], z: uploaded[i + 9], finish: uploaded[i + 13] },
-      { x: uploaded[i + 14], y: uploaded[i + 15], z: uploaded[i + 16], finish: uploaded[i + 20] },
-    ])
-  }
-  return triangles
-}
+  assert.match(sceneSource, /PMREMGenerator/, 'trophyScene must generate a Studio HDRI PMREM environment map')
+  assert.match(sceneSource, /MeshPhysicalMaterial/, 'trophyScene must use physical PBR materials for chrome and gold')
+  assert.match(sceneSource, /ACESFilmicToneMapping/, 'trophyScene must enable ACESFilmicToneMapping')
+  assert.match(sceneSource, /GLTFLoader/, 'trophyScene must support loading .glb 3D trophy models')
+  assert.match(buildScript, /'\.glb'\s*:\s*'model\/gltf-binary'/, 'pilot/scripts/build.mjs must serve .glb assets with model/gltf-binary')
 
-test('trophyScene: off-center beveled and disk elements on certificate, marathon-medal, and host-trophy do not fan stray triangles to x=0', () => {
-  // 1. certificate: lower-right seal disk & ribbon tails cluster around x ≈ 0.50; vertical borders stay local
-  const certTris = captureSceneTriangles('certificate', 'chrome-gold')
-  const burgundyTris = certTris.filter((tri) => Math.round(tri[0].finish) === 9)
-  assert.ok(burgundyTris.length > 0, 'certificate must include burgundy seal ribbon tails')
-  for (const tri of burgundyTris) {
-    for (const v of tri) {
-      assert.ok(v.x >= 0.35 && v.x <= 0.65, `certificate ribbon vertex drifted to x=${v.x} (stray fan to x=0)`)
-    }
+  const finishes = [undefined, 'chrome', 'gold', 'platinum', 'rose-gold', 'bronze', 'chrome-gold']
+  for (const shape of TROPHY_SHAPES) {
+    const info = inspectTrophyModel(shape)
+    assert.ok(info.meshCount >= 2, `${shape}: expected multi-part Three.js model (>= 2 meshes), got ${info.meshCount}`)
+    assert.ok(info.vertexCount >= 120, `${shape}: expected detailed geometry (>= 120 vertices), got ${info.vertexCount}`)
+    assert.equal(info.hasMetallicMaterial, true, `${shape}: expected at least one physical metallic PBR material`)
+    assert.ok(info.bounds.width > 0.3 && info.bounds.width < 3.0, `${shape}: unexpected width ${info.bounds.width}`)
+    assert.ok(info.bounds.height > 0.5 && info.bounds.height < 3.0, `${shape}: unexpected height ${info.bounds.height}`)
+    assert.ok(info.bounds.depth > 0.05 && info.bounds.depth < 3.0, `${shape}: unexpected depth ${info.bounds.depth}`)
   }
-  const frontSealTris = certTris.filter((tri) =>
-    tri.every((v) => v.z > 0.133 && v.y > -0.40 && v.y < -0.05),
-  )
-  assert.ok(frontSealTris.length >= 32, 'certificate must include lower-right seal disk and star')
-  for (const tri of frontSealTris) {
-    for (const v of tri) {
-      assert.ok(v.x >= 0.34 && v.x <= 0.66, `certificate seal vertex drifted to x=${v.x} (expected around x=0.50)`)
-    }
-  }
-  const verticalBorderTris = certTris.filter((tri) => tri.some((v) => Math.abs(v.x) >= 0.68 && Math.abs(v.y) < 0.40))
-  assert.ok(verticalBorderTris.length > 0, 'certificate must include left/right border bars')
-  for (const tri of verticalBorderTris) {
-    const xs = tri.map((v) => v.x)
-    assert.ok(Math.max(...xs) - Math.min(...xs) < 0.12, `certificate vertical border bar fanned across x: ${JSON.stringify(xs)}`)
-  }
-
-  // 2. marathon-medal: burgundy ribbon trims stay strictly off-axis (|x| >= 0.08) and Brandenburg Gate pillars keep local X spans
-  const marathonTris = captureSceneTriangles('marathon-medal', 'platinum')
-  const ribbonTrimTris = marathonTris.filter((tri) => Math.round(tri[0].finish) === 9)
-  assert.ok(ribbonTrimTris.length > 0)
-  for (const tri of ribbonTrimTris) {
-    const xs = tri.map((v) => v.x)
-    assert.ok(xs.every((x) => x <= -0.08) || xs.every((x) => x >= 0.08), `marathon-medal ribbon trim fanned toward x=0: ${JSON.stringify(xs)}`)
-  }
-  const pillarTris = marathonTris.filter((tri) =>
-    tri.every((v) => v.z >= 0.123 && v.y >= -0.315 && v.y <= -0.105 && Math.abs(v.x) <= 0.25),
-  )
-  assert.ok(pillarTris.length > 0, 'marathon-medal must include Brandenburg Gate columns')
-  for (const tri of pillarTris) {
-    const xs = tri.map((v) => v.x)
-    assert.ok(Math.max(...xs) - Math.min(...xs) < 0.08, `Brandenburg Gate pillar fanned across X: ${JSON.stringify(xs)}`)
-  }
-
-  // 3. host-trophy: wing handles stay open without solid triangles fanning from |x|>0.50 to x=0
-  const hostTris = captureSceneTriangles('host-trophy', 'chrome-gold')
-  const outerWingTris = hostTris.filter((tri) => tri.some((v) => Math.abs(v.x) > 0.50 && v.y > -0.35))
-  assert.ok(outerWingTris.length > 0, 'host-trophy must include outer wing handles')
-  for (const tri of outerWingTris) {
-    const xs = tri.map((v) => v.x)
-    assert.ok(!xs.some((x) => Math.abs(x) < 0.10), `host-trophy wing triangle spanned to x=0: ${JSON.stringify(xs)}`)
+  for (const finish of finishes) {
+    const ucl = inspectTrophyModel('ucl', finish)
+    assert.equal(ucl.hasMetallicMaterial, true, `ucl finish=${finish} must preserve metallic PBR material`)
   }
 })

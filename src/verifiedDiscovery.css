@@ -1,6 +1,6 @@
 .spx-places {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
 }
 
@@ -13,13 +13,14 @@
 .spx-venue-search {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 46px;
-  padding: 0 12px;
+  padding: 0 15px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
 }
 .spx .spx-venue-search input[type='search'] {
   min-width: 0;
@@ -40,12 +41,20 @@
 
 .spx-sport-pills {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 7px;
   min-width: 0;
+  padding-block: 2px;
 }
+.spx-sport-pills::-webkit-scrollbar { display: none; }
 .spx-sport-pills button {
-  min-height: 44px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
   padding: 0 13px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -53,6 +62,7 @@
   color: var(--muted);
   font-size: .82rem;
   font-weight: 680;
+  white-space: nowrap;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .spx-sport-pills button[aria-pressed='true'] {
@@ -63,14 +73,21 @@
 
 .spx-venue-filters {
   margin-top: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 1px;
 }
+.spx-venue-filters::-webkit-scrollbar { display: none; }
 .spx .spx-venue-filters button {
-  min-height: 44px;
+  flex: none;
+  min-height: 38px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 0 12px;
-  border-radius: 11px;
+  border-radius: 999px;
+  white-space: nowrap;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .spx :is(.spx-venue-filters, .spx-rank-context) button[aria-pressed='true'] {
@@ -231,11 +248,12 @@
 .spx-real-map-wrap {
   position: relative;
   width: 100%;
-  height: clamp(370px, 58dvh, 520px);
+  height: clamp(400px, 60dvh, 540px);
   border: 1px solid var(--line);
-  border-radius: var(--spx-radius);
+  border-radius: 20px;
   overflow: hidden;
   background: var(--subtle);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 6%);
 }
 .spx-real-map {
   position: relative;
@@ -439,17 +457,17 @@
 
 .spx-venue-results {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
 .spx-verified-venue {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--spx-radius);
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border-radius: 18px;
   background: var(--surface);
   transition: border-color 140ms ease;
 }

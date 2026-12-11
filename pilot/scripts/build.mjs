@@ -52,6 +52,7 @@ const mimeTypes = {
   '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.svg': 'image/svg+xml',
+  '.glb': 'model/gltf-binary',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 }
 

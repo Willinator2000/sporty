@@ -5,6 +5,7 @@ import { withRoundsReturn } from '../pilot/src/data'
 import { berlinAddressSource, berlinFacilities, cities, sourceCheckDate, venues, type City, type Venue, type VenueTag } from './discoveryData'
 import { accessBadgeLabel, rememberPlacesView, type PlaceAccessFilter, type PlaceFilter, type PlacesView, type PlacesViewMode } from './placesReturn'
 import { coreRoundSports, describeSport, isCoreRoundSport, type Sport } from './sports'
+import { SportIcon, hasCustomSportIcon } from './SportIcon'
 import { getSportPresentation } from './sportPersonalization'
 import './verifiedDiscovery.css'
 
@@ -178,7 +179,8 @@ export function VerifiedPlaces({ sport, city, onCityChange, initialFilter, round
               aria-pressed={localSport === option.id}
               onClick={() => { setLocalSport(option.id); setSelection(null) }}
             >
-              {option.label}
+              {option.id && hasCustomSportIcon(option.id) && <SportIcon sport={option.id} size={17} />}
+              <span>{option.label}</span>
             </button>
           ))}
         </div>

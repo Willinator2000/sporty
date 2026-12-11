@@ -4,3 +4,26 @@
   max-width: none;
   object-fit: contain;
 }
+
+.sporty-brand-shell {
+  fill: #242625;
+}
+
+:root[data-theme='dark'] .sporty-brand-shell {
+  fill: #2c2f31;
+}
+
+.sport-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  --sport-icon-ink: #242629;
+  --sport-icon-bjj: #252C4A;
+  --sport-icon-bjj-knockout: #FFFFFF;
+}
+
+:root[data-theme='dark'] .sport-icon {
+  --sport-icon-ink: #E9ECEF;
+  --sport-icon-bjj: #7D95F2;
+  --sport-icon-bjj-knockout: #17191C;
+}

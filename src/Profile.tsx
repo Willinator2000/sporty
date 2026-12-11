@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BadgeCheck, Camera, Check, ChevronLeft, ChevronRight, CircleHelp, ExternalLink, Eye, EyeOff, Grid3X3, Link2, MapPin, MessageCircle, Monitor, Moon, Printer, Settings2, Sun, Terminal, Trophy, X } from 'lucide-react'
 import { SportyMark, type SportyIcon } from './Brand'
+import { SportIcon, hasCustomSportIcon } from './SportIcon'
 import { describeSport, type Sport } from './sports'
 import { coreSportLevels, getSportPresentation, sportRank } from './sportPersonalization'
 import { TrophyImage, TrophyViewer } from './TrophyViewer'
@@ -571,8 +572,11 @@ function ProfilePosts({ posts, loading, problem }: { posts: SharedPost[]; loadin
   if (!posts.length) return <p className="sp-profile-empty">Noch keine Beiträge veröffentlicht.</p>
   return <div className="sp-profile-post-grid">
     {posts.map(post => <a key={post.id} href={'/?post=' + encodeURIComponent(post.id)} aria-label={`Beitrag öffnen · ${describeSport(post.sport).label}${post.text ? ': ' + post.text : ''}`}>
-      {post.mediaUrl ? <img loading="lazy" src={post.mediaUrl} alt="" /> : <div>
-        <small>{describeSport(post.sport).label}</small>
+      {post.mediaUrl ? <img loading="lazy" src={post.mediaUrl} alt="" /> : <div className="sp-profile-text-tile" data-sport={post.sport}>
+        <small className="sp-profile-tile-sport">
+          {hasCustomSportIcon(post.sport) && <SportIcon sport={post.sport} size={14} />}
+          <span>{describeSport(post.sport).label}</span>
+        </small>
         <p>{post.text}</p>
       </div>}
     </a>)}
@@ -1066,9 +1070,14 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
           {!shared && <p>@{profile.handle}</p>}
           {profile.showCity && profile.city && <span><MapPin size={13} />{profile.city}</span>}
         </div>
+        <dl className="sp-profile-stats" aria-label="Profilübersicht">
+          {shared && <div><dt>Beiträge</dt><dd>{posts?.value?.posts.length ?? 0}</dd></div>}
+          <div><dt>Sportarten</dt><dd>{visibleSports.length}</dd></div>
+          <div><dt>Auszeichnungen</dt><dd>{unlockedMilestoneCount + unlocked.length}</dd></div>
+        </dl>
         {profile.showBio && profile.bio && <p className="sp-profile-bio">{profile.bio}</p>}
         <div className="sp-profile-sportchips">
-          {visibleSports.map(({ id, label }) => <span key={id}><SportyMark sport={id} size={20} />{label}{profile.showLevels && levels[id] && <small>{levels[id]}</small>}</span>)}
+          {visibleSports.map(({ id, label }) => <span key={id}>{hasCustomSportIcon(id) ? <SportIcon sport={id} size={18} /> : <SportyMark sport={id} size={18} />}{label}{profile.showLevels && levels[id] && <small>{levels[id]}</small>}</span>)}
         </div>
         <div className="sp-profile-actions">
           <button type="button" className="sp-profile-secondary" disabled={shared && !publicProfile?.problem && publicProfile?.viewer === undefined}
