@@ -429,6 +429,11 @@
   background: color-mix(in srgb, var(--surface) 97%, transparent);
   color: var(--ink);
   box-shadow: 0 12px 32px rgb(0 0 0 / 24%);
+  animation: spx-card-rise 180ms cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes spx-card-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .spx-map-detail-head {
   display: flex;
@@ -654,6 +659,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .spx-sport-pin-badge,
+  .spx-sport-cluster-badge,
+  .spx-map-detail-card,
   .spx-view-toggle button,
   .spx-verified-venue,
   .spx-sport-pills button,

@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { circleMarker, divIcon, featureGroup, latLngBounds, map as createMap, marker, tileLayer } from 'leaflet'
+import { circleMarker, divIcon, featureGroup, latLngBounds, map as createMap, marker, point, tileLayer } from 'leaflet'
 import type { CircleMarker, FeatureGroup, Map as LeafletMap, Marker } from 'leaflet'
 import { Compass, Crosshair, ExternalLink, LocateFixed, Minus, Plus, X } from 'lucide-react'
 import { withRoundsReturn } from '../pilot/src/data'
 import { cityCenters, type City, type Venue } from './discoveryData'
+import { CLUSTER_DISAGGREGATE_ZOOM, clusterCellSizeForZoom, computeSafePanOffset } from './mapClustering'
 import { accessBadgeLabel } from './placesReturn'
 import { describeSport, isCoreRoundSport, type Sport } from './sports'
 import 'leaflet/dist/leaflet.css'
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'
-const CLUSTER_MAX_ZOOM = 15
-const CLUSTER_CELL_PX = 48
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
 
 function sportPinSvg(sport: string): string {
   const attrs = 'width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
@@ -57,14 +60,13 @@ function createClusterIcon(count: number, sport: string | null) {
   })
 }
 
-function framePlaces(map: LeafletMap, city: City, venues: readonly Venue[]) {
+function framePlaces(map: LeafletMap, city: City, venues: readonly Venue[], animate = false) {
   if (venues.length === 0) {
-    map.setView(cityCenters[city], 12, { animate: false })
+    map.setView(cityCenters[city], 12, { animate })
   } else if (venues.length > 60) {
-    // Wide city catalog: frame central city cleanly without zooming out to distant suburbs
-    map.setView(cityCenters[city], 11, { animate: false })
+    map.setView(cityCenters[city], 11, { animate })
   } else {
-    map.fitBounds(latLngBounds(venues.map(({ position }) => position)), { padding: [32, 32], maxZoom: 14, animate: false })
+    map.fitBounds(latLngBounds(venues.map(({ position }) => position)), { padding: [36, 36], maxZoom: 14, animate })
   }
 }
 
@@ -78,19 +80,22 @@ type ClusterBucket = {
   lonSum: number
 }
 
-function clusterVenuesForViewport(
+function clusterVenuesForZoom(
   map: LeafletMap,
   venues: readonly Venue[],
   selectedId: string | undefined,
 ): { singles: Venue[]; clusters: ClusterBucket[] } {
   const zoom = map.getZoom()
-  const bounds = map.getBounds().pad(0.25)
+  const clusterZoom = Math.floor(zoom)
+  const cellSize = clusterCellSizeForZoom(clusterZoom)
+  const bounds = map.getBounds().pad(0.28)
   const visible = venues.filter((v) => v.id === selectedId || bounds.contains(v.position))
 
-  if (zoom > CLUSTER_MAX_ZOOM || visible.length <= 28) {
+  if (cellSize === null || visible.length <= 24) {
     return { singles: visible, clusters: [] }
   }
 
+  // Project in global world coordinates for `clusterZoom` so panning never shifts cluster boundaries.
   const grid = new Map<string, ClusterBucket>()
   const singles: Venue[] = []
 
@@ -99,9 +104,9 @@ function clusterVenuesForViewport(
       singles.push(venue)
       continue
     }
-    const point = map.latLngToLayerPoint(venue.position)
-    const gx = Math.floor(point.x / CLUSTER_CELL_PX)
-    const gy = Math.floor(point.y / CLUSTER_CELL_PX)
+    const worldPt = map.project(venue.position, clusterZoom)
+    const gx = Math.floor(worldPt.x / cellSize)
+    const gy = Math.floor(worldPt.y / cellSize)
     const key = `${gx}:${gy}`
     let bucket = grid.get(key)
     if (!bucket) {
@@ -153,7 +158,9 @@ export default function SportMap({
   const selectedRef = useRef<Venue | undefined>(selected)
   const activeSportRef = useRef<Sport | null>(activeSport)
   const onSelectRef = useRef(onSelect)
+  const onCloseRef = useRef(onCloseDetails)
   const lastFramedKey = useRef<string>('')
+  const mapClickedVenueId = useRef<string | null>(null)
   const [tilesUnavailable, setTilesUnavailable] = useState(false)
   const [locating, setLocating] = useState(false)
   const [locationMessage, setLocationMessage] = useState('')
@@ -162,6 +169,21 @@ export default function SportMap({
   selectedRef.current = selected
   activeSportRef.current = activeSport
   onSelectRef.current = onSelect
+  onCloseRef.current = onCloseDetails
+
+  const syncSelectionStyles = useCallback((selectedId: string | undefined) => {
+    for (const [id, { pin }] of markers.current) {
+      const isSelected = id === selectedId
+      const element = pin.getElement()
+      if (element) {
+        element.setAttribute('data-selected', String(isSelected))
+        element.setAttribute('aria-pressed', String(isSelected))
+        const badge = element.querySelector('.spx-sport-pin-badge')
+        badge?.setAttribute('data-selected', String(isSelected))
+      }
+      pin.setZIndexOffset(isSelected ? 1000 : 0)
+    }
+  }, [])
 
   const renderMarkers = useCallback(() => {
     const instance = map.current
@@ -171,8 +193,9 @@ export default function SportMap({
 
     const group = featureGroup().addTo(instance)
     layerGroup.current = group
+    const animate = !prefersReducedMotion()
 
-    const { singles, clusters } = clusterVenuesForViewport(instance, venuesRef.current, selectedRef.current?.id)
+    const { singles, clusters } = clusterVenuesForZoom(instance, venuesRef.current, selectedRef.current?.id)
 
     for (const cluster of clusters) {
       const center: [number, number] = [
@@ -189,14 +212,22 @@ export default function SportMap({
       })
       const zoomIntoCluster = () => {
         const clusterBounds = latLngBounds(cluster.venues.map((v) => v.position))
-        const nextZoom = Math.min(instance.getZoom() + 2, CLUSTER_MAX_ZOOM + 1)
+        const nextZoom = Math.min(Math.floor(instance.getZoom()) + 2, CLUSTER_DISAGGREGATE_ZOOM)
         if (clusterBounds.getNorthEast().equals(clusterBounds.getSouthWest())) {
-          instance.setView(center, nextZoom, { animate: false })
+          instance.setView(center, nextZoom, { animate, duration: 0.35 })
         } else {
-          instance.fitBounds(clusterBounds, { padding: [44, 44], maxZoom: CLUSTER_MAX_ZOOM + 1, animate: false })
+          instance.fitBounds(clusterBounds, {
+            padding: [52, 52],
+            maxZoom: CLUSTER_DISAGGREGATE_ZOOM,
+            animate,
+            duration: 0.38,
+          })
         }
       }
-      pin.on('click', zoomIntoCluster).addTo(group)
+      pin.on('click', (event) => {
+        event.originalEvent?.stopPropagation()
+        zoomIntoCluster()
+      }).addTo(group)
       const element = pin.getElement()
       if (element) {
         element.setAttribute('role', 'button')
@@ -221,7 +252,14 @@ export default function SportMap({
         keyboard: true,
         zIndexOffset: isSelected ? 1000 : 0,
       })
-      pin.on('click', () => onSelectRef.current(venue.id)).addTo(group)
+      const selectFromMap = () => {
+        mapClickedVenueId.current = venue.id
+        onSelectRef.current(venue.id)
+      }
+      pin.on('click', (event) => {
+        event.originalEvent?.stopPropagation()
+        selectFromMap()
+      }).addTo(group)
       const element = pin.getElement()
       if (element) {
         element.setAttribute('data-sport', pinSport)
@@ -234,7 +272,7 @@ export default function SportMap({
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault()
           event.stopPropagation()
-          onSelectRef.current(venue.id)
+          selectFromMap()
         })
       }
       markers.current.set(venue.id, { pin, pinSport })
@@ -244,12 +282,18 @@ export default function SportMap({
   useEffect(() => {
     const element = container.current
     if (!element) return
+    const animate = !prefersReducedMotion()
     const instance = createMap(element, {
       zoomControl: false,
-      scrollWheelZoom: false,
-      zoomAnimation: false,
-      fadeAnimation: false,
-      markerZoomAnimation: false,
+      scrollWheelZoom: true,
+      wheelDebounceTime: 40,
+      wheelPxPerZoomLevel: 85,
+      zoomSnap: 0.5,
+      zoomDelta: 0.5,
+      zoomAnimation: animate,
+      fadeAnimation: animate,
+      markerZoomAnimation: animate,
+      inertia: animate,
     })
     map.current = instance
     instance.attributionControl.setPrefix(false)
@@ -266,12 +310,15 @@ export default function SportMap({
     tiles.on('loading', () => { loaded = false })
 
     instance.on('zoomend moveend', renderMarkers)
+    instance.on('click', () => {
+      if (selectedRef.current) onCloseRef.current()
+    })
 
     instance.on('locationfound', ({ latlng }) => {
       userLocation.current?.remove()
       userLocation.current = circleMarker(latlng, { radius: 7, color: '#ffffff', fillColor: '#2364d2', fillOpacity: 1 })
         .bindTooltip('Mein Standort').addTo(instance)
-      instance.setView(latlng, 14, { animate: false })
+      instance.setView(latlng, 14, { animate: !prefersReducedMotion(), duration: 0.4 })
       setLocating(false)
     })
     instance.on('locationerror', () => {
@@ -305,25 +352,52 @@ export default function SportMap({
     const frameKey = `${city}:${activeSport ?? 'all'}:${venues.length <= 20 ? venues.map((v) => v.id).join(',') : 'wide'}`
     if (lastFramedKey.current !== frameKey) {
       lastFramedKey.current = frameKey
-      framePlaces(instance, city, venues)
+      framePlaces(instance, city, venues, false)
     }
     renderMarkers()
   }, [city, venues, activeSport, renderMarkers])
 
+  // Calm selection handling: highlight in-place without tearing down markers or jumping zoom!
   useEffect(() => {
-    if (selected && map.current) {
-      map.current.setView(selected.position, Math.max(map.current.getZoom(), 15), {
-        animate: false,
-      })
+    const instance = map.current
+    if (!instance) return
+    const selectedId = selected?.id
+    const fromDirectMapClick = Boolean(selectedId && mapClickedVenueId.current === selectedId)
+    mapClickedVenueId.current = null
+
+    if (selected && !markers.current.has(selected.id)) {
+      // Selected venue was inside a cluster or came from the list: render so its pin is promoted out of any cluster.
+      renderMarkers()
+    } else {
+      syncSelectionStyles(selectedId)
     }
-    renderMarkers()
-  }, [selected, selection, renderMarkers])
+
+    if (!selected) return
+    const animate = !prefersReducedMotion()
+    const size = instance.getSize()
+
+    if (fromDirectMapClick) {
+      // Keep current zoom level; only pan smoothly if the bottom detail card or edge would obscure the pin.
+      const pinPt = instance.latLngToContainerPoint(selected.position)
+      const [dx, dy] = computeSafePanOffset(pinPt, { width: size.x, height: size.y })
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        instance.panBy([dx, dy], { animate, duration: 0.32, easeLinearity: 0.25 })
+      }
+      return
+    }
+
+    // Selected externally (e.g. "Auf Karte" from List): smoothly center slightly above the bottom detail card.
+    const targetZoom = Math.max(instance.getZoom(), 14.5)
+    const targetProjected = instance.project(selected.position, targetZoom)
+    const cardOffsetY = Math.min(72, Math.round(size.y * 0.16))
+    const adjustedCenter = instance.unproject(point(targetProjected.x, targetProjected.y + cardOffsetY), targetZoom)
+    instance.setView(adjustedCenter, targetZoom, { animate, duration: 0.4 })
+  }, [selected, selection, renderMarkers, syncSelectionStyles])
 
   const recenter = useCallback(() => {
     if (!map.current) return
-    framePlaces(map.current, city, venues)
-    renderMarkers()
-  }, [city, venues, renderMarkers])
+    framePlaces(map.current, city, venues, !prefersReducedMotion())
+  }, [city, venues])
 
   const roundSports = selected
     ? selected.sports.filter(isCoreRoundSport).filter((item) => !activeSport || activeSport === item)
@@ -340,7 +414,7 @@ export default function SportMap({
             className="spx-map-control-btn"
             aria-label="Vergrößern"
             title="Vergrößern"
-            onClick={() => map.current?.zoomIn(undefined, { animate: false })}
+            onClick={() => map.current?.zoomIn(1, { animate: !prefersReducedMotion() })}
           >
             <Plus size={18} aria-hidden="true" />
           </button>
@@ -349,7 +423,7 @@ export default function SportMap({
             className="spx-map-control-btn"
             aria-label="Verkleinern"
             title="Verkleinern"
-            onClick={() => map.current?.zoomOut(undefined, { animate: false })}
+            onClick={() => map.current?.zoomOut(1, { animate: !prefersReducedMotion() })}
           >
             <Minus size={18} aria-hidden="true" />
           </button>

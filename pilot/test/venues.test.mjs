@@ -5,6 +5,7 @@ import test from 'node:test'
 import { handleApi } from '../server/api.js'
 import { createWorker } from '../server/index.js'
 import { mergeAndClusterOsmElements } from '../../scripts/import-osm-venues.mjs'
+import { clusterCellSizeForZoom, computeSafePanOffset } from '../../src/mapClustering.ts'
 
 const venues = JSON.parse(readFileSync(new URL('../../shared/venues.json', import.meta.url), 'utf8'))
 const fullBerlin = JSON.parse(readFileSync(new URL('../../shared/venues-berlin-full.json', import.meta.url), 'utf8'))
@@ -290,4 +291,27 @@ test('import-osm-venues clusters adjacent pitches into single venue with courtCo
   assert.equal(bball[0].courtCount, 2)
   assert.equal(bball[0].access, 'free')
   assert.equal(bjj.length, 0, 'pure karate dojo must not be imported as BJJ')
+})
+
+test('mapClustering: zoom-based cluster cell size tightens by zoom and disaggregates at zoom >= 15, while safe pan stays 0 when pin is clear', () => {
+  assert.equal(clusterCellSizeForZoom(9), 76)
+  assert.equal(clusterCellSizeForZoom(10), 76)
+  assert.equal(clusterCellSizeForZoom(11), 58)
+  assert.equal(clusterCellSizeForZoom(12), 58)
+  assert.equal(clusterCellSizeForZoom(13), 42)
+  assert.equal(clusterCellSizeForZoom(14), 42)
+  assert.equal(clusterCellSizeForZoom(15), null)
+  assert.equal(clusterCellSizeForZoom(17), null)
+
+  // Pin already in upper-center above detail card => zero camera jump
+  assert.deepEqual(computeSafePanOffset({ x: 180, y: 140 }, { width: 390, height: 480 }), [0, 0])
+
+  // Pin near bottom (covered by 2-row detail card ~225px tall) => gentle pan reveals pin cleanly above card
+  const [dx, dy] = computeSafePanOffset({ x: 180, y: 420 }, { width: 390, height: 480 })
+  assert.equal(dx, 0)
+  assert.ok(dy >= 200, `expected dy >= 200 to clear a 225px detail card plus pin radius, got ${dy}`)
+
+  // SportMap enables scrollWheelZoom for mouse/trackpad zooming
+  const mapSource = readFileSync(new URL('../../src/SportMap.tsx', import.meta.url), 'utf8')
+  assert.match(mapSource, /scrollWheelZoom:\s*true/, 'SportMap.tsx must enable scrollWheelZoom for mouse and trackpad')
 })
