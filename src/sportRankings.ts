@@ -1,85 +1,213 @@
+import rawRankings from '../shared/rankings.json'
+import rawTournaments from '../shared/tournaments.json'
 import type { Sport } from './sports'
 
-export type Ranking = {
+export type FetchMode = 'live' | 'curated'
+
+export interface RankingRow {
+  name: string
+  points?: number
+  club?: string
+}
+
+export interface Ranking {
   id: string
   label: string
   category: string
   organisation: string
-  date?: string
+  source: string
   href: string
-  rows?: readonly { name: string; points?: number; club?: string }[]
+  fetchMode: FetchMode
+  updatedAt: string
+  sourceUpdatedAt?: string
+  metricLabel?: string
+  date?: string
+  rows?: readonly RankingRow[]
 }
 
-const pointRows = (entries: readonly (readonly [string, number])[]) =>
-  entries.map(([name, points]) => ({ name, points }))
-
-function ibjjf(division: 'gi' | 'no-gi', gender: 'male' | 'female', entries: Parameters<typeof pointRows>[0]): Ranking {
-  const label = `${division === 'gi' ? 'Gi' : 'No-Gi'} · ${gender === 'male' ? 'Männer' : 'Frauen'}`
-  const filters = new URLSearchParams({
-    'filters[age_division]': 'adult', 'filters[belt]': 'black',
-    'filters[gender]': gender, 'filters[s]': `ranking-geral-${division}`,
-  })
-  return {
-    id: `${division}-${gender}`, label, category: 'Erwachsene · Schwarzgurt · Gewichtsklassenübergreifend',
-    organisation: 'IBJJF', date: '30.11.2026', href: `https://ibjjf.com/2026-athletes-ranking?${filters}`,
-    rows: pointRows(entries),
+export interface RankingsDocument {
+  schemaVersion: 1
+  sports: {
+    tennis: readonly Ranking[]
+    bjj: readonly Ranking[]
+    fussball: readonly Ranking[]
+    laufen: readonly Ranking[]
+    basketball: readonly Ranking[]
+    schwimmen?: readonly Ranking[]
+    klettern?: readonly Ranking[]
   }
 }
 
-const tennis = [
-  {
-    id: 'atp', label: 'ATP-Einzel', category: 'Weltrangliste · Männer', organisation: 'ATP',
-    date: '30.11.2026', href: 'https://www.protennislive.com/posting/ramr/singles_entry_numerical.pdf',
-    rows: pointRows([
-      ['Alexander Zverev', 10350], ['Jannik Sinner', 7950], ['Carlos Alcaraz', 7600],
-      ['Ben Shelton', 5570], ['Daniil Medvedev', 4220],
-    ]),
-  },
-  {
-    id: 'wta', label: 'WTA-Einzel', category: 'Weltrangliste · Frauen', organisation: 'WTA',
-    date: '30.11.2026', href: 'https://wtafiles.wtatennis.com/pdf/rankings/Singles_Numeric.pdf',
-    rows: pointRows([
-      ['Elena Rybakina', 8099], ['Mirra Andreeva', 7806], ['Aryna Sabalenka', 6685],
-      ['Coco Gauff', 6163], ['Jessica Pegula', 6160],
-    ]),
-  },
-  {
-    id: 'tvbb', label: 'Berlin-Brandenburg', category: 'TVBB-Rangliste · Herren offen', organisation: 'TVBB',
-    date: 'Oktober 2026', href: 'https://tvbb.de/tvbb-rangliste/',
-    rows: [
-      { name: 'Daniel Masur', club: 'TC SCC Berlin' },
-      { name: 'Rudolf Molleker', club: 'TC 1899 Blau-Weiss Berlin' },
-      { name: 'Robert Strombach', club: 'LTTC Rot-Weiß Berlin' },
-      { name: 'Nino Ehrenschneider', club: 'LTTC Rot-Weiß Berlin' },
-      { name: 'Benito Jaron Sanchez Martinez', club: 'TC SCC Berlin' },
-    ],
-  },
-] satisfies Ranking[]
+export type CoreTournamentSport = 'tennis' | 'bjj' | 'fussball' | 'laufen' | 'basketball'
+export type TournamentStatus = 'live' | 'upcoming' | 'completed'
 
-const bjj = [
-  ibjjf('gi', 'male', [
-    ['Erich Munis dos Santos', 1100], ['Vinicius Liberati', 833], ['Francisco Papasidero', 695],
-    ['Tainan Dalpra Costa', 666], ['Diego Oliveira Batista', 654],
-  ]),
-  ibjjf('gi', 'female', [
-    ['Gabrieli Pessanha de Souza Marinho', 2068.5], ['Larissa Dias de Almeida', 1226.5], ['Sarah C. Firme Galvao', 931.5],
-    ['Mayssa Caldas Pereira Bastos', 667], ['Olivia Evelyn Schauer', 648],
-  ]),
-  ibjjf('no-gi', 'male', [
-    ['Pawel Kacper Jaworski', 1672.5], ['João Pedro Nicolite Rocha', 724], ['Elder Alexander Cruz Hernandez', 717],
-    ['José Julián Espinosa Flores', 625], ['Tarik Hopstock', 580.5],
-  ]),
-  ibjjf('no-gi', 'female', [
-    ['Gabrieli Pessanha de Souza Marinho', 1183.5], ['Elisabeth Ann Clay', 958.5], ['Helena Crevar', 603],
-    ['Jaine da Silva Fragoso', 587], ['Gabriele da Silva Schuck', 582.5],
-  ]),
-]
+export interface Tournament {
+  id: string
+  sport: CoreTournamentSport
+  title: string
+  subtitle: string
+  location: string
+  startDate: string
+  endDate: string
+  status: TournamentStatus
+  source: string
+  href: string
+  fetchMode: FetchMode
+  updatedAt: string
+  sourceUpdatedAt?: string
+  feedId?: string
+}
 
-const swimming = [{ id: 'world-aquatics', label: 'Schwimmen', category: 'Weltranglisten nach Strecke und Schwimmstil',
-  organisation: 'World Aquatics', href: 'https://www.worldaquatics.com/swimming/rankings' }]
-const climbing = [{ id: 'world-climbing', label: 'Sportklettern', category: 'Weltranglisten für Boulder, Lead und Speed',
-  organisation: 'World Climbing', href: 'https://www1.ifsc-climbing.org/rankings/world' }]
+export interface TournamentsDocument {
+  schemaVersion: 1
+  tournaments: readonly Tournament[]
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+const BERLIN_DATE_FORMAT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Berlin',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+const TOURNAMENT_DATE_FORMAT = new Intl.DateTimeFormat('de-DE', {
+  timeZone: 'Europe/Berlin',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+function formatPartsToIsoDate(parts: Intl.DateTimeFormatPart[]): string | null {
+  const year = parts.find((part) => part.type === 'year')?.value
+  const month = parts.find((part) => part.type === 'month')?.value
+  const day = parts.find((part) => part.type === 'day')?.value
+  if (!year || !month || !day) return null
+  return `${year}-${month}-${day}`
+}
+
+export function toBerlinDateString(date: Date | string): string | null {
+  if (date instanceof Date) {
+    if (Number.isNaN(date.getTime())) return null
+    return formatPartsToIsoDate(BERLIN_DATE_FORMAT.formatToParts(date))
+  }
+  if (typeof date !== 'string') return null
+  const trimmed = date.trim()
+  if (!trimmed) return null
+  const parsed = new Date(trimmed)
+  if (Number.isNaN(parsed.getTime())) return null
+  return formatPartsToIsoDate(BERLIN_DATE_FORMAT.formatToParts(parsed))
+}
+
+export function formatFreshnessBadge(updatedAt: string, now: Date = new Date()): string {
+  const updatedBerlin = toBerlinDateString(updatedAt)
+  if (!updatedBerlin) return 'Stand: Unbekannt'
+
+  const todayBerlin = toBerlinDateString(now) ?? toBerlinDateString(new Date())
+  if (todayBerlin) {
+    if (updatedBerlin === todayBerlin) return 'Stand: Heute'
+
+    const [y, m, d] = todayBerlin.split('-').map(Number)
+    const yesterdayBerlin = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)
+    if (updatedBerlin === yesterdayBerlin) return 'Stand: Gestern'
+  }
+
+  const [year, month, day] = updatedBerlin.split('-')
+  return `Stand: ${day}.${month}.${year}`
+}
+
+export function computeTournamentStatus(
+  startDate: string,
+  endDate: string,
+  now: Date = new Date(),
+): TournamentStatus {
+  const todayBerlin = toBerlinDateString(now) ?? toBerlinDateString(new Date())
+  if (!todayBerlin || !ISO_DATE_RE.test(startDate) || !ISO_DATE_RE.test(endDate)) {
+    return 'upcoming'
+  }
+  if (todayBerlin < startDate) return 'upcoming'
+  if (todayBerlin > endDate) return 'completed'
+  return 'live'
+}
+
+export function tournamentStatusLabel(status: TournamentStatus): string {
+  switch (status) {
+    case 'live':
+      return 'Läuft heute'
+    case 'upcoming':
+      return 'Demnächst'
+    case 'completed':
+      return 'Beendet'
+  }
+}
+
+function formatIsoDateDe(date: string): string {
+  if (!ISO_DATE_RE.test(date)) return date
+  const parsed = new Date(`${date}T12:00:00Z`)
+  if (Number.isNaN(parsed.getTime())) return date
+  return TOURNAMENT_DATE_FORMAT.format(parsed)
+}
+
+export function formatTournamentDateRange(startDate: string, endDate: string): string {
+  const start = formatIsoDateDe(startDate)
+  if (!endDate || endDate === startDate) return start
+  const end = formatIsoDateDe(endDate)
+  return `${start} – ${end}`
+}
+
+const STATUS_ORDER: Record<TournamentStatus, number> = {
+  live: 0,
+  upcoming: 1,
+  completed: 2,
+}
+
+export function sortTournaments(items: readonly Tournament[], now: Date = new Date()): Tournament[] {
+  return items
+    .map((item) => ({
+      ...item,
+      status: computeTournamentStatus(item.startDate, item.endDate, now),
+    }))
+    .sort((a, b) => {
+      const statusDiff = STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+      if (statusDiff !== 0) return statusDiff
+      if (a.status === 'completed') {
+        const endDiff = b.endDate.localeCompare(a.endDate)
+        if (endDiff !== 0) return endDiff
+        const startDiff = b.startDate.localeCompare(a.startDate)
+        if (startDiff !== 0) return startDiff
+      } else {
+        const startDiff = a.startDate.localeCompare(b.startDate)
+        if (startDiff !== 0) return startDiff
+        const endDiff = a.endDate.localeCompare(b.endDate)
+        if (endDiff !== 0) return endDiff
+      }
+      return a.title.localeCompare(b.title, 'de')
+    })
+}
+
+const rankingsDoc = rawRankings as unknown as RankingsDocument
+const rankingsSports = rankingsDoc.sports
 
 export const rankingsBySport: Readonly<Partial<Record<Sport, readonly Ranking[]>>> = {
-  tennis, bjj, schwimmen: swimming, klettern: climbing, bouldern: climbing,
+  tennis: rankingsSports.tennis,
+  bjj: rankingsSports.bjj,
+  fussball: rankingsSports.fussball,
+  laufen: rankingsSports.laufen,
+  basketball: rankingsSports.basketball,
+  ...(rankingsSports.schwimmen ? { schwimmen: rankingsSports.schwimmen } : {}),
+  ...(rankingsSports.klettern ? { klettern: rankingsSports.klettern, bouldern: rankingsSports.klettern } : {}),
 }
+
+const tournamentsDoc = rawTournaments as unknown as TournamentsDocument
+
+export const tournaments: readonly Tournament[] = tournamentsDoc.tournaments
+
+export const tournamentsBySport: Readonly<Partial<Record<Sport, readonly Tournament[]>>> = tournaments.reduce<
+  Partial<Record<Sport, Tournament[]>>
+>((acc, item) => {
+  const list = acc[item.sport] ?? []
+  list.push(item)
+  acc[item.sport] = list
+  return acc
+}, {})

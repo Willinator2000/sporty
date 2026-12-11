@@ -8,7 +8,16 @@ import {
 import { cities, equipment, sourceCheckDate, type City } from './discoveryData'
 import { OfficialRankings } from './OfficialRankings'
 import type { PlaceFilter as PlacesReturnFilter, PlacesView } from './placesReturn'
-import { describeSport, isFeaturedSport, type Sport as SportId } from './sports'
+import { coreRoundSports, describeSport, isFeaturedSport, type CoreRoundSport, type Sport as SportId } from './sports'
+import {
+  computeTournamentStatus,
+  formatFreshnessBadge,
+  formatTournamentDateRange,
+  sortTournaments,
+  tournaments,
+  tournamentsBySport,
+  tournamentStatusLabel,
+} from './sportRankings'
 import { getSportPresentation } from './sportPersonalization'
 import { CitySelect, VerifiedPlaces } from './VerifiedPlaces'
 import './discover.css'
@@ -715,24 +724,124 @@ function Places({ sport, initialCity, initialFilter, shared, roundsPath, restore
   </>
 }
 
-const officialEvents = [
-  { sport: 'tennis', title: 'Nitto ATP Finals 2025', format: 'Ergebnisse · ATP Tour', href: 'https://www.atptour.com/en/news/nitto-atp-finals-2025-results' },
-  { sport: 'bjj', title: 'Pan IBJJF Jiu-Jitsu Championship 2026', format: 'Gi · Offizielle Ergebnisse', href: 'https://ibjjf.com/events/3061/results' },
-] as const
+const tournamentSportFilters: { id: 'all' | CoreRoundSport; label: string }[] = [
+  { id: 'all', label: 'Alle' },
+  ...coreRoundSports.map((id) => ({ id, label: describeSport(id).label })),
+]
 
-function OfficialEvents({ sport }: { sport: Sport | null }) {
-  return <>
-    <div className="spx-section-heading"><h2>Turnierergebnisse</h2></div>
-    <ul className="official-event-links">
-      {officialEvents.filter((event) => !sport || event.sport === sport).map((event) => <li key={event.sport}>
-        <a href={event.href} target="_blank" rel="noopener noreferrer">
-          <Trophy size={20} aria-hidden="true" />
-          <span><strong>{event.title}</strong><small>{event.format}</small></span>
-          <ExternalLink size={16} aria-hidden="true" />
-        </a>
-      </li>)}
-    </ul>
-  </>
+function OfficialTournaments({ sport }: { sport: SportId | null }) {
+  const [selectedSportFilter, setSelectedSportFilter] = useState<'all' | CoreRoundSport>('all')
+  const baseItems = sport
+    ? (tournamentsBySport[sport] ?? [])
+    : selectedSportFilter === 'all'
+      ? tournaments
+      : (tournamentsBySport[selectedSportFilter] ?? [])
+
+  if (sport && baseItems.length === 0) {
+    return (
+      <>
+        <div className="spx-section-heading">
+          <div>
+            <h2>Turniere</h2>
+            <p className="spx-sync-caption">Datenstand je Quelle</p>
+          </div>
+        </div>
+        <div className="spx-empty">
+          <Radio size={23} aria-hidden="true" /> Für {describeSport(sport).label} sind noch keine Turniere hinterlegt.
+        </div>
+      </>
+    )
+  }
+
+  const sortedItems = sortTournaments(baseItems)
+  const showSportLabel = sport === null && selectedSportFilter === 'all'
+
+  return (
+    <>
+      <div className="spx-section-heading">
+        <div>
+          <h2>Turniere</h2>
+          <p className="spx-sync-caption">Datenstand je Quelle</p>
+        </div>
+      </div>
+      {sport === null && (
+        <div className="spx-sport-pills spx-tournament-filters" role="group" aria-label="Turniere nach Sportart filtern">
+          {tournamentSportFilters.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={selectedSportFilter === id}
+              onClick={() => setSelectedSportFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="spx-tournament-list">
+        {sortedItems.map((item) => {
+          const status = computeTournamentStatus(item.startDate, item.endDate)
+          return (
+            <article key={item.id} className="spx-tournament-card">
+              <div className="spx-tournament-meta">
+                <div className="spx-tournament-badges">
+                  {showSportLabel && (
+                    <span className="spx-tournament-sport">{describeSport(item.sport).label}</span>
+                  )}
+                  <span className="spx-tournament-status" data-status={status}>
+                    {tournamentStatusLabel(status)}
+                  </span>
+                </div>
+                <span className="spx-freshness-badge">{formatFreshnessBadge(item.updatedAt)}</span>
+              </div>
+              <h3>{item.title}</h3>
+              <p className="spx-tournament-subtitle">{item.subtitle}</p>
+              <div className="spx-tournament-details">
+                <span>
+                  <CalendarDays size={14} aria-hidden="true" />
+                  {formatTournamentDateRange(item.startDate, item.endDate)}
+                </span>
+                <span>
+                  <MapPin size={14} aria-hidden="true" />
+                  {item.location}
+                </span>
+              </div>
+              <a className="spx-source-link" href={item.href} target="_blank" rel="noopener noreferrer">
+                {item.source} <ExternalLink size={15} aria-hidden="true" />
+              </a>
+            </article>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+function TournamentsView({ sport, city, shared }: { sport: SportId | null; city: City; shared: boolean }) {
+  const [showDemo, setShowDemo] = useState(false)
+  const demoSport = isFeaturedSport(sport) ? sport : null
+  const canShowDemo = !shared && (!sport || demoSport !== null)
+  return (
+    <>
+      {canShowDemo && showDemo
+        ? <Events sport={demoSport} city={city} />
+        : <OfficialTournaments sport={sport} />}
+      {canShowDemo && (
+        <div className="spx-demo-booking-switch">
+          <button
+            className="spx-compact"
+            type="button"
+            onClick={() => {
+              setShowDemo(!showDemo)
+              window.scrollTo(0, 0)
+            }}
+          >
+            {showDemo ? 'Offizielle Turniere anzeigen' : 'Turnier-Demo ansehen'}
+          </button>
+        </div>
+      )}
+    </>
+  )
 }
 
 export function Discover({ sport, city, section, onSection, onMessage, onInvite, initialPlaceFilter, shared = false, roundsPath, restoredPlaces }: {
@@ -770,9 +879,7 @@ export function Discover({ sport, city, section, onSection, onMessage, onInvite,
       {section === 'market' && (unsupportedCatalog
         ? <div className="spx-empty"><ShoppingBag size={23} /> Für {describeSport(sport).label} ist noch keine Ausrüstung hinterlegt.</div>
         : <Market sport={featuredSport} city={initialCity} onMessage={onMessage} shared={shared} />)}
-      {section === 'events' && (unsupportedCatalog
-        ? <div className="spx-empty"><Radio size={23} /> Für {describeSport(sport).label} sind noch keine Turniere hinterlegt.</div>
-        : shared ? <OfficialEvents sport={featuredSport} /> : <Events sport={featuredSport} city={initialCity} />)}
+      {section === 'events' && <TournamentsView sport={sport} city={initialCity} shared={shared} />}
       {section === 'rankings' && <OfficialRankings sport={sport} />}
     </div>
   </section>

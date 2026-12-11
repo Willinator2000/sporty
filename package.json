@@ -9,7 +9,8 @@
     "check": "tsc --noEmit",
     "preview": "vite preview",
     "build:pilot": "tsc -p pilot/tsconfig.json && node pilot/scripts/build.mjs",
-    "test:pilot": "node --test pilot/test/*.test.mjs"
+    "test:pilot": "node --test pilot/test/*.test.mjs",
+    "sync:sports": "node scripts/sync-sports-data.mjs"
   },
   "dependencies": {
     "jose": "6.2.19",
