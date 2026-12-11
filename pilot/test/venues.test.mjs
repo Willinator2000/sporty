@@ -116,7 +116,7 @@ test('shared/venues.json includes required Berlin landmarks and clubs across all
   }
 })
 
-test('pilot/server/index.js CSP permits CartoDB and OpenStreetMap map tiles in img-src', async () => {
+test('pilot/server/index.js CSP permits OpenStreetMap map tiles in img-src without CartoDB API-key tiles', async () => {
   const html = '<!doctype html><html><body>ok</body></html>'
   const asset = { type: 'text/html', size: html.length, body: btoa(html) }
   const worker = createWorker({
@@ -128,7 +128,10 @@ test('pilot/server/index.js CSP permits CartoDB and OpenStreetMap map tiles in i
     const response = await worker.fetch(new Request(origin + path), {})
     const csp = response.headers.get('Content-Security-Policy') || ''
     const imgSrc = csp.split(';').map((part) => part.trim()).find((part) => part.startsWith('img-src ')) || ''
-    assert.ok(imgSrc.includes('https://*.basemaps.cartocdn.com'), `CSP img-src missing CartoDB on ${path}: ${imgSrc}`)
     assert.ok(imgSrc.includes('https://tile.openstreetmap.org'), `CSP img-src missing OSM on ${path}: ${imgSrc}`)
+    assert.equal(imgSrc.includes('cartocdn.com'), false, `CSP img-src should not include API-key-gated CartoDB on ${path}: ${imgSrc}`)
   }
+  const mapSource = readFileSync(new URL('../../src/SportMap.tsx', import.meta.url), 'utf8')
+  assert.equal(mapSource.includes('cartocdn.com'), false, 'SportMap.tsx must not use API-key-gated CartoDB tiles')
+  assert.ok(mapSource.includes('https://tile.openstreetmap.org/{z}/{x}/{y}.png'), 'SportMap.tsx must use keyless OSM tiles')
 })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { circleMarker, divIcon, featureGroup, latLngBounds, map as createMap, marker, tileLayer } from 'leaflet'
-import type { CircleMarker, Map as LeafletMap, Marker, TileLayer } from 'leaflet'
+import type { CircleMarker, Map as LeafletMap, Marker } from 'leaflet'
 import { Compass, Crosshair, ExternalLink, LocateFixed, Minus, Plus, X } from 'lucide-react'
 import { withRoundsReturn } from '../pilot/src/data'
 import { cityCenters, type City, type Venue } from './discoveryData'
@@ -8,13 +8,8 @@ import { accessBadgeLabel } from './placesReturn'
 import { describeSport, isCoreRoundSport, type Sport } from './sports'
 import 'leaflet/dist/leaflet.css'
 
-const LIGHT_TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-const DARK_TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-
-function isDarkTheme() {
-  return document.documentElement.dataset.theme === 'dark'
-}
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'
 
 function sportPinSvg(sport: string): string {
   const attrs = 'width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
@@ -85,8 +80,6 @@ export default function SportMap({
 }) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<LeafletMap | null>(null)
-  const tileLayerRef = useRef<TileLayer | null>(null)
-  const currentTileUrl = useRef<string>(isDarkTheme() ? DARK_TILE_URL : LIGHT_TILE_URL)
   const markers = useRef(new Map<string, { pin: Marker; pinSport: string }>())
   const userLocation = useRef<CircleMarker | null>(null)
   const [tilesUnavailable, setTilesUnavailable] = useState(false)
@@ -106,29 +99,16 @@ export default function SportMap({
     map.current = instance
     instance.attributionControl.setPrefix(false)
 
-    const initialUrl = isDarkTheme() ? DARK_TILE_URL : LIGHT_TILE_URL
-    currentTileUrl.current = initialUrl
-    const tiles = tileLayer(initialUrl, {
-      maxZoom: 20,
-      subdomains: 'abcd',
+    const tiles = tileLayer(OSM_TILE_URL, {
+      maxZoom: 19,
       attribution: TILE_ATTRIBUTION,
       referrerPolicy: 'strict-origin-when-cross-origin',
     }).addTo(instance)
-    tileLayerRef.current = tiles
 
     let loaded = false
     tiles.on('tileload', () => { loaded = true; setTilesUnavailable(false) })
     tiles.on('tileerror', () => { if (!loaded) setTilesUnavailable(true) })
     tiles.on('loading', () => { loaded = false })
-
-    const themeObserver = new MutationObserver(() => {
-      const nextUrl = isDarkTheme() ? DARK_TILE_URL : LIGHT_TILE_URL
-      if (currentTileUrl.current === nextUrl) return
-      currentTileUrl.current = nextUrl
-      loaded = false
-      tiles.setUrl(nextUrl)
-    })
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
     instance.on('locationfound', ({ latlng }) => {
       userLocation.current?.remove()
@@ -146,13 +126,11 @@ export default function SportMap({
     resizeObserver.observe(element)
 
     return () => {
-      themeObserver.disconnect()
       resizeObserver.disconnect()
       instance.stopLocate()
       instance.stop()
       instance.remove()
       map.current = null
-      tileLayerRef.current = null
       userLocation.current = null
     }
   }, [])
