@@ -26,9 +26,13 @@ test('EAS native delivery config stays aligned with iOS Xcode project and Androi
   assert.equal(appJson.expo.android.package, 'de.sporty.app')
   assert.ok(gradle.includes('applicationId = "de.sporty.app"'))
 
-  // EAS build profiles target shared Swift scheme & remote auto-increment versioning
+  // EAS build profiles target shared Swift scheme, Xcode 27.2 image & remote auto-increment versioning
   assert.equal(easJson.cli.appVersionSource, 'remote')
   assert.equal(easJson.build.base.ios.scheme, 'Sporty')
+  assert.equal(easJson.build.base.ios.image, 'macos-tahoe-26.6-xcode-27.2')
+  assert.equal(easJson.build.base.android.image, 'latest')
+  assert.ok(pbxproj.includes('/* Begin PBXProject section */'), 'project.pbxproj must use standard Xcode sections for EAS parser')
+  assert.match(pbxproj, /knownRegions\s*=\s*\(\s*de,\s*en,\s*Base,\s*\);/, 'knownRegions must keep trailing comma for node xcode parser')
   assert.equal(easJson.build.simulator.ios.simulator, true)
   assert.equal(easJson.build.testflight.distribution, 'store')
   assert.equal(easJson.build.testflight.autoIncrement, true)

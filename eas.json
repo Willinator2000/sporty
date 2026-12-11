@@ -6,7 +6,11 @@
   "build": {
     "base": {
       "ios": {
-        "scheme": "Sporty"
+        "scheme": "Sporty",
+        "image": "macos-tahoe-26.6-xcode-27.2"
+      },
+      "android": {
+        "image": "latest"
       }
     },
     "simulator": {
