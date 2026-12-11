@@ -4,3 +4,9 @@ dist/
 .env
 .env.*
 .playwright-cli/
+.wrangler/
+.venv/
+__pycache__/
+android/.gradle/
+android/**/build/
+android/local.properties

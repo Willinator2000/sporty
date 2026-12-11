@@ -1,0 +1,4376 @@
+{
+  "schemaVersion": 1,
+  "minYear": 2000,
+  "maxYear": 2026,
+  "competitions": [
+    {
+      "id": "ao-men",
+      "sport": "tennis",
+      "title": "Australian Open",
+      "division": "Herren-Einzel",
+      "original": "Norman Brookes Challenge Cup",
+      "shape": "ao-men",
+      "cadence": "annual",
+      "source": "Tennis Australia",
+      "host": "ausopen.com",
+      "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Andre Agassi",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Andre Agassi",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Thomas Johansson",
+          "detail": "Schweden",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Andre Agassi",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Marat Safin",
+          "detail": "Russland",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Stan Wawrinka",
+          "detail": "Schweiz",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Jannik Sinner",
+          "detail": "Italien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Jannik Sinner",
+          "detail": "Italien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Carlos Alcaraz",
+          "detail": "Spanien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        }
+      ]
+    },
+    {
+      "id": "ao-women",
+      "sport": "tennis",
+      "title": "Australian Open",
+      "division": "Damen-Einzel",
+      "original": "Daphne Akhurst Memorial Cup",
+      "shape": "ao-women",
+      "cadence": "annual",
+      "source": "Tennis Australia",
+      "host": "ausopen.com",
+      "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Lindsay Davenport",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Jennifer Capriati",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Jennifer Capriati",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Justine Henin",
+          "detail": "Belgien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Amélie Mauresmo",
+          "detail": "Frankreich",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Maria Sharapova",
+          "detail": "Russland",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Kim Clijsters",
+          "detail": "Belgien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Victoria Azarenka",
+          "detail": "Belarus",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Victoria Azarenka",
+          "detail": "Belarus",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Li Na",
+          "detail": "China",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Angelique Kerber",
+          "detail": "Deutschland",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Caroline Wozniacki",
+          "detail": "Dänemark",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Naomi Osaka",
+          "detail": "Japan",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "Sofia Kenin",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Naomi Osaka",
+          "detail": "Japan",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Ashleigh Barty",
+          "detail": "Australien",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Aryna Sabalenka",
+          "detail": "Final-Siegerin",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Aryna Sabalenka",
+          "detail": "Final-Siegerin",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Madison Keys",
+          "detail": "USA",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Elena Rybakina",
+          "detail": "Kasachstan",
+          "source": "Tennis Australia",
+          "host": "ausopen.com",
+          "reference": "https://ausopen.com/articles/news/mystery-missing-lid-stories-ao-trophies"
+        }
+      ]
+    },
+    {
+      "id": "rg-men",
+      "sport": "tennis",
+      "title": "Roland-Garros",
+      "division": "Herren-Einzel",
+      "original": "Coupe des Mousquetaires",
+      "shape": "rg-men",
+      "cadence": "annual",
+      "source": "FFT",
+      "host": "rolandgarros.com",
+      "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Gustavo Kuerten",
+          "detail": "Brasilien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Gustavo Kuerten",
+          "detail": "Brasilien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Albert Costa",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Juan Carlos Ferrero",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Gastón Gaudio",
+          "detail": "Argentinien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Stan Wawrinka",
+          "detail": "Schweiz",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Carlos Alcaraz",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Carlos Alcaraz",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Alexander Zverev",
+          "detail": "Deutschland",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        }
+      ]
+    },
+    {
+      "id": "rg-women",
+      "sport": "tennis",
+      "title": "Roland-Garros",
+      "division": "Damen-Einzel",
+      "original": "Coupe Suzanne-Lenglen",
+      "shape": "rg-women",
+      "cadence": "annual",
+      "source": "FFT",
+      "host": "rolandgarros.com",
+      "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Mary Pierce",
+          "detail": "Frankreich",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Jennifer Capriati",
+          "detail": "USA",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Justine Henin",
+          "detail": "Belgien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Anastasia Myskina",
+          "detail": "Russland",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Justine Henin",
+          "detail": "Belgien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Justine Henin",
+          "detail": "Belgien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Justine Henin",
+          "detail": "Belgien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Ana Ivanovic",
+          "detail": "Serbien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Svetlana Kuznetsova",
+          "detail": "Russland",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Francesca Schiavone",
+          "detail": "Italien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Li Na",
+          "detail": "China",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Maria Sharapova",
+          "detail": "Russland",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Maria Sharapova",
+          "detail": "Russland",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Garbiñe Muguruza",
+          "detail": "Spanien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Jeļena Ostapenko",
+          "detail": "Lettland",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Simona Halep",
+          "detail": "Rumänien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Ashleigh Barty",
+          "detail": "Australien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "Iga Świątek",
+          "detail": "Polen",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Barbora Krejčíková",
+          "detail": "Tschechien",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Iga Świątek",
+          "detail": "Polen",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Iga Świątek",
+          "detail": "Polen",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Iga Świątek",
+          "detail": "Polen",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Coco Gauff",
+          "detail": "USA",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Mirra Andreeva",
+          "detail": "Final-Siegerin",
+          "source": "FFT",
+          "host": "rolandgarros.com",
+          "reference": "https://www.rolandgarros.com/en-us/page/roland-garros-the-trophies-french-open-winners"
+        }
+      ]
+    },
+    {
+      "id": "wimbledon-men",
+      "sport": "tennis",
+      "title": "Wimbledon",
+      "division": "Herren-Einzel",
+      "original": "Gentlemen’s Singles Trophy",
+      "shape": "wimbledon-men",
+      "cadence": "annual",
+      "source": "AELTC",
+      "host": "wimbledon.com",
+      "reference": "https://www.wimbledon.com/en_GB/trophies",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Pete Sampras",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Goran Ivanišević",
+          "detail": "Kroatien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Lleyton Hewitt",
+          "detail": "Australien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Andy Murray",
+          "detail": "Großbritannien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Andy Murray",
+          "detail": "Großbritannien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2020,
+          "status": "cancelled",
+          "winner": null,
+          "note": "2020 abgesagt (COVID-19)",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Carlos Alcaraz",
+          "detail": "Spanien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Carlos Alcaraz",
+          "detail": "Spanien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Jannik Sinner",
+          "detail": "Italien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Jannik Sinner",
+          "detail": "Italien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        }
+      ]
+    },
+    {
+      "id": "wimbledon-women",
+      "sport": "tennis",
+      "title": "Wimbledon",
+      "division": "Damen-Einzel",
+      "original": "Venus Rosewater Dish",
+      "shape": "wimbledon-women",
+      "cadence": "annual",
+      "source": "AELTC",
+      "host": "wimbledon.com",
+      "reference": "https://www.wimbledon.com/en_GB/trophies",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Venus Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Venus Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Maria Sharapova",
+          "detail": "Russland",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Venus Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Amélie Mauresmo",
+          "detail": "Frankreich",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Venus Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Venus Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Petra Kvitová",
+          "detail": "Tschechien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Marion Bartoli",
+          "detail": "Frankreich",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Petra Kvitová",
+          "detail": "Tschechien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Garbiñe Muguruza",
+          "detail": "Spanien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Angelique Kerber",
+          "detail": "Deutschland",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Simona Halep",
+          "detail": "Rumänien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2020,
+          "status": "cancelled",
+          "winner": null,
+          "note": "2020 abgesagt (COVID-19)",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Ashleigh Barty",
+          "detail": "Australien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Elena Rybakina",
+          "detail": "Kasachstan",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Markéta Vondroušová",
+          "detail": "Tschechien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Barbora Krejčíková",
+          "detail": "Tschechien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Iga Świątek",
+          "detail": "Polen",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Linda Nosková",
+          "detail": "Tschechien",
+          "source": "AELTC",
+          "host": "wimbledon.com",
+          "reference": "https://www.wimbledon.com/en_GB/trophies"
+        }
+      ]
+    },
+    {
+      "id": "us-men",
+      "sport": "tennis",
+      "title": "US Open",
+      "division": "Herren-Einzel",
+      "original": "US Open Men’s Singles Trophy",
+      "shape": "us-men",
+      "cadence": "annual",
+      "source": "USTA",
+      "host": "usopen.org",
+      "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Marat Safin",
+          "detail": "Russland",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Lleyton Hewitt",
+          "detail": "Australien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Pete Sampras",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Andy Roddick",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Roger Federer",
+          "detail": "Schweiz",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Juan Martín del Potro",
+          "detail": "Argentinien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Andy Murray",
+          "detail": "Großbritannien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Marin Čilić",
+          "detail": "Kroatien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Stan Wawrinka",
+          "detail": "Schweiz",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Rafael Nadal",
+          "detail": "Spanien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "Dominic Thiem",
+          "detail": "Österreich",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Daniil Medvedev",
+          "detail": "Final-Sieger",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Carlos Alcaraz",
+          "detail": "Spanien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Novak Djokovic",
+          "detail": "Serbien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Jannik Sinner",
+          "detail": "Italien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Carlos Alcaraz",
+          "detail": "Spanien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Alexander Zverev",
+          "detail": "Deutschland",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/news/articles/2026-09-12/who_won_the_2026_us_open.html"
+        }
+      ]
+    },
+    {
+      "id": "us-women",
+      "sport": "tennis",
+      "title": "US Open",
+      "division": "Damen-Einzel",
+      "original": "US Open Women’s Singles Trophy",
+      "shape": "us-women",
+      "cadence": "annual",
+      "source": "USTA",
+      "host": "usopen.org",
+      "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Venus Williams",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Venus Williams",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Justine Henin",
+          "detail": "Belgien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Svetlana Kuznetsova",
+          "detail": "Russland",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Kim Clijsters",
+          "detail": "Belgien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Maria Sharapova",
+          "detail": "Russland",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Justine Henin",
+          "detail": "Belgien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Kim Clijsters",
+          "detail": "Belgien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Kim Clijsters",
+          "detail": "Belgien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Samantha Stosur",
+          "detail": "Australien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Serena Williams",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Flavia Pennetta",
+          "detail": "Italien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Angelique Kerber",
+          "detail": "Deutschland",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Sloane Stephens",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Naomi Osaka",
+          "detail": "Japan",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Bianca Andreescu",
+          "detail": "Kanada",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "Naomi Osaka",
+          "detail": "Japan",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Emma Raducanu",
+          "detail": "Großbritannien",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Iga Świątek",
+          "detail": "Polen",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Coco Gauff",
+          "detail": "USA",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Aryna Sabalenka",
+          "detail": "Final-Siegerin",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Aryna Sabalenka",
+          "detail": "Final-Siegerin",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/scores/draws/archive/index.html"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Elena Rybakina",
+          "detail": "Kasachstan",
+          "source": "USTA",
+          "host": "usopen.org",
+          "reference": "https://www.usopen.org/en_US/news/articles/2026-09-12/who_won_the_2026_us_open.html"
+        }
+      ]
+    },
+    {
+      "id": "world-cup",
+      "sport": "fussball",
+      "title": "FIFA-Weltmeisterschaft",
+      "division": "Herren · Nationalmannschaft",
+      "original": "FIFA World Cup Trophy",
+      "shape": "world-cup",
+      "cadence": "quadrennial",
+      "source": "FIFA",
+      "host": "fifa.com",
+      "reference": "https://www.fifa.com/tournaments/mens/worldcup",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2001,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Brasilien",
+          "detail": "2:0 gegen Deutschland · Südkorea/Japan",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2003,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2004,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2005,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Italien",
+          "detail": "1:1 n. V., 5:3 i. E. gegen Frankreich · Deutschland",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2007,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2008,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2009,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Spanien",
+          "detail": "1:0 n. V. gegen Niederlande · Südafrika",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2011,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2012,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2013,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Deutschland",
+          "detail": "1:0 n. V. gegen Argentinien · Brasilien",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2015,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2016,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2017,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Frankreich",
+          "detail": "4:2 gegen Kroatien · Russland",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2019,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2020,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2021,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Argentinien",
+          "detail": "3:3 n. V., 4:2 i. E. gegen Frankreich · Katar",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2023,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2024,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2025,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Keine Austragung (4-Jahres-Turnus der FIFA-Weltmeisterschaft)",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Spanien",
+          "detail": "1:0 n. V. gegen Argentinien · Kanada/Mexiko/USA",
+          "source": "FIFA",
+          "host": "fifa.com",
+          "reference": "https://www.fifa.com/tournaments/mens/worldcup"
+        }
+      ]
+    },
+    {
+      "id": "ucl",
+      "sport": "fussball",
+      "title": "UEFA Champions League",
+      "division": "Herren · Vereinsfußball",
+      "original": "UEFA Champions League Trophy („Henkelpott“)",
+      "shape": "ucl",
+      "cadence": "annual",
+      "source": "UEFA",
+      "host": "uefa.com",
+      "reference": "https://www.uefa.com/uefachampionsleague/history/winners/",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Real Madrid",
+          "detail": "3:0 gegen Valencia · Paris",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "1:1 n. V., 5:4 i. E. gegen Valencia · Mailand",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Real Madrid",
+          "detail": "2:1 gegen Bayer 04 Leverkusen · Glasgow",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "AC Mailand",
+          "detail": "0:0 n. V., 3:2 i. E. gegen Juventus · Manchester",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "FC Porto",
+          "detail": "3:0 gegen AS Monaco · Gelsenkirchen",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "FC Liverpool",
+          "detail": "3:3 n. V., 3:2 i. E. gegen AC Mailand · Istanbul",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "FC Barcelona",
+          "detail": "2:1 gegen Arsenal · Paris",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "AC Mailand",
+          "detail": "2:1 gegen FC Liverpool · Athen",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Manchester United",
+          "detail": "1:1 n. V., 6:5 i. E. gegen Chelsea · Moskau",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "FC Barcelona",
+          "detail": "2:0 gegen Manchester United · Rom",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Inter Mailand",
+          "detail": "2:0 gegen FC Bayern München · Madrid",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "FC Barcelona",
+          "detail": "3:1 gegen Manchester United · London",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "FC Chelsea",
+          "detail": "1:1 n. V., 4:3 i. E. gegen FC Bayern München · München",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "2:1 gegen Borussia Dortmund · London",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Real Madrid",
+          "detail": "4:1 n. V. gegen Atlético Madrid · Lissabon",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "FC Barcelona",
+          "detail": "3:1 gegen Juventus · Berlin",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Real Madrid",
+          "detail": "1:1 n. V., 5:3 i. E. gegen Atlético Madrid · Mailand",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Real Madrid",
+          "detail": "4:1 gegen Juventus · Cardiff",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Real Madrid",
+          "detail": "3:1 gegen FC Liverpool · Kiew",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "FC Liverpool",
+          "detail": "2:0 gegen Tottenham Hotspur · Madrid",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "1:0 gegen Paris Saint-Germain · Lissabon",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "FC Chelsea",
+          "detail": "1:0 gegen Manchester City · Porto",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Real Madrid",
+          "detail": "1:0 gegen FC Liverpool · Paris",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Manchester City",
+          "detail": "1:0 gegen Inter Mailand · Istanbul",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Real Madrid",
+          "detail": "2:0 gegen Borussia Dortmund · London",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Paris Saint-Germain",
+          "detail": "5:0 gegen Inter Mailand · München",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Paris Saint-Germain",
+          "detail": "1:1 n. V., 4:3 i. E. gegen Arsenal · Budapest",
+          "source": "UEFA",
+          "host": "uefa.com",
+          "reference": "https://www.uefa.com/uefachampionsleague/history/winners/"
+        }
+      ]
+    },
+    {
+      "id": "bundesliga",
+      "sport": "fussball",
+      "title": "Fußball-Bundesliga",
+      "division": "Herren · Deutsche Meisterschaft",
+      "original": "Meisterschale",
+      "shape": "meisterschale",
+      "cadence": "annual",
+      "source": "DFL",
+      "host": "bundesliga.com",
+      "reference": "https://www.bundesliga.com/en/bundesliga/history",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 1999/2000",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2000/01",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Borussia Dortmund",
+          "detail": "Saison 2001/02",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2002/03",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "SV Werder Bremen",
+          "detail": "Saison 2003/04",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2004/05",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2005/06",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "VfB Stuttgart",
+          "detail": "Saison 2006/07",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2007/08",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "VfL Wolfsburg",
+          "detail": "Saison 2008/09",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2009/10",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Borussia Dortmund",
+          "detail": "Saison 2010/11",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Borussia Dortmund",
+          "detail": "Saison 2011/12",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2012/13",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2013/14",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2014/15",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2015/16",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2016/17",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2017/18",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2018/19",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2019/20",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2020/21",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2021/22",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2022/23",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Bayer 04 Leverkusen",
+          "detail": "Saison 2023/24 · ungeschlagen",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2024/25",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2025/26",
+          "source": "DFL",
+          "host": "bundesliga.com",
+          "reference": "https://www.bundesliga.com/en/bundesliga/history"
+        }
+      ]
+    },
+    {
+      "id": "nba",
+      "sport": "basketball",
+      "title": "NBA Championship",
+      "division": "Herren · NBA Finals",
+      "original": "Larry O’Brien Championship Trophy",
+      "shape": "larry-obrien",
+      "cadence": "annual",
+      "source": "NBA",
+      "host": "nba.com",
+      "reference": "https://www.nba.com/history",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Los Angeles Lakers",
+          "detail": "4–2 gegen Indiana Pacers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Los Angeles Lakers",
+          "detail": "4–1 gegen Philadelphia 76ers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Los Angeles Lakers",
+          "detail": "4–0 gegen New Jersey Nets",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "San Antonio Spurs",
+          "detail": "4–2 gegen New Jersey Nets",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Detroit Pistons",
+          "detail": "4–1 gegen Los Angeles Lakers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "San Antonio Spurs",
+          "detail": "4–3 gegen Detroit Pistons",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Miami Heat",
+          "detail": "4–2 gegen Dallas Mavericks",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "San Antonio Spurs",
+          "detail": "4–0 gegen Cleveland Cavaliers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Boston Celtics",
+          "detail": "4–2 gegen Los Angeles Lakers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Los Angeles Lakers",
+          "detail": "4–1 gegen Orlando Magic",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Los Angeles Lakers",
+          "detail": "4–3 gegen Boston Celtics",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Dallas Mavericks",
+          "detail": "4–2 gegen Miami Heat",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Miami Heat",
+          "detail": "4–1 gegen Oklahoma City Thunder",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Miami Heat",
+          "detail": "4–3 gegen San Antonio Spurs",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "San Antonio Spurs",
+          "detail": "4–1 gegen Miami Heat",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Golden State Warriors",
+          "detail": "4–2 gegen Cleveland Cavaliers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Cleveland Cavaliers",
+          "detail": "4–3 gegen Golden State Warriors",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Golden State Warriors",
+          "detail": "4–1 gegen Cleveland Cavaliers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Golden State Warriors",
+          "detail": "4–0 gegen Cleveland Cavaliers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Toronto Raptors",
+          "detail": "4–2 gegen Golden State Warriors",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "Los Angeles Lakers",
+          "detail": "4–2 gegen Miami Heat",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Milwaukee Bucks",
+          "detail": "4–2 gegen Phoenix Suns",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Golden State Warriors",
+          "detail": "4–2 gegen Boston Celtics",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Denver Nuggets",
+          "detail": "4–1 gegen Miami Heat",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Boston Celtics",
+          "detail": "4–1 gegen Dallas Mavericks",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Oklahoma City Thunder",
+          "detail": "4–3 gegen Indiana Pacers",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "New York Knicks",
+          "detail": "4–1 gegen San Antonio Spurs",
+          "source": "NBA",
+          "host": "nba.com",
+          "reference": "https://www.nba.com/history"
+        }
+      ]
+    },
+    {
+      "id": "bbl",
+      "sport": "basketball",
+      "title": "easyCredit BBL",
+      "division": "Herren · Deutscher Meister",
+      "original": "BBL-Meisterpokal",
+      "shape": "cup",
+      "cadence": "annual",
+      "source": "Basketball Bundesliga",
+      "host": "easycredit-bbl.de",
+      "reference": "https://www.easycredit-bbl.de/",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 1999/2000",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 2000/01",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 2001/02",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 2002/03",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "OPEL SKYLINERS Frankfurt",
+          "detail": "Saison 2003/04",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "GHP Bamberg",
+          "detail": "Saison 2004/05",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "RheinEnergie Köln",
+          "detail": "Saison 2005/06",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Brose Baskets Bamberg",
+          "detail": "Saison 2006/07",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 2007/08",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "EWE Baskets Oldenburg",
+          "detail": "Saison 2008/09",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Brose Baskets Bamberg",
+          "detail": "Saison 2009/10",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Brose Baskets Bamberg",
+          "detail": "Saison 2010/11",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Brose Baskets Bamberg",
+          "detail": "Saison 2011/12",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Brose Baskets Bamberg",
+          "detail": "Saison 2012/13",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2013/14",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Brose Baskets Bamberg",
+          "detail": "Saison 2014/15",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Brose Baskets Bamberg",
+          "detail": "Saison 2015/16",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Brose Bamberg",
+          "detail": "Saison 2016/17",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2017/18",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2018/19",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2020,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 2019/20 · Finalturnier",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 2020/21",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 2021/22",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "ratiopharm ulm",
+          "detail": "Saison 2022/23",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2023/24",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "FC Bayern München",
+          "detail": "Saison 2024/25",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "ALBA Berlin",
+          "detail": "Saison 2025/26 · 3:2 gegen FC Bayern München",
+          "source": "Basketball Bundesliga",
+          "host": "easycredit-bbl.de",
+          "reference": "https://www.easycredit-bbl.de/"
+        }
+      ]
+    },
+    {
+      "id": "ibjjf-worlds-men",
+      "sport": "bjj",
+      "title": "IBJJF World Jiu-Jitsu Championship",
+      "division": "Herren · Schwarzgurt Absolute",
+      "original": "IBJJF World Championship Gold Medal",
+      "shape": "ibjjf-medal",
+      "cadence": "annual",
+      "source": "IBJJF",
+      "host": "ibjjf.com",
+      "reference": "https://ibjjf.com/results",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Rodrigo Medeiros",
+          "detail": "Alliance",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Fernando Pontes",
+          "detail": "Brazilian Top Team",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Márcio Cruz",
+          "detail": "Gracie Barra",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Márcio Cruz",
+          "detail": "Gracie Barra",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Ronaldo „Jacaré“ Souza",
+          "detail": "Gracie Barra",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Ronaldo „Jacaré“ Souza",
+          "detail": "Gracie Barra",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Alexandre „Xande“ Ribeiro",
+          "detail": "Gracie Humaitá",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Roger Gracie",
+          "detail": "Gracie Barra",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Alexandre „Xande“ Ribeiro",
+          "detail": "Gracie Humaitá",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Roger Gracie",
+          "detail": "Gracie Barra",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Roger Gracie",
+          "detail": "Gracie Barra",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Rodolfo Vieira",
+          "detail": "GFTeam",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Marcus „Buchecha“ Almeida",
+          "detail": "CheckMat",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Marcus „Buchecha“ Almeida",
+          "detail": "CheckMat",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Marcus „Buchecha“ Almeida",
+          "detail": "CheckMat",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Bernardo Faria",
+          "detail": "Alliance",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Marcus „Buchecha“ Almeida",
+          "detail": "CheckMat",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Marcus „Buchecha“ Almeida",
+          "detail": "CheckMat",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Leandro Lo",
+          "detail": "NS Brotherhood",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Marcus „Buchecha“ Almeida",
+          "detail": "CheckMat",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2020,
+          "status": "cancelled",
+          "winner": null,
+          "note": "2020 abgesagt (COVID-19)",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Fellipe Andrew",
+          "detail": "Alliance · Titel nach Disqualifikation zuerkannt",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Nicholas Meregali",
+          "detail": "Dream Art",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Victor Hugo",
+          "detail": "Six Blades Jiu-Jitsu",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Erich Munis",
+          "detail": "Fratres JJ",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Erich Munis",
+          "detail": "Soldiers Jiu-Jitsu",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Erich Munis",
+          "detail": "Soldiers / Fratres Jiu-Jitsu",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        }
+      ]
+    },
+    {
+      "id": "ibjjf-worlds-women",
+      "sport": "bjj",
+      "title": "IBJJF World Jiu-Jitsu Championship",
+      "division": "Damen · Schwarzgurt Absolute",
+      "original": "IBJJF World Championship Gold Medal",
+      "shape": "ibjjf-medal",
+      "cadence": "annual",
+      "source": "IBJJF",
+      "host": "ibjjf.com",
+      "reference": "https://ibjjf.com/results",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Frauen-Absolute-Klasse bei den IBJJF Worlds erst ab 2007 eingeführt",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2001,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Frauen-Absolute-Klasse bei den IBJJF Worlds erst ab 2007 eingeführt",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2002,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Frauen-Absolute-Klasse bei den IBJJF Worlds erst ab 2007 eingeführt",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2003,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Frauen-Absolute-Klasse bei den IBJJF Worlds erst ab 2007 eingeführt",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2004,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Frauen-Absolute-Klasse bei den IBJJF Worlds erst ab 2007 eingeführt",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2005,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Frauen-Absolute-Klasse bei den IBJJF Worlds erst ab 2007 eingeführt",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2006,
+          "status": "no-edition",
+          "winner": null,
+          "note": "Frauen-Absolute-Klasse bei den IBJJF Worlds erst ab 2007 eingeführt",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Michelle Nicolini",
+          "detail": "Brasa · Braun-/Schwarzgurt Absolute",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Kyra Gracie",
+          "detail": "Gracie Barra · Braun-/Schwarzgurt Absolute",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Lana Stefanac",
+          "detail": "Trinity BJJ · Braun-/Schwarzgurt Absolute",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Luanna Alzuguir",
+          "detail": "Alliance · Braun-/Schwarzgurt Absolute",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Gabi Garcia",
+          "detail": "Alliance · Braun-/Schwarzgurt Absolute",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Gabi Garcia",
+          "detail": "Alliance",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Beatriz „Bia“ Mesquita",
+          "detail": "Gracie Humaitá",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Beatriz „Bia“ Mesquita",
+          "detail": "Gracie Humaitá",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Dominyka Obelenyte",
+          "detail": "Alliance",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Dominyka Obelenyte",
+          "detail": "Alliance",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Tayane Porfírio",
+          "detail": "Alliance",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Nathiely de Jesus",
+          "detail": "Unity Jiu-Jitsu",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Nathiely de Jesus",
+          "detail": "Rodrigo Pinheiro BJJ",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2020,
+          "status": "cancelled",
+          "winner": null,
+          "note": "2020 abgesagt (COVID-19)",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Gabrieli Pessanha",
+          "detail": "InFight JJ",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Gabrieli Pessanha",
+          "detail": "InFight JJ",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Gabrieli Pessanha",
+          "detail": "InFight JJ",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Gabrieli Pessanha",
+          "detail": "InFight JJ",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Gabrieli Pessanha",
+          "detail": "InFight JJ",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Gabrieli Pessanha",
+          "detail": "InFight JJ",
+          "source": "IBJJF",
+          "host": "ibjjf.com",
+          "reference": "https://ibjjf.com/results"
+        }
+      ]
+    },
+    {
+      "id": "berlin-marathon-men",
+      "sport": "laufen",
+      "title": "BMW Berlin-Marathon",
+      "division": "Herren · Elite",
+      "original": "BMW Berlin-Marathon Finisher-Medaille",
+      "shape": "marathon-medal",
+      "cadence": "annual",
+      "source": "SCC EVENTS",
+      "host": "bmw-berlin-marathon.com",
+      "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Simon Biwott",
+          "detail": "2:07:42 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Joseph Ngolepus",
+          "detail": "2:08:47 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Raymond Kipkoech",
+          "detail": "2:06:47 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Paul Tergat",
+          "detail": "2:04:55 (WR) · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Felix Limo",
+          "detail": "2:06:44 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Philip Manyim",
+          "detail": "2:07:41 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Haile Gebrselassie",
+          "detail": "2:05:56 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Haile Gebrselassie",
+          "detail": "2:04:26 (WR) · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Haile Gebrselassie",
+          "detail": "2:03:59 (WR) · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Haile Gebrselassie",
+          "detail": "2:06:08 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Patrick Makau",
+          "detail": "2:05:08 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Patrick Makau",
+          "detail": "2:03:38 (WR) · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Geoffrey Mutai",
+          "detail": "2:04:15 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Wilson Kipsang",
+          "detail": "2:03:23 (WR) · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Dennis Kimetto",
+          "detail": "2:02:57 (WR) · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Eliud Kipchoge",
+          "detail": "2:04:00 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Kenenisa Bekele",
+          "detail": "2:03:03 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Eliud Kipchoge",
+          "detail": "2:03:32 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Eliud Kipchoge",
+          "detail": "2:01:39 (WR) · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Kenenisa Bekele",
+          "detail": "2:01:41 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2020,
+          "status": "cancelled",
+          "winner": null,
+          "note": "2020 abgesagt (COVID-19)",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Guye Adola",
+          "detail": "2:05:45 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Eliud Kipchoge",
+          "detail": "2:01:09 (WR) · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Eliud Kipchoge",
+          "detail": "2:02:42 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Milkesa Mengesha",
+          "detail": "2:03:17 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Sabastian Sawe",
+          "detail": "2:02:16 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Guye Adola",
+          "detail": "2:02:50 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        }
+      ]
+    },
+    {
+      "id": "berlin-marathon-women",
+      "sport": "laufen",
+      "title": "BMW Berlin-Marathon",
+      "division": "Damen · Elite",
+      "original": "BMW Berlin-Marathon Finisher-Medaille",
+      "shape": "marathon-medal",
+      "cadence": "annual",
+      "source": "SCC EVENTS",
+      "host": "bmw-berlin-marathon.com",
+      "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/",
+      "editions": [
+        {
+          "year": 2000,
+          "status": "awarded",
+          "winner": "Kazumi Matsuo",
+          "detail": "2:26:15 · Japan",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2001,
+          "status": "awarded",
+          "winner": "Naoko Takahashi",
+          "detail": "2:19:46 · Japan",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2002,
+          "status": "awarded",
+          "winner": "Naoko Takahashi",
+          "detail": "2:21:49 · Japan",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2003,
+          "status": "awarded",
+          "winner": "Yasuko Hashimoto",
+          "detail": "2:26:32 · Japan",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2004,
+          "status": "awarded",
+          "winner": "Yoko Shibui",
+          "detail": "2:19:41 · Japan",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2005,
+          "status": "awarded",
+          "winner": "Mizuki Noguchi",
+          "detail": "2:19:12 · Japan",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2006,
+          "status": "awarded",
+          "winner": "Gete Wami",
+          "detail": "2:21:34 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2007,
+          "status": "awarded",
+          "winner": "Gete Wami",
+          "detail": "2:23:17 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2008,
+          "status": "awarded",
+          "winner": "Irina Mikitenko",
+          "detail": "2:19:19 · Deutschland",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2009,
+          "status": "awarded",
+          "winner": "Atsede Habtamu",
+          "detail": "2:24:47 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2010,
+          "status": "awarded",
+          "winner": "Aberu Kebede",
+          "detail": "2:23:58 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2011,
+          "status": "awarded",
+          "winner": "Florence Kiplagat",
+          "detail": "2:19:44 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2012,
+          "status": "awarded",
+          "winner": "Aberu Kebede",
+          "detail": "2:20:30 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2013,
+          "status": "awarded",
+          "winner": "Florence Kiplagat",
+          "detail": "2:21:13 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2014,
+          "status": "awarded",
+          "winner": "Tirfi Tsegaye",
+          "detail": "2:20:18 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2015,
+          "status": "awarded",
+          "winner": "Gladys Cherono",
+          "detail": "2:19:25 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2016,
+          "status": "awarded",
+          "winner": "Aberu Kebede",
+          "detail": "2:20:45 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2017,
+          "status": "awarded",
+          "winner": "Gladys Cherono",
+          "detail": "2:20:23 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2018,
+          "status": "awarded",
+          "winner": "Gladys Cherono",
+          "detail": "2:18:11 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2019,
+          "status": "awarded",
+          "winner": "Ashete Bekere",
+          "detail": "2:20:14 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2020,
+          "status": "cancelled",
+          "winner": null,
+          "note": "2020 abgesagt (COVID-19)",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2021,
+          "status": "awarded",
+          "winner": "Gotytom Gebreslase",
+          "detail": "2:20:09 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2022,
+          "status": "awarded",
+          "winner": "Tigst Assefa",
+          "detail": "2:15:37 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2023,
+          "status": "awarded",
+          "winner": "Tigst Assefa",
+          "detail": "2:11:53 (WR) · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2024,
+          "status": "awarded",
+          "winner": "Tigist Ketema",
+          "detail": "2:16:42 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2025,
+          "status": "awarded",
+          "winner": "Rosemary Wanjiru",
+          "detail": "2:21:05 · Kenia",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        },
+        {
+          "year": 2026,
+          "status": "awarded",
+          "winner": "Tigst Assefa",
+          "detail": "2:11:04 · Äthiopien",
+          "source": "SCC EVENTS",
+          "host": "bmw-berlin-marathon.com",
+          "reference": "https://www.bmw-berlin-marathon.com/ergebnisse/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+name: Daily Sports Sync
+
+on:
+  schedule:
+    - cron: '15 5 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: daily-sports-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync sports rankings and tournaments
+        run: node scripts/sync-sports-data.mjs
+
+      - name: Detect data changes
+        id: diff
+        run: |
+          if [ -n "$(git status --porcelain -- shared/rankings.json shared/tournaments.json)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify TypeScript, tests, and build
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm run check
+          npm run test:pilot
+          npm run build
+
+      - name: Commit and push sync branch
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B automation/daily-sports-sync
+          git add shared/rankings.json shared/tournaments.json
+          git commit -m "chore(data): daily sports rankings & tournaments sync"
+          git fetch origin automation/daily-sports-sync || true
+          git push --force-with-lease origin automation/daily-sports-sync
+
+      - name: Open or update pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_BODY="Automated daily sync of \`shared/rankings.json\` and \`shared/tournaments.json\` via \`scripts/sync-sports-data.mjs\`."
+          PR_NUM=$(gh pr list --head automation/daily-sports-sync --state open --json number --jq '.[0].number')
+          if [ -n "$PR_NUM" ] && [ "$PR_NUM" != "null" ]; then
+            gh pr edit "$PR_NUM" --body "$PR_BODY"
+          else
+            gh pr create \
+              --base "${{ github.event.repository.default_branch }}" \
+              --head automation/daily-sports-sync \
+              --title "chore(data): daily sports sync" \
+              --body "$PR_BODY"
+          fi

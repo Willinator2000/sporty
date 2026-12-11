@@ -1,0 +1,408 @@
+{
+  "Rückschlag": {
+    "tennis": {
+      "label": "Tennis"
+    },
+    "padel": {
+      "label": "Padel"
+    },
+    "badminton": {
+      "label": "Badminton"
+    },
+    "tischtennis": {
+      "label": "Tischtennis",
+      "aliases": "ping pong"
+    },
+    "squash": {
+      "label": "Squash"
+    },
+    "pickleball": {
+      "label": "Pickleball"
+    },
+    "racquetball": {
+      "label": "Racquetball"
+    },
+    "speedminton": {
+      "label": "Crossminton",
+      "aliases": "speedminton"
+    }
+  },
+  "Teamsport": {
+    "fussball": {
+      "label": "Fußball",
+      "aliases": "soccer fussball"
+    },
+    "basketball": {
+      "label": "Basketball"
+    },
+    "volleyball": {
+      "label": "Volleyball"
+    },
+    "beachvolleyball": {
+      "label": "Beachvolleyball"
+    },
+    "handball": {
+      "label": "Handball"
+    },
+    "rugby": {
+      "label": "Rugby"
+    },
+    "football": {
+      "label": "American Football"
+    },
+    "flag-football": {
+      "label": "Flag Football"
+    },
+    "eishockey": {
+      "label": "Eishockey"
+    },
+    "hockey": {
+      "label": "Feldhockey"
+    },
+    "floorball": {
+      "label": "Floorball",
+      "aliases": "unihockey"
+    },
+    "lacrosse": {
+      "label": "Lacrosse"
+    },
+    "baseball": {
+      "label": "Baseball"
+    },
+    "softball": {
+      "label": "Softball"
+    },
+    "cricket": {
+      "label": "Cricket"
+    },
+    "ultimate": {
+      "label": "Ultimate Frisbee"
+    },
+    "netball": {
+      "label": "Netball"
+    },
+    "korfball": {
+      "label": "Korfball"
+    },
+    "futsal": {
+      "label": "Futsal"
+    },
+    "dodgeball": {
+      "label": "Dodgeball",
+      "aliases": "völkerball"
+    },
+    "rollhockey": {
+      "label": "Rollhockey"
+    },
+    "rollstuhl-basketball": {
+      "label": "Rollstuhlbasketball"
+    },
+    "goalball": {
+      "label": "Goalball"
+    }
+  },
+  "Kampfsport": {
+    "bjj": {
+      "label": "Brazilian Jiu-Jitsu",
+      "aliases": "bjj jiu jitsu grappling"
+    },
+    "judo": {
+      "label": "Judo"
+    },
+    "karate": {
+      "label": "Karate"
+    },
+    "boxen": {
+      "label": "Boxen"
+    },
+    "kickboxen": {
+      "label": "Kickboxen"
+    },
+    "muay-thai": {
+      "label": "Muay Thai",
+      "aliases": "thaiboxen"
+    },
+    "ringen": {
+      "label": "Ringen"
+    },
+    "mma": {
+      "label": "MMA",
+      "aliases": "mixed martial arts"
+    },
+    "taekwondo": {
+      "label": "Taekwondo"
+    },
+    "aikido": {
+      "label": "Aikido"
+    },
+    "fechten": {
+      "label": "Fechten"
+    },
+    "capoeira": {
+      "label": "Capoeira"
+    },
+    "krav-maga": {
+      "label": "Krav Maga"
+    },
+    "sambo": {
+      "label": "Sambo"
+    },
+    "kendo": {
+      "label": "Kendo"
+    },
+    "kung-fu": {
+      "label": "Kung Fu"
+    },
+    "sumo": {
+      "label": "Sumo"
+    },
+    "ju-jutsu": {
+      "label": "Ju-Jutsu"
+    }
+  },
+  "Ausdauer": {
+    "laufen": {
+      "label": "Laufen",
+      "aliases": "running jogging marathon trailrunning"
+    },
+    "radfahren": {
+      "label": "Radfahren",
+      "aliases": "cycling bike rennrad"
+    },
+    "mountainbike": {
+      "label": "Mountainbike",
+      "aliases": "mtb"
+    },
+    "triathlon": {
+      "label": "Triathlon"
+    },
+    "leichtathletik": {
+      "label": "Leichtathletik"
+    },
+    "wandern": {
+      "label": "Wandern",
+      "aliases": "hiking trekking"
+    },
+    "nordic-walking": {
+      "label": "Nordic Walking"
+    },
+    "orientierungslauf": {
+      "label": "Orientierungslauf"
+    },
+    "duathlon": {
+      "label": "Duathlon"
+    },
+    "trailrunning": {
+      "label": "Trailrunning",
+      "aliases": "berglauf"
+    },
+    "radsport-bahn": {
+      "label": "Bahnradfahren"
+    }
+  },
+  "Fitness": {
+    "krafttraining": {
+      "label": "Krafttraining",
+      "aliases": "gym fitness"
+    },
+    "crossfit": {
+      "label": "CrossFit"
+    },
+    "calisthenics": {
+      "label": "Calisthenics"
+    },
+    "powerlifting": {
+      "label": "Powerlifting",
+      "aliases": "kraftdreikampf"
+    },
+    "gewichtheben": {
+      "label": "Gewichtheben"
+    },
+    "bodybuilding": {
+      "label": "Bodybuilding"
+    },
+    "yoga": {
+      "label": "Yoga"
+    },
+    "pilates": {
+      "label": "Pilates"
+    },
+    "hyrox": {
+      "label": "HYROX"
+    },
+    "turnen": {
+      "label": "Turnen",
+      "aliases": "gymnastik"
+    },
+    "rhythmische-gymnastik": {
+      "label": "Rhythmische Sportgymnastik"
+    },
+    "parkour": {
+      "label": "Parkour"
+    },
+    "trampolin": {
+      "label": "Trampolinturnen"
+    },
+    "tanzen": {
+      "label": "Tanzen",
+      "aliases": "dance"
+    },
+    "breaking": {
+      "label": "Breaking",
+      "aliases": "breakdance"
+    },
+    "cheerleading": {
+      "label": "Cheerleading"
+    },
+    "seilspringen": {
+      "label": "Seilspringen"
+    }
+  },
+  "Wassersport": {
+    "schwimmen": {
+      "label": "Schwimmen",
+      "aliases": "swimming"
+    },
+    "rudern": {
+      "label": "Rudern"
+    },
+    "kanu": {
+      "label": "Kanu"
+    },
+    "kajak": {
+      "label": "Kajak"
+    },
+    "segeln": {
+      "label": "Segeln"
+    },
+    "surfen": {
+      "label": "Surfen"
+    },
+    "windsurfen": {
+      "label": "Windsurfen"
+    },
+    "kitesurfen": {
+      "label": "Kitesurfen"
+    },
+    "sup": {
+      "label": "Stand-up-Paddling",
+      "aliases": "sup"
+    },
+    "wasserball": {
+      "label": "Wasserball"
+    },
+    "tauchen": {
+      "label": "Tauchen"
+    },
+    "wasserspringen": {
+      "label": "Wasserspringen"
+    },
+    "wakeboard": {
+      "label": "Wakeboarden"
+    },
+    "freitauchen": {
+      "label": "Freitauchen",
+      "aliases": "apnoe"
+    }
+  },
+  "Outdoor": {
+    "klettern": {
+      "label": "Klettern",
+      "aliases": "climbing"
+    },
+    "bouldern": {
+      "label": "Bouldern"
+    },
+    "golf": {
+      "label": "Golf"
+    },
+    "disc-golf": {
+      "label": "Disc Golf"
+    },
+    "skateboard": {
+      "label": "Skateboarding"
+    },
+    "inline-skaten": {
+      "label": "Inline-Skaten"
+    },
+    "bmx": {
+      "label": "BMX"
+    },
+    "reiten": {
+      "label": "Reiten",
+      "aliases": "pferdesport dressur springen"
+    },
+    "bogenschiessen": {
+      "label": "Bogenschießen"
+    },
+    "polo": {
+      "label": "Polo"
+    },
+    "beach-soccer": {
+      "label": "Beach Soccer"
+    },
+    "sepak-takraw": {
+      "label": "Sepak Takraw"
+    }
+  },
+  "Wintersport": {
+    "ski": {
+      "label": "Ski Alpin",
+      "aliases": "ski fahren"
+    },
+    "snowboard": {
+      "label": "Snowboarden"
+    },
+    "skilanglauf": {
+      "label": "Skilanglauf"
+    },
+    "biathlon": {
+      "label": "Biathlon"
+    },
+    "eiskunstlauf": {
+      "label": "Eiskunstlauf"
+    },
+    "eisschnelllauf": {
+      "label": "Eisschnelllauf"
+    },
+    "curling": {
+      "label": "Curling"
+    },
+    "skispringen": {
+      "label": "Skispringen"
+    },
+    "rodeln": {
+      "label": "Rodeln"
+    },
+    "eisklettern": {
+      "label": "Eisklettern"
+    }
+  },
+  "Präzision": {
+    "billard": {
+      "label": "Billard",
+      "aliases": "snooker pool"
+    },
+    "darts": {
+      "label": "Darts"
+    },
+    "bowling": {
+      "label": "Bowling",
+      "aliases": "kegeln"
+    },
+    "boule": {
+      "label": "Boule",
+      "aliases": "pétanque petanque"
+    },
+    "schach": {
+      "label": "Schach"
+    },
+    "simracing": {
+      "label": "Simracing"
+    },
+    "esports": {
+      "label": "Esport",
+      "aliases": "e sport esports"
+    }
+  }
+}

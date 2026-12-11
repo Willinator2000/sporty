@@ -1,0 +1,187 @@
+.sp-trophy-viewer {
+  margin: 0;
+  background: #1d1e22;
+  color: #f2f3f5;
+}
+
+.sp-trophy-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 205px;
+  height: min(42dvh, 360px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 57%, #50525a, #24262d 58%, #131419 100%);
+}
+
+.sp-trophy-stage::after {
+  position: absolute;
+  z-index: -1;
+  inset: auto 17% 8%;
+  height: 10%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #040508c0, transparent 70%);
+  content: "";
+}
+
+.sp-trophy-stage > canvas,
+.sp-trophy-fallback-stage,
+.sp-trophy-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sp-trophy-fallback-stage {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  perspective: 720px;
+  pointer-events: none;
+}
+
+.sp-trophy-stage[data-fallback="true"] .sp-trophy-fallback-stage {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sp-trophy-stage[data-fallback="true"][data-dragging="true"] .sp-trophy-fallback-stage {
+  cursor: grabbing;
+}
+
+.sp-trophy-stage[data-fallback="true"] .sp-trophy-fallback-stage:focus-visible {
+  outline: 2px solid #f2f3f5;
+  outline-offset: -5px;
+}
+
+.sp-trophy-stage[data-rendered="true"] .sp-trophy-fallback-stage {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.sp-trophy-tilt-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 272px);
+  height: 100%;
+  max-height: 272px;
+  transform-style: preserve-3d;
+  transform: perspective(720px) rotateX(var(--tilt-x, -4deg)) rotateY(var(--tilt-y, -12deg));
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.sp-trophy-stage[data-dragging="true"] .sp-trophy-tilt-card {
+  transition: none;
+}
+
+.sp-trophy-sheen {
+  position: absolute;
+  inset: 6%;
+  border-radius: 28px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.44;
+  background: radial-gradient(
+    circle at var(--sheen-x, 38%) var(--sheen-y, 30%),
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 248, 228, 0.16) 24%,
+    transparent 60%
+  );
+  transition: opacity 160ms ease;
+}
+
+.sp-trophy-stage canvas {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sp-trophy-stage[data-rendered="true"] canvas {
+  opacity: 1;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sp-trophy-stage[data-rendered="true"] canvas:focus-visible {
+  outline: 2px solid #f2f3f5;
+  outline-offset: -5px;
+}
+
+.sp-trophy-stage[data-dragging="true"] canvas {
+  cursor: grabbing;
+}
+
+.sp-trophy-still :is(img, svg),
+.sp-trophy-fallback-stage :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.sp-trophy-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 10px 18px rgba(4, 6, 12, 0.42));
+}
+
+.sp-trophy-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-top: 1px solid #ffffff26;
+}
+
+.sp-trophy-controls p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #dedfe4;
+}
+
+.sp-trophy-controls > div {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.sp-trophy-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff2b;
+  border-radius: 8px;
+  background: #ffffff0f;
+  color: #f2f3f5;
+  cursor: pointer;
+}
+
+.sp-trophy-controls button:hover {
+  background: #ffffff24;
+}
+
+.sp-trophy-controls button:focus-visible {
+  outline: 2px solid #f2f3f5;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-trophy-tilt-card,
+  .sp-trophy-sheen {
+    transition: none;
+  }
+}

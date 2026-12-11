@@ -1,0 +1,287 @@
+import { handleAchievements } from './achievements.js'
+import { handleCommunity } from './community.js'
+import { acceptedCount, openSpots } from './roundAvailability.js'
+import { ApiError, body, forbidden, json, line, session } from './http.js'
+
+const utc = () => new Date().toISOString()
+const sinceYesterday = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const displayDatePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/
+
+const notFound = () => new ApiError(404, 'Diese Runde oder Gruppe wurde nicht gefunden.')
+
+function integer(value, label, min, max) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new ApiError(400, `${label} muss zwischen ${min} und ${max} liegen.`)
+  }
+  return value
+}
+
+function roundInput(fields) {
+  const timestamp = typeof fields.startsAt === 'string' && displayDatePattern.test(fields.startsAt) ? Date.parse(fields.startsAt) : NaN
+  const now = Date.now()
+  if (!Number.isFinite(timestamp) || timestamp <= now || timestamp > now + 366 * 86400000) {
+    throw new ApiError(400, 'Wähle einen Termin in der Zukunft innerhalb der nächsten zwölf Monate.')
+  }
+  return {
+    startsAt: new Date(timestamp).toISOString(),
+    durationMinutes: integer(fields.durationMinutes, 'Die Dauer in Minuten', 15, 360),
+    venue: line(fields.venue, 'Der Treffpunkt', 2, 120),
+    address: line(fields.address, 'Die Adresse', 3, 160),
+    level: line(fields.level, 'Das Niveau', 2, 60),
+    capacity: integer(fields.capacity, 'Die Zahl der Plätze', 1, 40),
+    costCents: integer(fields.costCents, 'Die Kosten in Cent', 0, 100000),
+  }
+}
+
+const stmt = (db, sql, ...args) => db.prepare(sql).bind(...args)
+const first = (db, sql, ...args) => stmt(db, sql, ...args).first()
+const all = async (db, sql, ...args) => (await stmt(db, sql, ...args).all()).results
+const changes = (result) => Number(result.meta?.changes || 0)
+
+const groupForViewer = (row) => ({
+  id: row.id,
+  title: row.title,
+  hostName: row.host_name,
+  sport: row.sport,
+})
+const requestForViewer = (row) => row ? { id: row.id, name: row.name, status: row.status } : null
+const roundForViewer = (row, now) => ({
+  id: row.id,
+  groupId: row.group_id,
+  startsAt: row.starts_at,
+  durationMinutes: row.duration_minutes,
+  venue: row.venue,
+  address: row.address,
+  level: row.level,
+  capacity: row.capacity,
+  costCents: row.cost_cents,
+  openSpots: openSpots(row, now),
+  state: row.state,
+})
+
+async function myActivity(db, hash, now) {
+  if (!hash) return { groups: [], requests: [] }
+  const [groups, requests] = await Promise.all([
+    all(db, `SELECT r.*, g.id AS owned_group_id, g.title, g.host_name, g.sport, ${acceptedCount} AS accepted,
+      (SELECT count(*) FROM pilot_requests q WHERE q.round_id = r.id AND q.status = 'pending') AS pending
+      FROM pilot_groups g LEFT JOIN pilot_rounds r ON r.id = (
+        SELECT candidate.id FROM pilot_rounds candidate WHERE candidate.group_id = g.id
+          AND candidate.state = 'scheduled' AND candidate.starts_at > ?
+        ORDER BY candidate.starts_at LIMIT 1
+      )
+      WHERE g.owner_hash = ? ORDER BY g.created_at DESC LIMIT 100`, now, hash),
+    all(db, `SELECT x.id, x.name, x.status, r.id AS round_id, r.starts_at, r.state, r.venue, g.title, g.sport
+      FROM pilot_requests x JOIN pilot_rounds r ON x.round_id = r.id JOIN pilot_groups g ON r.group_id = g.id
+      WHERE x.visitor_hash = ? ORDER BY r.starts_at DESC LIMIT 100`, hash),
+  ])
+  return {
+    groups: groups.map((row) => ({
+      ...groupForViewer({ ...row, id: row.owned_group_id }),
+      nextRound: row.id ? { ...roundForViewer(row, now), pendingCount: row.pending, confirmedCount: row.accepted } : null,
+    })),
+    requests: requests.map((row) => ({
+      ...requestForViewer(row), roundId: row.round_id, groupTitle: row.title, startsAt: row.starts_at, roundState: row.state,
+      sport: row.sport, venue: row.venue,
+    })),
+  }
+}
+
+async function groupPage(db, groupId, hash, now) {
+  const group = await first(db, 'SELECT * FROM pilot_groups WHERE id = ?', groupId)
+  if (!group) throw notFound()
+  const rounds = await all(db, `SELECT r.*, ${acceptedCount} AS accepted FROM pilot_rounds r
+    WHERE r.group_id = ? ORDER BY (r.starts_at >= ?) DESC,
+    CASE WHEN r.starts_at >= ? THEN r.starts_at END ASC, r.starts_at DESC LIMIT 100`, groupId, now, now)
+  return { group: groupForViewer(group), isHost: hash === group.owner_hash, rounds: rounds.map((r) => roundForViewer(r, now)) }
+}
+
+async function findRound(db, roundId) {
+  const record = await first(db, `SELECT r.*, ${acceptedCount} AS accepted, g.owner_hash, g.title, g.host_name, g.sport
+    FROM pilot_rounds r JOIN pilot_groups g ON g.id = r.group_id WHERE r.id = ?`, roundId)
+  if (!record) throw notFound()
+  return record
+}
+
+async function roundPage(db, roundId, hash, now) {
+  const record = await findRound(db, roundId)
+  const isHost = hash === record.owner_hash
+  const [mine, requests, next, feedPost] = await Promise.all([
+    hash && !isHost ? first(db, 'SELECT id, name, status FROM pilot_requests WHERE round_id = ? AND visitor_hash = ?', roundId, hash) : null,
+    isHost ? all(db, `SELECT id, name, status FROM pilot_requests WHERE round_id = ?
+      ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END, created_at LIMIT 100`, roundId) : [],
+    first(db, `SELECT r.*, ${acceptedCount} AS accepted FROM pilot_rounds r
+      WHERE r.group_id = ? AND r.state = 'scheduled' AND r.starts_at > ? AND r.starts_at > ?
+      ORDER BY r.starts_at LIMIT 1`, record.group_id, record.starts_at, now),
+    isHost ? first(db, 'SELECT id FROM community_posts WHERE round_id = ?', roundId) : null,
+  ])
+  return {
+    group: groupForViewer({ ...record, id: record.group_id }),
+    round: roundForViewer(record, now),
+    isHost,
+    myRequest: requestForViewer(mine),
+    requests: requests.map(requestForViewer),
+    nextRound: next ? roundForViewer(next, now) : null,
+    ...(isHost ? { feedPostId: feedPost?.id ?? null } : {}),
+  }
+}
+
+const roundFields = (id, groupId, round, now) => [
+  id, groupId, round.startsAt, round.durationMinutes, round.venue, round.address, round.level, round.capacity, round.costCents, now,
+]
+const insertRound = `INSERT INTO pilot_rounds (id, group_id, starts_at, duration_minutes, venue, address, level, capacity, cost_cents, created_at)
+  SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
+
+const coreRoundSports = new Set(['tennis', 'bjj', 'fussball', 'laufen', 'basketball'])
+
+async function createGroup(db, fields, hash, now) {
+  if (!coreRoundSports.has(fields.sport)) {
+    throw new ApiError(400, 'Wähle eine der fünf Sportarten: Tennis, BJJ, Fußball, Laufen oder Basketball.')
+  }
+  const title = line(fields.title, 'Der Name der Runde', 3, 80)
+  const hostName = line(fields.hostName, 'Dein Anzeigename', 2, 40)
+  const round = roundInput(fields)
+  const groupId = crypto.randomUUID()
+  const roundId = crypto.randomUUID()
+  const [groupResult] = await db.batch([
+    stmt(db, `INSERT INTO pilot_groups (id, owner_hash, title, host_name, sport, created_at)
+      SELECT ?, ?, ?, ?, ?, ? WHERE
+      (SELECT count(*) FROM pilot_groups WHERE owner_hash = ? AND created_at > ?) < 12`,
+    groupId, hash, title, hostName, fields.sport, now, hash, sinceYesterday()),
+    stmt(db, insertRound + ' WHERE EXISTS (SELECT 1 FROM pilot_groups WHERE id = ?)', ...roundFields(roundId, groupId, round, now), groupId),
+  ])
+  if (!changes(groupResult)) throw new ApiError(429, 'Du hast heute bereits viele Gruppen erstellt.')
+  return { groupId, roundId }
+}
+
+async function addRound(db, groupId, fields, hash, now) {
+  const group = await first(db, 'SELECT owner_hash FROM pilot_groups WHERE id = ?', groupId)
+  if (!group) throw notFound()
+  if (hash !== group.owner_hash) throw forbidden()
+  const round = roundInput(fields)
+  const roundId = crypto.randomUUID()
+  const result = await stmt(db, insertRound + `
+    WHERE NOT EXISTS (SELECT 1 FROM pilot_rounds WHERE group_id = ? AND starts_at = ? AND state = 'scheduled')
+      AND (SELECT count(*) FROM pilot_rounds WHERE group_id = ? AND state = 'scheduled' AND starts_at > ?) < 24
+      AND (SELECT count(*) FROM pilot_rounds WHERE group_id = ? AND created_at > ?) < 32`,
+  ...roundFields(roundId, groupId, round, now), groupId, round.startsAt, groupId, now, groupId, sinceYesterday()).run()
+
+  if (!changes(result)) throw new ApiError(409, 'Es gibt bereits einen Termin zu dieser Uhrzeit oder das Terminlimit ist erreicht.')
+  return { roundId }
+}
+
+async function askForSpot(db, roundId, fields, hash, now) {
+  const record = await findRound(db, roundId)
+  if (hash === record.owner_hash) throw forbidden()
+  const previous = await first(db, 'SELECT id, status FROM pilot_requests WHERE round_id = ? AND visitor_hash = ?', roundId, hash)
+  if (previous?.status === 'accepted' || previous?.status === 'pending') {
+    return { requestId: previous.id, status: previous.status }
+  }
+
+  const name = line(fields.name, 'Dein Anzeigename', 2, 40)
+  const requestId = previous?.id || crypto.randomUUID()
+  const result = await stmt(db, `INSERT INTO pilot_requests (id, round_id, visitor_hash, name, status, created_at, updated_at)
+    SELECT ?, ?, ?, ?, 'pending', ?, ?
+    WHERE EXISTS (SELECT 1 FROM pilot_rounds r WHERE r.id = ? AND r.state = 'scheduled'
+      AND r.starts_at > ? AND ${acceptedCount} < r.capacity)
+      AND (SELECT count(*) FROM pilot_requests WHERE round_id = ?) < 100
+      AND (SELECT count(*) FROM pilot_requests WHERE visitor_hash = ? AND updated_at > ?) < 24
+    ON CONFLICT(round_id, visitor_hash) DO UPDATE SET
+      name = excluded.name, status = 'pending', updated_at = excluded.updated_at
+    WHERE pilot_requests.status = 'withdrawn'`, requestId, roundId, hash, name, now, now, roundId, now, roundId, hash, sinceYesterday()).run()
+
+  if (changes(result)) return { requestId, status: 'pending' }
+  const current = await first(db, 'SELECT id, status FROM pilot_requests WHERE round_id = ? AND visitor_hash = ?', roundId, hash)
+  if (current?.status === 'pending' || current?.status === 'accepted') return { requestId: current.id, status: current.status }
+  if (current?.status === 'declined') throw new ApiError(409, 'Der Gastgeber hat diese Anfrage abgelehnt.')
+  throw new ApiError(409, 'Für diese Runde sind gerade keine weiteren Anfragen möglich.')
+}
+
+async function manageRequest(db, roundId, requestId, action, hash, now) {
+  if (action !== 'accept' && action !== 'decline' && action !== 'withdraw') throw new ApiError(400, 'Unbekannte Aktion.')
+  const record = await findRound(db, roundId)
+  const entry = await first(db, 'SELECT id, visitor_hash, status FROM pilot_requests WHERE id = ? AND round_id = ?', requestId, roundId)
+  if (!entry) throw notFound()
+  const withdrawing = action === 'withdraw'
+  if (withdrawing ? hash !== entry.visitor_hash : hash !== record.owner_hash) throw forbidden()
+  const target = action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'withdrawn'
+  if (entry.status === target) return { requestId, status: target }
+
+  // The number of accepted spots is checked by the same SQL statement that
+  // accepts the request. Two host tabs cannot both claim the final spot.
+  const result = await stmt(db, `UPDATE pilot_requests SET status = ?, updated_at = ?
+    WHERE id = ? AND round_id = ?
+      AND (status = 'pending' OR (? = 'withdrawn' AND status = 'accepted'))
+      AND EXISTS (
+        SELECT 1 FROM pilot_rounds r JOIN pilot_groups g ON r.group_id = g.id
+        WHERE r.id = ? AND r.state = 'scheduled'
+        AND r.starts_at > ? AND (? <> 'accepted' OR ${acceptedCount} < r.capacity)
+        AND ((? = 'withdrawn' AND pilot_requests.visitor_hash = ?) OR (? <> 'withdrawn' AND g.owner_hash = ?))
+      )`, target, now, requestId, roundId, target, roundId, now, target, target, hash, target, hash).run()
+  if (changes(result)) return { requestId, status: target }
+  const after = await first(db, 'SELECT status FROM pilot_requests WHERE id = ? AND round_id = ?', requestId, roundId)
+  if (after?.status === target) return { requestId, status: target }
+  throw new ApiError(409, 'Diese Anfrage kann gerade nicht geändert werden. Prüfe, ob die Runde voll ist oder abgesagt wurde.')
+}
+
+async function cancelRound(db, roundId, hash, now) {
+  const record = await findRound(db, roundId)
+  if (hash !== record.owner_hash) throw forbidden()
+  if (record.state !== 'cancelled') {
+    const result = await stmt(db, "UPDATE pilot_rounds SET state = 'cancelled' WHERE id = ? AND state = 'scheduled' AND starts_at > ?", roundId, now).run()
+    if (!changes(result) && (await findRound(db, roundId)).state !== 'cancelled') {
+      throw new ApiError(409, 'Die Runde hat bereits begonnen und kann nicht mehr abgesagt werden.')
+    }
+  }
+  return { roundId, state: 'cancelled' }
+}
+
+export async function handleApi(request, env) {
+  const url = new URL(request.url)
+  const segments = url.pathname.split('/').slice(2)
+  const [resource, id, action, entry] = segments
+  const method = request.method
+  const now = utc()
+  const db = env.DB
+  try {
+    if (!db) throw new ApiError(503, 'Sporty ist gerade nicht mit der Datenbank verbunden.')
+    if (resource === 'community') return await handleCommunity(request, url, segments.slice(1), db, now)
+    if (resource === 'achievements') return await handleAchievements(request, url, segments.slice(1), env, now)
+
+    if (method === 'GET') {
+      const { hash } = await session(request, url)
+      if (segments.length === 1 && resource === 'me') return json(await myActivity(db, hash, now))
+      if (segments.length === 2 && idPattern.test(id)) {
+        if (resource === 'groups') return json(await groupPage(db, id, hash, now))
+        if (resource === 'rounds') return json(await roundPage(db, id, hash, now))
+      }
+      throw notFound()
+    }
+
+    if (method !== 'POST' && method !== 'PATCH') throw new ApiError(405, 'Diese Anfrage wird nicht unterstützt.')
+    const fields = await body(request, url)
+    if (method === 'POST' && resource === 'groups' && segments.length === 1) {
+      const { hash, cookie } = await session(request, url, true)
+      return json(await createGroup(db, fields, hash, now), 201, cookie)
+    }
+    if (!idPattern.test(id)) throw notFound()
+    if (method === 'POST' && resource === 'rounds' && action === 'requests' && segments.length === 3) {
+      const { hash, cookie } = await session(request, url, true)
+      return json(await askForSpot(db, id, fields, hash, now), 201, cookie)
+    }
+    const { hash } = await session(request, url)
+    if (!hash) throw forbidden()
+    if (method === 'POST' && resource === 'groups' && action === 'rounds' && segments.length === 3) {
+      return json(await addRound(db, id, fields, hash, now), 201)
+    }
+    if (method === 'POST' && resource === 'rounds' && action === 'cancel' && segments.length === 3) return json(await cancelRound(db, id, hash, now))
+    if (method === 'PATCH' && resource === 'rounds' && action === 'requests' && segments.length === 4 && idPattern.test(entry)) {
+      return json(await manageRequest(db, id, entry, fields.action, hash, now))
+    }
+    throw notFound()
+  } catch (error) {
+    if (error instanceof ApiError) return json({ error: error.message }, error.status)
+    console.error('Sporty pilot API request failed', resource, method, error?.name)
+    return json({ error: 'Sporty kann diese Anfrage gerade nicht verarbeiten. Bitte versuche es erneut.' }, 500)
+  }
+}

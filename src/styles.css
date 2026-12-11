@@ -104,9 +104,14 @@ select {
 .welcome-intro p { color: var(--muted); line-height: 1.52; margin-top: .75rem; }
 .welcome-actions { display: grid; gap: .6rem; }
 .welcome-actions .btn { min-height: 51px; }
-.google-mark { font-weight: 820; font-size: 1.09rem; color: #3269ca; }
-.welcome-demo { display: flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .8rem; line-height: 1.4; }
-.welcome-demo svg { flex-shrink: 0; }
+.account-options, .account-providers { display: grid; gap: .6rem; }
+.account-options .account-providers .provider { min-height: 44px; padding: 0 .75rem; }
+.account-providers .provider-apple { background: #000; color: #fff; font-size: 1.0625rem; gap: .25rem; }
+.account-providers .provider-apple img { width: 44px; height: 44px; }
+.account-providers .provider-google { background: #fff; color: #1f1f1f; border-color: #747775; font-size: .875rem; }
+.account-providers .provider-google img { width: 20px; height: 20px; object-fit: contain; }
+.account-options .provider:disabled { cursor: default; opacity: .63; }
+.account-note { color: var(--muted); font-size: .875rem; line-height: 1.45; }
 
 .onboarding {
   width: min(100% - 48px, 520px); min-height: min(615px, calc(100dvh - 64px));
@@ -231,7 +236,6 @@ select {
   .welcome-intro h2 { font-size: 2.1rem; }
   .welcome-intro p { margin-top: .4rem; font-size: .95rem; }
   .welcome-actions .btn { min-height: 48px; }
-  .welcome-demo { font-size: .77rem; }
   .onboarding { width: 100%; min-height: 100dvh; border: 0; border-radius: 0; margin: 0; box-shadow: none; padding: max(1rem, env(safe-area-inset-top, 0px)) 1.05rem calc(1rem + env(safe-area-inset-bottom, 0px)); }
   .onboarding-body { flex: 0 1 auto; }
   .onboarding-actions { margin-top: auto; padding-top: 1.3rem; }
@@ -274,8 +278,6 @@ select {
 }
 .daily-actions button:hover { background: var(--subtle); }
 .daily-actions svg { color: var(--green); flex: none; }
-.generic-discover { display: grid; gap: .65rem; }
-.generic-discover p { color: var(--muted); line-height: 1.5; }
 .sport-catalog { display: grid; gap: .62rem; }
 .catalog-controls { display: grid; grid-template-columns: 1.65fr 1fr; gap: .46rem; }
 .catalog-controls > select { width: 100%; }
@@ -321,6 +323,11 @@ select {
 .app[data-world-tone] .topbar-actions .icon-button { color: var(--accent); }
 .shared-match-page { width: min(100%, 540px); margin: 0 auto; padding: 1rem; }
 .shared-match-entry { justify-self: start; }
+.public-feed-note {
+  margin: 0 0 .65rem;
+  color: var(--muted);
+  font-size: .82rem;
+}
 #world-feed { scroll-margin-top: 84px; }
 @media (max-width: 710px) {
   .nav-link span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

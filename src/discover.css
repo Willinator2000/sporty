@@ -11,7 +11,7 @@
 .spx button:disabled, .spx-drawer button:disabled { cursor: default; opacity: .46; }
 .spx svg, .spx-drawer svg { flex: 0 0 auto; }
 .spx h2, .spx h3, .spx h4, .spx p, .spx-drawer h3, .spx-drawer h4, .spx-drawer p { margin: 0; }
-.spx button:focus-visible, .spx select:focus-visible, .spx input:focus-visible, .spx-drawer :is(button, a, input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.spx :is(button, a, select, input):focus-visible, .spx-drawer :is(button, a, input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .spx-section-nav {
   display: flex;
   gap: 7px;
@@ -37,12 +37,21 @@
 .spx-section-content { padding-top: 13px; }
 .spx-section-heading, .spx-list-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
 }
+.spx-section-heading > div { min-width: 0; }
 .spx-section-heading h2 { font-size: clamp(1.45rem, 5vw, 2rem); font-weight: 760; letter-spacing: -.055em; line-height: 1.08; }
+.spx-sync-caption {
+  margin-top: 3px;
+  color: var(--muted, #63685f);
+  font-size: .78rem;
+  font-weight: 550;
+  line-height: 1.35;
+}
 .spx-city {
   display: inline-flex;
   min-height: 42px;
@@ -101,72 +110,7 @@
   border-color: color-mix(in srgb, var(--spx-accent) 65%, var(--line));
   background: color-mix(in srgb, var(--spx-accent) 13%, var(--surface));
 }
-.spx-map {
-  isolation: isolate;
-  position: relative;
-  min-height: 218px;
-  margin: 12px 0 16px;
-  overflow: hidden;
-  border-radius: var(--spx-radius);
-  color: #303e31;
-  background-color: #e8ecdf;
-  background-image:
-    repeating-linear-gradient(124deg, transparent 0 28px, #fffafb 29px 33px, transparent 34px 51px),
-    repeating-linear-gradient(25deg, transparent 0 10px, #fff9 11px 14px, transparent 15px 32px),
-    repeating-linear-gradient(95deg, transparent 0 31px, #f8f7f4 32px 38px, transparent 39px 61px);
-  border: 1px solid #35453520;
-}
-.spx-map--1 { background-position: 21px -28px; }
-.spx-map--2 { background-position: -26px 30px; color: #383a49; }
-.spx-map--3 { background-position: 58px 13px; }
-.spx-map-water {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: #9cc4c0;
-  clip-path: polygon(0 80%, 20% 58%, 38% 55%, 49% 60%, 62% 36%, 71% 38%, 83% 16%, 100% 9%, 100% 17%, 86% 23%, 73% 47%, 64% 44%, 50% 66%, 38% 62%, 21% 65%, 0 88%);
-}
-.spx-map--1 .spx-map-water { transform: scaleY(-1); }
-.spx-map--2 .spx-map-water { transform: skewY(-16deg); }
-.spx-map--3 .spx-map-water { transform: scaleX(-1); }
-.spx-map-park { position: absolute; z-index: -1; width: 32%; height: 42%; background: #a9c79582; }
-.spx-map-park-a { top: 13%; left: 5%; clip-path: polygon(0 15%, 60% 0, 100% 39%, 70% 100%, 19% 82%); }
-.spx-map-park-b { right: 2%; bottom: 0; clip-path: polygon(0 0, 78% 10%, 100% 69%, 58% 100%, 15% 69%); }
-.spx-map-area { position: absolute; color: #465449; font-size: .61rem; font-weight: 750; letter-spacing: .09em; }
-.spx-map-area-0 { top: 12%; left: 9%; }
-.spx-map-area-1 { top: 41%; left: 47%; }
-.spx-map-area-2 { top: 77%; right: 9%; }
-.spx-pin {
-  position: absolute;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  transform: translate(-50%, -50%);
-  background: #f6e5dd;
-  color: #783c32 !important;
-  border: 2px solid white;
-  box-shadow: 0 2px 9px #263c3a38;
-}
-.spx-pin--bjj { background: #eae5f7; color: #3d3259 !important; }
-.spx-pin[aria-pressed=true] { z-index: 2; outline: 2px solid currentColor; outline-offset: 2px; }
-.spx-map-caption, .spx-map-selection {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 9px;
-  background: #fafcf8;
-  box-shadow: 0 3px 10px #18231b17;
-  padding: 7px 9px;
-  font-size: .7rem;
-  font-weight: 700;
-}
-.spx-map-caption { bottom: 8px; left: 8px; }
-.spx-map-caption .spx-demo { color: #354234; background: #e9eee5; }
-.spx-map-selection { top: 8px; right: 8px; min-height: 38px; border: 0; max-width: 50%; color: #263d35 !important; text-align: left; }
+
 .spx-demo {
   display: inline-flex;
   width: fit-content;
@@ -213,7 +157,6 @@
 .spx-place-copy > span, .spx-place-copy small { font-size: .73rem; color: var(--muted, #63685f); }
 .spx-place-copy small, .spx-rating { display: flex; align-items: center; gap: 4px; }
 .spx-place-copy small svg, .spx-listing-copy small svg, .spx-rating svg { color: #ad7c32; }
-.spx-court-card[data-focused=true] { border-color: var(--spx-accent); }
 .spx-court-card .spx-place-icon { background: #f2dfd7; color: #783c32; }
 .spx-court-price { display: grid; gap: 2px; font-size: .91rem; font-weight: 760; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .spx-court-price small { font-size: .65rem; font-weight: 550; color: var(--muted, #6f6760); }
@@ -243,12 +186,12 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 42px;
+  min-height: 44px;
   border: 1px solid var(--line, #e7e9e2);
   border-radius: 10px;
-  padding: 0 9px;
-  font-size: .76rem !important;
-  font-weight: 750 !important;
+  padding: 0 10px;
+  font-size: .78rem !important;
+  font-weight: 720 !important;
   white-space: nowrap;
   background: var(--surface, #fff);
 }
@@ -274,7 +217,6 @@
   gap: 10px;
   margin-top: 10px;
 }
-.spx-market-note { padding-top: 10px; color: var(--muted, #63685f); font-size: .74rem; }
 .spx-listing {
   overflow: hidden;
   min-width: 0;
@@ -342,6 +284,7 @@
 .spx-event-hero, .spx-ranking-card {
   display: grid;
   gap: 10px;
+  min-width: 0;
   padding: 14px;
   margin: 0 0 17px;
   border: 1px solid var(--line, #e7e9e2);
@@ -379,16 +322,148 @@
 .spx-event-list button[aria-pressed=true] { background: var(--subtle, #edeee7); }
 .spx-event-schedule small, .spx-event-list small { color: var(--muted, #63685f); font-size: .73rem; }
 .spx-rank-tools { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0; }
-.spx-rank-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.spx-rank-title h3 { font-size: 1.27rem; letter-spacing: -.05em; }
-.spx-rank-title span, .spx-ranking-card > p { color: var(--muted, #63685f); font-size: .74rem; }
+.spx-rank-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.spx-rank-title > div:first-child { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+.spx-rank-title h3 { font-size: 1.27rem; letter-spacing: -.05em; overflow-wrap: anywhere; }
+.spx-rank-title > div:first-child span, .spx-ranking-card > p { color: var(--muted, #63685f); font-size: .74rem; }
+.spx-rank-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.spx-freshness-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--line, #e7e9e2);
+  border-radius: 999px;
+  background: var(--subtle, #edeee7);
+  color: var(--ink, #161b16);
+  font-size: .72rem;
+  font-weight: 660;
+  line-height: 1.2;
+  white-space: nowrap;
+}
 .spx-ranking-card table { width: 100%; border-collapse: collapse; }
 .spx-ranking-card td, .spx-ranking-card th { padding: 9px 6px; border-bottom: 1px solid var(--line, #e7e9e2); text-align: left; font-size: .84rem; }
 .spx-ranking-card thead th { font-size: .68rem; color: var(--muted, #63685f); }
-.spx-ranking-card th:last-child, .spx-ranking-card td:last-child { text-align: right; }
-.spx-ranking-card td:first-child { font-variant-numeric: tabular-nums; }
+.spx-ranking-card thead th:last-child, .spx-ranking-card td:last-child { text-align: right; }
+.spx-ranking-card tbody th[scope=row] { text-align: left; overflow-wrap: anywhere; }
+.spx-ranking-club { display: block; color: var(--muted, #63685f); font-size: .74rem; font-weight: 500; overflow-wrap: anywhere; }
+.spx-ranking-card td:first-child { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .spx-ranking-card td:first-child span { display: inline-grid; min-width: 23px; min-height: 23px; place-items: center; }
 .spx-rank-first { border-radius: 6px; background: var(--spx-accent); color: var(--spx-accent-ink); font-weight: 750; }
+.spx-tournament-filters { margin-bottom: 12px; }
+.spx-tournament-list { display: grid; gap: 10px; min-width: 0; }
+.spx-tournament-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line, #e7e9e2);
+  border-radius: var(--spx-radius);
+  background: var(--surface, #fff);
+}
+.spx-tournament-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.spx-tournament-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.spx-tournament-sport {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--subtle, #edeee7);
+  color: var(--muted, #63685f);
+  font-size: .72rem;
+  font-weight: 680;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.spx-tournament-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 720;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.spx-tournament-status[data-status='live'] {
+  background: #e7f4ec;
+  border-color: #b8dfc6;
+  color: #14532d;
+}
+.spx-tournament-status[data-status='upcoming'] {
+  background: #eaeff8;
+  border-color: #c5d3ea;
+  color: #1f3c6d;
+}
+.spx-tournament-status[data-status='completed'] {
+  background: var(--subtle, #edeee7);
+  border-color: var(--line, #e7e9e2);
+  color: var(--muted, #63685f);
+}
+:root[data-theme='dark'] .spx-tournament-status[data-status='live'] {
+  background: #173324;
+  border-color: #2a5c3f;
+  color: #8ee3ae;
+}
+:root[data-theme='dark'] .spx-tournament-status[data-status='upcoming'] {
+  background: #1a273d;
+  border-color: #304569;
+  color: #abc8fa;
+}
+:root[data-theme='dark'] .spx-tournament-status[data-status='completed'] {
+  background: var(--subtle, #27292b);
+  border-color: var(--line, #37393c);
+  color: var(--muted, #b6b5b0);
+}
+.spx-tournament-card h3 {
+  font-size: 1.05rem;
+  font-weight: 760;
+  letter-spacing: -.025em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.spx-tournament-subtitle {
+  color: var(--muted, #63685f);
+  font-size: .86rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.spx-tournament-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--muted, #63685f);
+  font-size: .79rem;
+  line-height: 1.35;
+}
+.spx-tournament-details span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.spx-tournament-card .spx-source-link,
+.spx-ranking-card .spx-source-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .spx-drawer {
   --spx-accent: var(--accent, #a53e32);
   --spx-accent-ink: var(--accent-ink, #fff8f2);
@@ -454,7 +529,6 @@ body:has(.spx-drawer[open]) { overflow: hidden; }
 }
 .spx-ad-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (min-width: 550px) {
-  .spx-map { min-height: 265px; }
   .spx-drawer { margin-block: auto; }
 }
 @media (max-width: 520px) {
@@ -476,9 +550,16 @@ body:has(.spx-drawer[open]) { overflow: hidden; }
   .spx-section-content:has(.spx-court-filters) .spx-section-heading { margin-bottom: 8px; }
   .spx-court-filters { margin-block: 9px 14px; padding: 9px; gap: 8px; }
 }
+@media (max-width: 390px) {
+  .spx-ranking-card, .spx-tournament-card { padding: 12px; }
+  .spx-ranking-card td, .spx-ranking-card th { padding: 8px 4px; font-size: .81rem; }
+}
 @media (max-width: 365px) {
   .spx-place { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 7px; padding: 9px; }
   .spx-place-icon { width: 34px; height: 34px; }
-  .spx-filters button { padding-inline: 8px; }
-  .spx-compact { padding-inline: 6px; }
+  .spx-filters button { padding-inline: 10px; }
+  .spx-compact { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spx *, .spx-drawer * { scroll-behavior: auto; transition: none; animation: none; }
 }

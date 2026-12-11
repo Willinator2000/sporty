@@ -1,5 +1,9 @@
+import groups from '../shared/sport-groups.json'
+
 export type Sport = string
 export type FeaturedSport = 'tennis' | 'bjj'
+export const coreRoundSports = ['tennis', 'bjj', 'fussball', 'laufen', 'basketball'] as const
+export type CoreRoundSport = typeof coreRoundSports[number]
 
 export interface SportInfo {
   id: Sport
@@ -8,67 +12,12 @@ export interface SportInfo {
   aliases?: string
 }
 
-const groups = {
-  Rückschlag: [
-    ['tennis', 'Tennis'], ['padel', 'Padel'], ['badminton', 'Badminton'],
-    ['tischtennis', 'Tischtennis', 'ping pong'], ['squash', 'Squash'],
-    ['pickleball', 'Pickleball'], ['racquetball', 'Racquetball'], ['speedminton', 'Crossminton', 'speedminton'],
-  ],
-  Teamsport: [
-    ['fussball', 'Fußball', 'soccer fussball'], ['basketball', 'Basketball'],
-    ['volleyball', 'Volleyball'], ['beachvolleyball', 'Beachvolleyball'], ['handball', 'Handball'], ['rugby', 'Rugby'],
-    ['football', 'American Football'], ['flag-football', 'Flag Football'], ['eishockey', 'Eishockey'],
-    ['hockey', 'Feldhockey'], ['floorball', 'Floorball', 'unihockey'], ['lacrosse', 'Lacrosse'],
-    ['baseball', 'Baseball'], ['softball', 'Softball'], ['cricket', 'Cricket'], ['ultimate', 'Ultimate Frisbee'],
-    ['netball', 'Netball'], ['korfball', 'Korfball'], ['futsal', 'Futsal'], ['dodgeball', 'Dodgeball', 'völkerball'],
-    ['rollhockey', 'Rollhockey'], ['rollstuhl-basketball', 'Rollstuhlbasketball'], ['goalball', 'Goalball'],
-  ],
-  Kampfsport: [
-    ['bjj', 'Brazilian Jiu-Jitsu', 'bjj jiu jitsu grappling'], ['judo', 'Judo'], ['karate', 'Karate'],
-    ['boxen', 'Boxen'], ['kickboxen', 'Kickboxen'], ['muay-thai', 'Muay Thai', 'thaiboxen'], ['ringen', 'Ringen'],
-    ['mma', 'MMA', 'mixed martial arts'], ['taekwondo', 'Taekwondo'], ['aikido', 'Aikido'],
-    ['fechten', 'Fechten'], ['capoeira', 'Capoeira'], ['krav-maga', 'Krav Maga'], ['sambo', 'Sambo'],
-    ['kendo', 'Kendo'], ['kung-fu', 'Kung Fu'], ['sumo', 'Sumo'], ['ju-jutsu', 'Ju-Jutsu'],
-  ],
-  Ausdauer: [
-    ['laufen', 'Laufen', 'running jogging marathon trailrunning'], ['radfahren', 'Radfahren', 'cycling bike rennrad'],
-    ['mountainbike', 'Mountainbike', 'mtb'], ['triathlon', 'Triathlon'], ['leichtathletik', 'Leichtathletik'],
-    ['wandern', 'Wandern', 'hiking trekking'], ['nordic-walking', 'Nordic Walking'], ['orientierungslauf', 'Orientierungslauf'],
-    ['duathlon', 'Duathlon'], ['trailrunning', 'Trailrunning', 'berglauf'], ['radsport-bahn', 'Bahnradfahren'],
-  ],
-  Fitness: [
-    ['krafttraining', 'Krafttraining', 'gym fitness'], ['crossfit', 'CrossFit'], ['calisthenics', 'Calisthenics'],
-    ['powerlifting', 'Powerlifting', 'kraftdreikampf'], ['gewichtheben', 'Gewichtheben'],
-    ['bodybuilding', 'Bodybuilding'], ['yoga', 'Yoga'], ['pilates', 'Pilates'],
-    ['hyrox', 'HYROX'], ['turnen', 'Turnen', 'gymnastik'], ['rhythmische-gymnastik', 'Rhythmische Sportgymnastik'],
-    ['parkour', 'Parkour'], ['trampolin', 'Trampolinturnen'], ['tanzen', 'Tanzen', 'dance'],
-    ['breaking', 'Breaking', 'breakdance'], ['cheerleading', 'Cheerleading'], ['seilspringen', 'Seilspringen'],
-  ],
-  Wassersport: [
-    ['schwimmen', 'Schwimmen', 'swimming'], ['rudern', 'Rudern'], ['kanu', 'Kanu'], ['kajak', 'Kajak'],
-    ['segeln', 'Segeln'], ['surfen', 'Surfen'], ['windsurfen', 'Windsurfen'], ['kitesurfen', 'Kitesurfen'],
-    ['sup', 'Stand-up-Paddling', 'sup'], ['wasserball', 'Wasserball'], ['tauchen', 'Tauchen'],
-    ['wasserspringen', 'Wasserspringen'], ['wakeboard', 'Wakeboarden'], ['freitauchen', 'Freitauchen', 'apnoe'],
-  ],
-  Outdoor: [
-    ['klettern', 'Klettern', 'climbing'], ['bouldern', 'Bouldern'], ['golf', 'Golf'], ['disc-golf', 'Disc Golf'],
-    ['skateboard', 'Skateboarding'], ['inline-skaten', 'Inline-Skaten'], ['bmx', 'BMX'],
-    ['reiten', 'Reiten', 'pferdesport dressur springen'], ['bogenschiessen', 'Bogenschießen'], ['polo', 'Polo'],
-    ['beach-soccer', 'Beach Soccer'], ['sepak-takraw', 'Sepak Takraw'],
-  ],
-  Wintersport: [
-    ['ski', 'Ski Alpin', 'ski fahren'], ['snowboard', 'Snowboarden'], ['skilanglauf', 'Skilanglauf'],
-    ['biathlon', 'Biathlon'], ['eiskunstlauf', 'Eiskunstlauf'], ['eisschnelllauf', 'Eisschnelllauf'],
-    ['curling', 'Curling'], ['skispringen', 'Skispringen'], ['rodeln', 'Rodeln'], ['eisklettern', 'Eisklettern'],
-  ],
-  Präzision: [
-    ['billard', 'Billard', 'snooker pool'], ['darts', 'Darts'], ['bowling', 'Bowling', 'kegeln'],
-    ['boule', 'Boule', 'pétanque petanque'], ['schach', 'Schach'], ['simracing', 'Simracing'], ['esports', 'Esport', 'e sport esports'],
-  ],
-} as const satisfies Record<string, ReadonlyArray<readonly [string, string, string?]>>
+export type SportCategory = keyof typeof groups
+export type CatalogSportId = { [Category in SportCategory]: keyof typeof groups[Category] }[SportCategory]
 
-export const sportsCatalog: SportInfo[] = Object.entries(groups).flatMap(([category, variants]) =>
-  variants.map(([id, label, aliases]) => ({ id, label, category, aliases })),
+export const sportsCatalog: SportInfo[] = Object.entries(groups).flatMap(([category, sports]) =>
+  Object.entries<{ label: string; aliases?: string }>(sports)
+    .map(([id, { label, aliases }]) => ({ id, label, category, aliases })),
 )
 export const sportCategories = Object.keys(groups)
 export const popularSports = ['tennis', 'bjj', 'fussball', 'laufen', 'krafttraining', 'basketball', 'schwimmen', 'padel']
@@ -77,6 +26,10 @@ const normalize = (value: string) => value.toLowerCase().normalize('NFD').replac
 
 export function isFeaturedSport(sport: Sport | null | undefined): sport is FeaturedSport {
   return sport === 'tennis' || sport === 'bjj'
+}
+
+export function isCoreRoundSport(sport: Sport | null | undefined): sport is CoreRoundSport {
+  return sport === 'tennis' || sport === 'bjj' || sport === 'fussball' || sport === 'laufen' || sport === 'basketball'
 }
 
 export function describeSport(id: Sport): SportInfo {

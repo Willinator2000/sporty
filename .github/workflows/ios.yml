@@ -1,0 +1,67 @@
+name: Verify Sporty iOS
+
+on:
+  push:
+    branches: [main, codex/sporty-functional]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sporty-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Sporty for Simulator
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/Sporty.xcodeproj -scheme Sporty \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sporty-build" CODE_SIGNING_ALLOWED=NO build
+      - name: Launch Sporty on an iPhone simulator
+        run: |
+          set -euo pipefail
+          sporty_simulator=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-26-2"]
+          print(next(d["udid"] for d in devices if d["name"].startswith("iPhone")))
+          ')
+          curl --silent --show-error --max-time 10 --output /dev/null \
+            --write-out 'Host HTTPS status %{http_code}\n' https://sporty-app.de/api/me || true
+          xcrun simctl boot "$sporty_simulator"
+          for attempt in {1..30}; do
+            if xcrun simctl spawn "$sporty_simulator" launchctl print system >/dev/null 2>&1; then
+              break
+            fi
+            sleep 3
+          done
+          xcrun simctl install "$sporty_simulator" "$RUNNER_TEMP/sporty-build/Build/Products/Debug-iphonesimulator/Sporty.app"
+          for attempt in {1..15}; do
+            if xcrun simctl launch "$sporty_simulator" de.sporty-app.ios; then
+              break
+            fi
+            if [ "$attempt" -eq 15 ]; then exit 1; fi
+            sleep 10
+          done
+          sleep 10
+          mkdir -p "$RUNNER_TEMP/sporty-preview"
+          xcrun simctl io "$sporty_simulator" screenshot "$RUNNER_TEMP/sporty-preview/Sporty-iPhone.png"
+          xcrun simctl spawn "$sporty_simulator" log show --style compact --last 2m \
+            --predicate 'process == "Sporty" AND (eventMessage CONTAINS[c] "SSL" OR eventMessage CONTAINS[c] "trust" OR eventMessage CONTAINS[c] "failed")' || true
+      - name: Upload iPhone preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: sporty-ios-preview
+          path: ${{ runner.temp }}/sporty-preview/Sporty-iPhone.png
+          if-no-files-found: error

@@ -1,0 +1,15 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    { "idx": 0, "version": "6", "when": 1796169600000, "tag": "0000_pilot", "breakpoints": true },
+    { "idx": 1, "version": "6", "when": 1796246587000, "tag": "0001_sporty_accounts", "breakpoints": true },
+    { "idx": 2, "version": "6", "when": 1796332800000, "tag": "0002_sporty_community", "breakpoints": true },
+    { "idx": 3, "version": "6", "when": 1796342400000, "tag": "0003_sporty_achievements", "breakpoints": true },
+    { "idx": 4, "version": "6", "when": 1796630400000, "tag": "0004_sporty_trophy_showcase", "breakpoints": true },
+    { "idx": 5, "version": "6", "when": 1796764800000, "tag": "0005_sporty_feed_rounds", "breakpoints": true },
+    { "idx": 6, "version": "6", "when": 1796851200000, "tag": "0006_sporty_preview_authenticator", "breakpoints": true },
+    { "idx": 7, "version": "6", "when": 1796937600000, "tag": "0007_sporty_feed_comments", "breakpoints": true },
+    { "idx": 8, "version": "6", "when": 1797024000000, "tag": "0008_pilot_core_sports", "breakpoints": true }
+  ]
+}
