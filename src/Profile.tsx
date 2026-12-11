@@ -1,13 +1,34 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, BadgeCheck, Camera, Check, ChevronRight, CircleHelp, ExternalLink, Eye, EyeOff, Grid3X3, Link2, MapPin, MessageCircle, Monitor, Moon, Settings2, Sun, Terminal, Trophy, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ArrowLeft, BadgeCheck, Camera, Check, ChevronLeft, ChevronRight, CircleHelp, ExternalLink, Eye, EyeOff, Grid3X3, Link2, MapPin, MessageCircle, Monitor, Moon, Printer, Settings2, Sun, Terminal, Trophy, X } from 'lucide-react'
 import { SportyMark, type SportyIcon } from './Brand'
 import { describeSport, type Sport } from './sports'
 import { coreSportLevels, getSportPresentation, sportRank } from './sportPersonalization'
 import { TrophyImage, TrophyViewer } from './TrophyViewer'
-import type { TrophyShape } from './trophyScene'
-import { api, errorMessage } from '../pilot/src/data'
+import type { TrophyFinish, TrophyShape } from './trophyScene'
+import { api, errorMessage, type Dashboard } from '../pilot/src/data'
 import { communityProfilePath, communityRequest, saveCommunityProfile, type CommunityProfilePage, type CommunityViewer, type SharedPost } from './communityApi'
-import { officialTrophies } from './officialTrophies'
+import {
+  competitionsForSport,
+  editionForYear,
+  HISTORICAL_MAX_YEAR,
+  HISTORICAL_MIN_YEAR,
+  historicalSports,
+  officialTrophies,
+  type CoreTrophySport,
+  type EditionStatus,
+  type HistoricalCompetition,
+  type HistoricalEdition,
+} from './officialTrophies'
+import {
+  evaluateUserMilestones,
+  loadMilestoneRecords,
+  readUserActivitySnapshot,
+  resolveMilestoneScope,
+  saveMilestoneRecords,
+  type EvaluatedMilestone,
+  type MilestoneCategory,
+  type PersistedMilestoneRecord,
+} from './userMilestones'
 import './profile.css'
 
 export type { Sport } from './sports'
@@ -271,6 +292,270 @@ function TrophyDetails({ badge, draft, claim, mode, claimsPending, claimsError, 
   )
 }
 
+const milestoneCategoryLabels: Record<MilestoneCategory, string> = {
+  medal: 'Medaille',
+  trophy: 'Trophäe',
+  certificate: 'Zertifikat',
+}
+
+const milestoneFilterOptions: ReadonlyArray<{ value: 'all' | MilestoneCategory; label: string }> = [
+  { value: 'all', label: 'Alle' },
+  { value: 'medal', label: 'Medaillen' },
+  { value: 'trophy', label: 'Trophäen' },
+  { value: 'certificate', label: 'Zertifikate' },
+]
+
+const finishLabels: Record<TrophyFinish, string> = {
+  chrome: 'Spiegelchrom',
+  gold: '18k Gold',
+  silver: 'Sterlingsilber',
+  bronze: 'Bronze',
+  platinum: 'Platin',
+  'rose-gold': 'Roségold',
+  'chrome-gold': 'Chrom & Gold',
+}
+
+const coreSportLabels: Record<CoreTrophySport, string> = {
+  tennis: 'Tennis',
+  bjj: 'BJJ',
+  fussball: 'Fußball',
+  laufen: 'Laufen',
+  basketball: 'Basketball',
+}
+
+const editionStatusLabels: Record<EditionStatus, string> = {
+  awarded: 'Vergeben',
+  cancelled: 'Abgesagt',
+  'no-edition': 'Keine Austragung',
+  pending: 'Offen',
+  unverified: 'Nicht verifiziert',
+}
+
+const historicalYears: readonly number[] = Array.from(
+  { length: HISTORICAL_MAX_YEAR - HISTORICAL_MIN_YEAR + 1 },
+  (_, index) => HISTORICAL_MAX_YEAR - index,
+)
+
+const germanDateFormatter = new Intl.DateTimeFormat('de-DE', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+function formatGermanDate(iso?: string): string {
+  if (!iso) return ''
+  const parsed = new Date(iso)
+  return Number.isNaN(parsed.getTime()) ? '' : germanDateFormatter.format(parsed)
+}
+
+function isCoreHistorySport(sport: Sport | null | undefined): sport is CoreTrophySport {
+  return sport === 'tennis' || sport === 'bjj' || sport === 'fussball' || sport === 'laufen' || sport === 'basketball'
+}
+
+function editionFallbackNote(status: EditionStatus): string {
+  switch (status) {
+    case 'cancelled':
+      return 'Diese Ausgabe wurde abgesagt.'
+    case 'no-edition':
+      return 'In diesem Jahr fand keine Austragung statt.'
+    case 'pending':
+      return 'Diese Ausgabe ist noch offen.'
+    case 'unverified':
+      return 'Für dieses Jahr liegt noch kein verifizierter offizieller Eintrag vor.'
+    case 'awarded':
+    default:
+      return ''
+  }
+}
+
+function MilestoneDetails({ milestone, onClose }: {
+  milestone: EvaluatedMilestone
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    const opener = document.activeElement
+    element.showModal()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      element.close()
+      document.body.style.overflow = previousOverflow
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const earnedDate = formatGermanDate(milestone.earnedAt)
+  const plaqueLines = milestone.category === 'certificate'
+    ? [
+        milestone.title.toUpperCase(),
+        milestone.recipientName.toUpperCase(),
+        milestone.sportLabel.toUpperCase(),
+        milestone.unlocked && earnedDate ? earnedDate : 'IN ARBEIT',
+      ]
+    : ['SPORTY', milestone.title.toUpperCase()]
+
+  return (
+    <dialog
+      ref={dialog}
+      className="sp-trophy-dialog sp-milestone-dialog"
+      aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose() }}
+      onClick={event => { if (event.target === event.currentTarget) onClose() }}
+    >
+      <header className="sp-trophy-header sp-no-print">
+        <div>
+          <p>{milestoneCategoryLabels[milestone.category]} · {finishLabels[milestone.finish]}</p>
+          <h2 id={titleId}>{milestone.title}</h2>
+        </div>
+        <button type="button" className="sp-profile-icon" aria-label="Auszeichnung schließen" onClick={onClose} autoFocus>
+          <X size={20} />
+        </button>
+      </header>
+      <div className="sp-no-print">
+        <TrophyViewer shape={milestone.shape} finish={milestone.finish} title={milestone.title} plaqueLines={plaqueLines} />
+      </div>
+      <div className="sp-trophy-details">
+        <section className="sp-trophy-result sp-no-print" aria-label="Status der Auszeichnung">
+          {milestone.unlocked ? (
+            <>
+              <p className="sp-trophy-claim-state">
+                <BadgeCheck size={17} aria-hidden="true" />
+                Freigeschaltet{earnedDate ? ` am ${earnedDate}` : ''}
+              </p>
+              <p>{milestone.subtitle}</p>
+            </>
+          ) : (
+            <>
+              <h3>Noch nicht freigeschaltet</h3>
+              <p>{milestone.subtitle}</p>
+              <div className="sp-milestone-progress sp-milestone-progress--detail" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, Math.round((milestone.current / milestone.target) * 100))}%` }} />
+              </div>
+              <p><strong>Fortschritt:</strong> {milestone.current} / {milestone.target} {milestone.unitLabel}</p>
+              <p><strong>Freischaltung:</strong> {milestone.unlockAction}</p>
+            </>
+          )}
+        </section>
+
+        {milestone.category === 'certificate' && (
+          <section className="sp-certificate-print-sheet" data-finish={milestone.finish} aria-label="Sporty-Zertifikat">
+            <div className="sp-certificate-sheet-head">
+              <span>SPORTY URKUNDE</span>
+              <small>{milestone.unlocked ? 'VERLIEHEN' : 'VORSCHAU'}</small>
+            </div>
+            <h3>{milestone.title}</h3>
+            <dl className="sp-certificate-meta">
+              <div><dt>Empfänger</dt><dd>{milestone.recipientName}</dd></div>
+              <div><dt>Sportart</dt><dd>{milestone.sportLabel}</dd></div>
+              <div>
+                <dt>Status / Datum</dt>
+                <dd>
+                  {milestone.unlocked
+                    ? (earnedDate ? `Freigeschaltet am ${earnedDate}` : 'Freigeschaltet')
+                    : `In Arbeit (${milestone.current} / ${milestone.target} ${milestone.unitLabel})`}
+                </dd>
+              </div>
+              <div><dt>Zertifikats-ID</dt><dd><code>{milestone.id}</code></dd></div>
+            </dl>
+            <p className="sp-certificate-footnote">{milestone.subtitle}</p>
+            <div className="sp-certificate-actions sp-no-print">
+              <button type="button" className="sp-profile-primary" onClick={() => window.print()}>
+                <Printer size={16} aria-hidden="true" /> Zertifikat drucken
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+    </dialog>
+  )
+}
+
+function ArchiveTrophyDetails({ competition, edition, onClose }: {
+  competition: HistoricalCompetition
+  edition: HistoricalEdition
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    const opener = document.activeElement
+    element.showModal()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      element.close()
+      document.body.style.overflow = previousOverflow
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const plaqueLines = [
+    competition.title.toUpperCase(),
+    String(edition.year),
+    edition.status === 'awarded' && edition.winner
+      ? edition.winner.toUpperCase()
+      : editionStatusLabels[edition.status].toUpperCase(),
+  ]
+
+  return (
+    <dialog
+      ref={dialog}
+      className="sp-trophy-dialog"
+      aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose() }}
+      onClick={event => { if (event.target === event.currentTarget) onClose() }}
+    >
+      <header className="sp-trophy-header">
+        <div>
+          <p>{coreSportLabels[competition.sport]} · {competition.division} · {edition.year}</p>
+          <h2 id={titleId}>{competition.title}</h2>
+        </div>
+        <button type="button" className="sp-profile-icon" aria-label="Archivansicht schließen" onClick={onClose} autoFocus>
+          <X size={20} />
+        </button>
+      </header>
+      <TrophyViewer shape={competition.shape} title={`${competition.title} ${edition.year}`} plaqueLines={plaqueLines} />
+      <div className="sp-trophy-details">
+        <section className="sp-trophy-result" aria-label="Originaltrophäe">
+          <h3>{competition.original}</h3>
+          <p>Historisches Modell nach offizieller Vorlage ({competition.cadence === 'quadrennial' ? '4-Jahres-Turnus' : 'jährlich'}).</p>
+          <a href={competition.reference} target="_blank" rel="noopener noreferrer">
+            Wettbewerbsarchiv bei {competition.source} ({competition.host}) <ExternalLink size={15} aria-hidden="true" />
+          </a>
+        </section>
+        <section className="sp-trophy-result" aria-label="Ausgabe nach Jahr">
+          <div className="sp-history-status-row">
+            <span className="sp-history-status" data-status={edition.status}>{editionStatusLabels[edition.status]}</span>
+            <small>{edition.year}</small>
+          </div>
+          {edition.status === 'awarded' && edition.winner ? (
+            <>
+              <strong>{edition.winner}</strong>
+              {edition.detail && <p>{edition.detail}</p>}
+            </>
+          ) : (
+            <p>{edition.note ?? editionFallbackNote(edition.status)}</p>
+          )}
+          <a href={edition.reference} target="_blank" rel="noopener noreferrer">
+            Offizieller Beleg bei {edition.source} ({edition.host}) <ExternalLink size={15} aria-hidden="true" />
+          </a>
+        </section>
+        <p className="sp-history-readonly-note">
+          Nur-Lese-Eintrag aus dem historischen Katalog 2000–2026. Das Durchsuchen vergibt keine persönliche Profil-Trophäe.
+        </p>
+      </div>
+    </dialog>
+  )
+}
+
 function badgeList(ids: readonly string[]) {
   return ids.flatMap(id => badgeById(id) ?? [])
 }
@@ -508,7 +793,33 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
   const [refreshClaims, setRefreshClaims] = useState(0)
   const [communityProfile, setCommunityProfile] = useState<{ scope: string; viewer?: CommunityViewer | null; problem?: string }>()
   const [refreshProfile, setRefreshProfile] = useState(0)
+  const [meDashboard, setMeDashboard] = useState<Pick<Dashboard, 'groups' | 'requests'>>({ groups: [], requests: [] })
+  const [milestoneTick, setMilestoneTick] = useState(0)
+  const [milestoneFilter, setMilestoneFilter] = useState<'all' | MilestoneCategory>('all')
+  const [selectedMilestoneId, setSelectedMilestoneId] = useState<string | null>(null)
+  const initialHistorySport: CoreTrophySport =
+    focusSport && isCoreHistorySport(focusSport)
+      ? focusSport
+      : primary && isCoreHistorySport(primary)
+        ? primary
+        : sports[0] && isCoreHistorySport(sports[0])
+          ? sports[0]
+          : 'tennis'
+  const [historySport, setHistorySport] = useState<CoreTrophySport>(initialHistorySport)
+  const [historyCompetitionId, setHistoryCompetitionId] = useState<string>(
+    () => competitionsForSport(initialHistorySport)[0]?.id ?? 'ao-men',
+  )
+  const [historyYear, setHistoryYear] = useState<number>(HISTORICAL_MAX_YEAR)
+  const [inspectedArchive, setInspectedArchive] = useState<{ competitionId: string; year: number } | null>(null)
   const profileScope = accountId ?? 'guest'
+  const milestoneScope = resolveMilestoneScope({ accountId, shared })
+  const [milestoneStoreState, setMilestoneStoreState] = useState<{
+    scope: string
+    records: Record<string, PersistedMilestoneRecord>
+  }>(() => ({
+    scope: milestoneScope,
+    records: loadMilestoneRecords(milestoneScope),
+  }))
   const achievements = shared && accountId && remoteAchievements?.owner === accountId ? remoteAchievements : undefined
   const publicProfile = shared && communityProfile?.scope === profileScope ? communityProfile : undefined
   const displayName = shared ? publicProfile?.viewer?.name ?? 'Dein Profil' : profile.name
@@ -517,6 +828,34 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
   const pinned = badgeList(achievements?.data?.showcase ?? [])
   useEffect(() => { writeLocal(profileKey, profile) }, [profile])
   useEffect(() => { writeLocal(badgesKey, requests) }, [requests])
+
+  useEffect(() => {
+    const refresh = () => setMilestoneTick(tick => tick + 1)
+    window.addEventListener('storage', refresh)
+    window.addEventListener('sporty:community-matches-changed', refresh)
+    return () => {
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('sporty:community-matches-changed', refresh)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!shared) return
+    const request = new AbortController()
+    void api<Dashboard>('/me', { signal: request.signal })
+      .then(data => {
+        if (!request.signal.aborted) {
+          setMeDashboard({
+            groups: Array.isArray(data?.groups) ? data.groups : [],
+            requests: Array.isArray(data?.requests) ? data.requests : [],
+          })
+        }
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setMeDashboard({ groups: [], requests: [] })
+      })
+    return () => request.abort()
+  }, [shared, accountId])
 
   useEffect(() => {
     if (!shared || !accountId) return
@@ -544,6 +883,72 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
   const focused = focusSport && sports.includes(focusSport) ? describeSport(focusSport) : undefined
   const visibleSports = focused ? [focused] : selectedSports
   const activeBadgeSport = focused?.id ?? (badgeSport && sports.includes(badgeSport) ? badgeSport : sports[0])
+
+  const milestoneRecipientName = shared ? (publicProfile?.viewer?.name ?? 'Sporty-Mitglied') : profile.name
+  const primaryMilestoneSport = primary ?? sports[0]
+  const milestoneSportLabel = primaryMilestoneSport ? describeSport(primaryMilestoneSport).label : 'Alle Sportarten'
+
+  const milestoneSnapshot = useMemo(
+    () =>
+      readUserActivitySnapshot({
+        shared,
+        sports,
+        levels,
+        city: profile.city || city || 'Berlin',
+        dashboard: shared ? meDashboard : null,
+        sharedPosts: posts?.value?.posts ?? null,
+      }),
+    [shared, sports, levels, profile.city, city, meDashboard, posts?.value?.posts, milestoneTick, section],
+  )
+
+  const activeMilestoneRecords = useMemo(
+    () => (milestoneStoreState.scope === milestoneScope ? milestoneStoreState.records : loadMilestoneRecords(milestoneScope)),
+    [milestoneStoreState, milestoneScope],
+  )
+
+  const milestoneEval = useMemo(() => {
+    return evaluateUserMilestones(milestoneSnapshot, activeMilestoneRecords, {
+      recipientName: milestoneRecipientName,
+      sportLabel: milestoneSportLabel,
+    })
+  }, [milestoneSnapshot, activeMilestoneRecords, milestoneRecipientName, milestoneSportLabel])
+
+  useEffect(() => {
+    if (milestoneEval.newlyUnlockedIds.length > 0) {
+      saveMilestoneRecords(milestoneScope, milestoneEval.records)
+      setMilestoneStoreState({ scope: milestoneScope, records: milestoneEval.records })
+    } else if (milestoneStoreState.scope !== milestoneScope) {
+      setMilestoneStoreState({ scope: milestoneScope, records: milestoneEval.records })
+    }
+  }, [milestoneScope, milestoneEval, milestoneStoreState.scope])
+
+  const allMilestones = milestoneEval.milestones
+  const unlockedMilestoneCount = allMilestones.filter(item => item.unlocked).length
+  const filteredMilestones = milestoneFilter === 'all'
+    ? allMilestones
+    : allMilestones.filter(item => item.category === milestoneFilter)
+  const selectedMilestone = selectedMilestoneId
+    ? allMilestones.find(item => item.id === selectedMilestoneId) ?? null
+    : null
+
+  const historyCompetitions = competitionsForSport(historySport)
+  const activeCompetition = historyCompetitions.find(item => item.id === historyCompetitionId) ?? historyCompetitions[0]
+  const activeEdition = activeCompetition
+    ? (editionForYear(activeCompetition.id, historyYear) ?? activeCompetition.editions[activeCompetition.editions.length - 1])
+    : undefined
+  const inspectedArchiveCompetition = inspectedArchive
+    ? competitionsForSport(historySport).find(item => item.id === inspectedArchive.competitionId) ??
+      historicalSports.flatMap(competitionsForSport).find(item => item.id === inspectedArchive.competitionId)
+    : undefined
+  const inspectedArchiveEdition = inspectedArchiveCompetition && inspectedArchive
+    ? editionForYear(inspectedArchiveCompetition.id, inspectedArchive.year)
+    : undefined
+
+  function selectHistorySport(nextSport: CoreTrophySport) {
+    setHistorySport(nextSport)
+    const first = competitionsForSport(nextSport)[0]
+    if (first) setHistoryCompetitionId(first.id)
+  }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -707,37 +1112,229 @@ export function Profile({ sports, focusSport, city, primary, defaultSport, setti
       {section === 'posts' && <ProfilePosts posts={posts?.value?.posts ?? []}
         loading={Boolean(shared && !publicProfile?.problem && (publicProfile?.viewer === undefined || (publicProfile.viewer && !posts)))}
         problem={posts?.problem} />}
-      <section className="sp-profile-panel sp-profile-achievements" hidden={section !== 'catalog'}>
-        <div className="sp-profile-sectionhead">
-          <h2>Trophäen</h2>
-          {(shared || profile.showBadges) && !focused && activeBadgeSport && selectedSports.length > 1 && <label className="sp-profile-badge-filter">
-            <span className="sr-only">Sport für Trophäen</span>
-            <select value={activeBadgeSport} onChange={event => setBadgeSport(event.target.value)}>
-              {selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </label>}
-        </div>
-        {(shared || profile.showBadges) && activeBadgeSport ? <>
-          <p className="sp-profile-description">Wähle eine Trophäe, um sie in 3D anzusehen oder einen Nachweis einzureichen.</p>
-          <div className="sp-profile-badges">
-            {badgesForSport(activeBadgeSport).map(badge => {
-              const claim = achievements?.data?.claims.find(item => item.badgeId === badge.id)
-              return <button key={badge.id} type="button" className="sp-profile-badge" aria-haspopup="dialog" onClick={() => setVerification(badge)}>
-                <span className="sp-profile-badge-preview"><TrophyImage shape={badge.shape} /></span>
-                <span className="sp-profile-badge-meta">
-                  <strong>{badge.title}</strong>
-                  <small>{badge.original?.division ?? verificationLabels[badge.kind]}</small>
-                  {claim && <small>{claim.status === 'approved' && <BadgeCheck size={14} />}{claimLabels[claim.status]}</small>}
-                  {!shared && requests[badge.id] && <small>Nachweisentwurf</small>}
-                </span>
-                <ChevronRight className="sp-profile-badge-arrow" size={16} aria-hidden="true" />
+      <div className="sp-profile-catalog" hidden={section !== 'catalog'}>
+        <section className="sp-profile-panel sp-profile-achievements" aria-labelledby="sp-milestones-heading">
+          <div className="sp-profile-sectionhead">
+            <h2 id="sp-milestones-heading">Meine Auszeichnungen</h2>
+            <span className="sp-milestone-summary">{unlockedMilestoneCount} / {allMilestones.length} freigeschaltet</span>
+          </div>
+          <p className="sp-profile-description">Medaillen, Trophäen und Zertifikate aus deinen gespeicherten Sporty-Aktivitäten.</p>
+          <div className="sp-milestone-filters" role="group" aria-label="Auszeichnungen filtern">
+            {milestoneFilterOptions.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={milestoneFilter === value}
+                onClick={() => setMilestoneFilter(value)}
+              >
+                {label}
               </button>
+            ))}
+          </div>
+          <div className="sp-milestone-grid">
+            {filteredMilestones.map(item => {
+              const earnedDate = formatGermanDate(item.earnedAt)
+              const percent = Math.min(100, Math.round((item.current / item.target) * 100))
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="sp-milestone-card"
+                  data-unlocked={item.unlocked}
+                  aria-haspopup="dialog"
+                  onClick={() => setSelectedMilestoneId(item.id)}
+                >
+                  <span className="sp-milestone-preview">
+                    <TrophyImage shape={item.shape} finish={item.finish} />
+                  </span>
+                  <span className="sp-milestone-body">
+                    <span className="sp-milestone-badges">
+                      <span className="sp-milestone-type">{milestoneCategoryLabels[item.category]}</span>
+                      <span className="sp-milestone-state" data-unlocked={item.unlocked}>
+                        {item.unlocked ? (
+                          <><BadgeCheck size={13} aria-hidden="true" /> Freigeschaltet</>
+                        ) : 'Gesperrt'}
+                      </span>
+                    </span>
+                    <strong>{item.title}</strong>
+                    {item.unlocked ? (
+                      <small className="sp-milestone-date">
+                        {earnedDate ? `Erhalten am ${earnedDate}` : 'Freigeschaltet'}
+                      </small>
+                    ) : (
+                      <>
+                        <span className="sp-milestone-progress" aria-hidden="true">
+                          <span style={{ width: `${percent}%` }} />
+                        </span>
+                        <small className="sp-milestone-count">
+                          {item.current} / {item.target} {item.unitLabel}
+                        </small>
+                        <small className="sp-milestone-hint">{item.unlockAction}</small>
+                      </>
+                    )}
+                  </span>
+                  <ChevronRight className="sp-profile-badge-arrow" size={16} aria-hidden="true" />
+                </button>
+              )
             })}
           </div>
-          {achievements?.problem && <p className="sp-trophy-error" role="alert">{achievements.problem}</p>}
-          {accountId && (achievements?.problem || achievements?.data?.claims.some(claim => claim.status === 'pending')) && <button type="button" className="sp-profile-secondary sp-trophy-refresh" onClick={reloadAchievements}>Prüfstatus aktualisieren</button>}
-        </> : <p className="sp-profile-description">{profile.showBadges ? 'Wähle eine Sportart, um Trophäen zu sehen.' : 'Trophäen sind in der Profilansicht ausgeblendet.'}</p>}
-      </section>
+        </section>
+
+        <section className="sp-profile-panel sp-profile-history" aria-labelledby="sp-history-heading">
+          <div className="sp-profile-sectionhead">
+            <h2 id="sp-history-heading">Historischer Katalog 2000–2026</h2>
+          </div>
+          <p className="sp-profile-description">
+            Offizielle Siegerinnen, Sieger und Trophäenmodelle aller fünf Kernsportarten von 2000 bis 2026 (Nur-Lese-Archiv).
+          </p>
+          <div className="sp-history-sports" role="group" aria-label="Sportart im historischen Katalog">
+            {historicalSports.map(sportId => (
+              <button
+                key={sportId}
+                type="button"
+                aria-pressed={historySport === sportId}
+                onClick={() => selectHistorySport(sportId)}
+              >
+                {coreSportLabels[sportId]}
+              </button>
+            ))}
+          </div>
+          {activeCompetition && activeEdition && (
+            <>
+              <div className="sp-history-controls">
+                <label className="sp-history-field">
+                  <span>Wettbewerb</span>
+                  <select
+                    value={activeCompetition.id}
+                    onChange={event => setHistoryCompetitionId(event.target.value)}
+                  >
+                    {historyCompetitions.map(comp => (
+                      <option key={comp.id} value={comp.id}>{comp.title} · {comp.division}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="sp-history-year-wrap">
+                  <span className="sp-history-year-label">Jahr</span>
+                  <div className="sp-history-year-stepper">
+                    <button
+                      type="button"
+                      className="sp-profile-icon"
+                      aria-label="Vorheriges Jahr"
+                      disabled={historyYear <= HISTORICAL_MIN_YEAR}
+                      onClick={() => setHistoryYear(year => Math.max(HISTORICAL_MIN_YEAR, year - 1))}
+                    >
+                      <ChevronLeft size={18} aria-hidden="true" />
+                    </button>
+                    <select
+                      aria-label="Jahr auswählen"
+                      value={historyYear}
+                      onChange={event => setHistoryYear(Number(event.target.value))}
+                    >
+                      {historicalYears.map(year => (
+                        <option key={year} value={year}>{year}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="sp-profile-icon"
+                      aria-label="Nächstes Jahr"
+                      disabled={historyYear >= HISTORICAL_MAX_YEAR}
+                      onClick={() => setHistoryYear(year => Math.min(HISTORICAL_MAX_YEAR, year + 1))}
+                    >
+                      <ChevronRight size={18} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <article className="sp-history-card">
+                <button
+                  type="button"
+                  className="sp-history-preview-btn"
+                  aria-haspopup="dialog"
+                  onClick={() => setInspectedArchive({ competitionId: activeCompetition.id, year: activeEdition.year })}
+                >
+                  <span className="sp-profile-badge-preview">
+                    <TrophyImage shape={activeCompetition.shape} />
+                  </span>
+                  <span className="sp-history-preview-caption">
+                    <strong>{activeCompetition.original}</strong>
+                    <small>3D-Ansicht öffnen</small>
+                  </span>
+                  <ChevronRight className="sp-profile-badge-arrow" size={16} aria-hidden="true" />
+                </button>
+                <div className="sp-history-meta">
+                  <div className="sp-history-status-row">
+                    <span className="sp-history-status" data-status={activeEdition.status}>
+                      {editionStatusLabels[activeEdition.status]}
+                    </span>
+                    <small>{activeCompetition.title} · {activeEdition.year}</small>
+                  </div>
+                  {activeEdition.status === 'awarded' && activeEdition.winner ? (
+                    <>
+                      <strong className="sp-history-winner">{activeEdition.winner}</strong>
+                      {activeEdition.detail && <p className="sp-history-detail">{activeEdition.detail}</p>}
+                    </>
+                  ) : (
+                    <p className="sp-history-note">{activeEdition.note ?? editionFallbackNote(activeEdition.status)}</p>
+                  )}
+                  <p className="sp-history-source">
+                    Quelle: {activeEdition.source} · {activeEdition.host}
+                  </p>
+                  <a
+                    className="sp-history-link"
+                    href={activeEdition.reference}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Offizielle Quelle bei {activeEdition.source} <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                </div>
+              </article>
+            </>
+          )}
+        </section>
+
+        <section className="sp-profile-panel sp-profile-achievements" aria-labelledby="sp-official-claims-heading">
+          <div className="sp-profile-sectionhead">
+            <h2 id="sp-official-claims-heading">Persönliche Nachweise · Offizielle Trophäen</h2>
+            {(shared || profile.showBadges) && !focused && activeBadgeSport && selectedSports.length > 1 && <label className="sp-profile-badge-filter">
+              <span className="sr-only">Sport für Trophäen</span>
+              <select value={activeBadgeSport} onChange={event => setBadgeSport(event.target.value)}>
+                {selectedSports.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>}
+          </div>
+          {(shared || profile.showBadges) && activeBadgeSport ? <>
+            <p className="sp-profile-description">Wähle eine Trophäe, um sie in 3D anzusehen oder einen Nachweis einzureichen.</p>
+            <div className="sp-profile-badges">
+              {badgesForSport(activeBadgeSport).map(badge => {
+                const claim = achievements?.data?.claims.find(item => item.badgeId === badge.id)
+                return <button key={badge.id} type="button" className="sp-profile-badge" aria-haspopup="dialog" onClick={() => setVerification(badge)}>
+                  <span className="sp-profile-badge-preview"><TrophyImage shape={badge.shape} /></span>
+                  <span className="sp-profile-badge-meta">
+                    <strong>{badge.title}</strong>
+                    <small>{badge.original?.division ?? verificationLabels[badge.kind]}</small>
+                    {claim && <small>{claim.status === 'approved' && <BadgeCheck size={14} />}{claimLabels[claim.status]}</small>}
+                    {!shared && requests[badge.id] && <small>Nachweisentwurf</small>}
+                  </span>
+                  <ChevronRight className="sp-profile-badge-arrow" size={16} aria-hidden="true" />
+                </button>
+              })}
+            </div>
+            {achievements?.problem && <p className="sp-trophy-error" role="alert">{achievements.problem}</p>}
+            {accountId && (achievements?.problem || achievements?.data?.claims.some(claim => claim.status === 'pending')) && <button type="button" className="sp-profile-secondary sp-trophy-refresh" onClick={reloadAchievements}>Prüfstatus aktualisieren</button>}
+          </> : <p className="sp-profile-description">{profile.showBadges ? 'Wähle eine Sportart, um Trophäen zu sehen.' : 'Trophäen sind in der Profilansicht ausgeblendet.'}</p>}
+        </section>
+      </div>
+      {selectedMilestone && <MilestoneDetails key={selectedMilestone.id} milestone={selectedMilestone} onClose={() => setSelectedMilestoneId(null)} />}
+      {inspectedArchiveCompetition && inspectedArchiveEdition && (
+        <ArchiveTrophyDetails
+          key={`${inspectedArchiveCompetition.id}:${inspectedArchiveEdition.year}`}
+          competition={inspectedArchiveCompetition}
+          edition={inspectedArchiveEdition}
+          onClose={() => setInspectedArchive(null)}
+        />
+      )}
       {verification && <TrophyDetails key={verification.id} badge={verification} draft={requests[verification.id]}
           claim={achievements?.data?.claims.find(item => item.badgeId === verification.id)}
           mode={shared ? accountId ? 'account' : 'guest' : 'local'}
