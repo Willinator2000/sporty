@@ -1,9 +1,78 @@
 import Foundation
 
 enum Sport: String, CaseIterable, Identifiable, Codable, Sendable {
-    case tennis, bjj
+    case tennis
+    case bjj
+    case fussball
+    case laufen
+    case basketball
+
     var id: String { rawValue }
-    var title: String { self == .tennis ? "Tennis" : "Brazilian Jiu-Jitsu" }
+
+    var title: String {
+        switch self {
+        case .tennis: "Tennis"
+        case .bjj: "Brazilian Jiu-Jitsu"
+        case .fussball: "Fußball"
+        case .laufen: "Laufen"
+        case .basketball: "Basketball"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .tennis: "Tennis"
+        case .bjj: "BJJ"
+        case .fussball: "Fußball"
+        case .laufen: "Laufen"
+        case .basketball: "Basketball"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .tennis: "tennisball.fill"
+        case .bjj: "figure.martial.arts"
+        case .fussball: "soccerball"
+        case .laufen: "figure.run"
+        case .basketball: "basketball.fill"
+        }
+    }
+
+    var defaultRoundTitle: String {
+        switch self {
+        case .tennis: "Tennisrunde"
+        case .bjj: "BJJ Open Mat"
+        case .fussball: "Fußballrunde"
+        case .laufen: "Lauftreff"
+        case .basketball: "Basketball-Pickup"
+        }
+    }
+
+    var levelPlaceholder: String {
+        switch self {
+        case .tennis: "z. B. LK 18–22 oder Freizeit"
+        case .bjj: "z. B. Weiß- bis Blaugurt, Gi / No-Gi"
+        case .fussball: "z. B. Freizeit / Bolzplatz"
+        case .laufen: "z. B. 5:30 min/km, 8 km"
+        case .basketball: "z. B. 3x3 oder 5v5 Freiplatz"
+        }
+    }
+
+    var accentRGB: (Double, Double, Double) {
+        switch self {
+        case .tennis: (0.77, 0.41, 0.26)
+        case .bjj: (0.31, 0.42, 0.93)
+        case .fussball: (0.0, 0.61, 0.45)
+        case .laufen: (0.08, 0.69, 0.71)
+        case .basketball: (0.87, 0.54, 0.20)
+        }
+    }
+
+    static func displayName(for rawValue: String) -> String {
+        if let known = Sport(rawValue: rawValue) { return known.title }
+        return rawValue.replacingOccurrences(of: "custom:", with: "")
+    }
 }
 
 enum RequestStatus: String, Decodable, Sendable {
@@ -89,6 +158,11 @@ struct RoundDashboard: Decodable, Sendable {
     let requests: [Guest]
 }
 
+struct CommunityViewer: Decodable, Sendable {
+    let id: String
+    let name: String
+}
+
 struct Post: Decodable, Identifiable, Sendable {
     struct Invitation: Decodable, Sendable {
         let id: String
@@ -99,38 +173,146 @@ struct Post: Decodable, Identifiable, Sendable {
 
     let id: String
     let author: String
+    let authorId: String
     let sport: String
+    let kind: String
     let text: String
     let createdAt: Date
     let round: Invitation?
     let mediaUrl: String?
+    var likes: Int
+    var liked: Bool
+    var commentCount: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case id, author, authorId, sport, kind, text, createdAt, round, mediaUrl, likes, liked, commentCount
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        author = try container.decode(String.self, forKey: .author)
+        authorId = try container.decodeIfPresent(String.self, forKey: .authorId) ?? ""
+        sport = try container.decode(String.self, forKey: .sport)
+        kind = try container.decodeIfPresent(String.self, forKey: .kind) ?? "text"
+        text = try container.decodeIfPresent(String.self, forKey: .text) ?? ""
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        round = try container.decodeIfPresent(Invitation.self, forKey: .round)
+        mediaUrl = try container.decodeIfPresent(String.self, forKey: .mediaUrl)
+        likes = try container.decodeIfPresent(Int.self, forKey: .likes) ?? 0
+        liked = try container.decodeIfPresent(Bool.self, forKey: .liked) ?? false
+        commentCount = try container.decodeIfPresent(Int.self, forKey: .commentCount) ?? 0
+    }
 }
 
-struct RoundDraft: Encodable, Sendable {
+struct FeedResponse: Decodable, Sendable {
+    let posts: [Post]
+    let viewer: CommunityViewer?
+}
+
+struct PostComment: Decodable, Identifiable, Sendable {
+    let id: String
+    let postId: String
+    let author: String
+    let authorId: String
+    let text: String
+    let createdAt: Date
+    let own: Bool
+}
+
+struct CommentsResponse: Decodable, Sendable {
+    let comments: [PostComment]
+    let commentCount: Int
+    let viewer: CommunityViewer?
+}
+
+struct CommentCreateResponse: Decodable, Sendable {
+    let comment: PostComment
+    let commentCount: Int
+}
+
+struct CommentDeleteResponse: Decodable, Sendable {
+    let ok: Bool
+    let commentCount: Int
+}
+
+struct LikeResponse: Decodable, Sendable {
+    let likes: Int
+    let liked: Bool
+}
+
+struct RoundDraft: Sendable {
     var sport: Sport = .tennis
     var title = ""
     var hostName = ""
     var venue = ""
     var address = ""
-    var level = "Alle Niveaus"
+    var level = ""
     var startsAt = Date.now.addingTimeInterval(3600)
     var durationMinutes = 60
     var capacity = 3
     var costCents = 0
 
+    var resolvedTitle: String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.count >= 3 ? trimmed : sport.defaultRoundTitle
+    }
+
+    var resolvedLevel: String {
+        let trimmed = level.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.count >= 2 ? trimmed : "Alle Niveaus"
+    }
+
     var canSubmit: Bool {
-        title.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 &&
         hostName.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 &&
         venue.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 &&
         address.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 &&
-        level.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 &&
         startsAt > .now
+    }
+
+    func payload() -> RoundPayload {
+        RoundPayload(
+            sport: sport,
+            title: resolvedTitle,
+            hostName: hostName.trimmingCharacters(in: .whitespacesAndNewlines),
+            venue: venue.trimmingCharacters(in: .whitespacesAndNewlines),
+            address: address.trimmingCharacters(in: .whitespacesAndNewlines),
+            level: resolvedLevel,
+            startsAt: startsAt,
+            durationMinutes: durationMinutes,
+            capacity: capacity,
+            costCents: costCents
+        )
     }
 }
 
+struct RoundPayload: Encodable, Sendable {
+    let sport: Sport
+    let title: String
+    let hostName: String
+    let venue: String
+    let address: String
+    let level: String
+    let startsAt: Date
+    let durationMinutes: Int
+    let capacity: Int
+    let costCents: Int
+}
+
+struct CreateRoundPrefill: Equatable, Sendable {
+    let sport: Sport
+    let venue: String
+    let address: String
+    let bookingURL: URL?
+    let bookingLabel: String?
+}
+
 enum RoundLink {
-    private static let hosts = ["sporty-app.de", "www.sporty-app.de",
-                                "sporty-spielrunden.willem-anhuth.chatgpt.site"]
+    private static let hosts = [
+        "sporty-app.de",
+        "www.sporty-app.de",
+        "sporty-spielrunden.willem-anhuth.chatgpt.site",
+    ]
 
     static func id(from url: URL) -> String? {
         let parts = url.path.split(separator: "/")
@@ -144,6 +326,12 @@ enum RoundLink {
 
     static func invitation(_ id: String) -> URL {
         SportyAPI.production.appendingPathComponent("r").appendingPathComponent(id)
+    }
+
+    static func post(_ id: String) -> URL {
+        var components = URLComponents(url: SportyAPI.production.appendingPathComponent("app"), resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "post", value: id)]
+        return components?.url ?? SportyAPI.production.appendingPathComponent("app")
     }
 }
 
@@ -161,23 +349,24 @@ struct SportyAPI: Sendable {
     private struct Failure: Decodable { let error: String }
     private struct Empty: Codable {}
     private struct Created: Decodable { let roundId: String }
-    private struct Feed: Decodable { let posts: [Post] }
     private struct GuestName: Encodable { let name: String }
+    private struct ProfileResponse: Decodable { let viewer: CommunityViewer }
     private struct Decision: Encodable { let action: Action }
+    private struct LikeBody: Encodable { let liked: Bool }
+    private struct CommentBody: Encodable { let text: String }
 
     enum Action: String, Encodable { case accept, decline, withdraw }
 
     func dashboard() async throws -> RoundDashboard { try await get("me") }
     func details(_ id: String) async throws -> RoundDetails { try await get("rounds/\(id)") }
 
-    func feed(_ sport: Sport?) async throws -> [Post] {
+    func feed(_ sport: Sport?) async throws -> FeedResponse {
         let filter = sport.map { [URLQueryItem(name: "sport", value: $0.rawValue)] } ?? []
-        let result: Feed = try await get("community/feed", query: filter)
-        return result.posts
+        return try await get("community/feed", query: filter)
     }
 
     func create(_ draft: RoundDraft) async throws -> String {
-        let result: Created = try await send("groups", body: draft)
+        let result: Created = try await send("groups", body: draft.payload())
         return result.roundId
     }
 
@@ -192,6 +381,37 @@ struct SportyAPI: Sendable {
 
     func cancel(_ id: String) async throws {
         let _: Empty = try await send("rounds/\(id)/cancel", body: Empty())
+    }
+
+    func shareRound(_ id: String) async throws {
+        let _: Empty = try await send("community/rounds/\(id)/share", body: Empty())
+    }
+
+    func saveCommunityProfile(name: String) async throws -> CommunityViewer {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let response: ProfileResponse = try await send("community/profile", body: GuestName(name: trimmed))
+        return response.viewer
+    }
+
+    func setLike(postId: String, liked: Bool) async throws -> LikeResponse {
+        try await send("community/posts/\(postId)/like", method: "PATCH", body: LikeBody(liked: liked))
+    }
+
+    func comments(for postId: String, limit: Int = 50) async throws -> CommentsResponse {
+        try await get("community/posts/\(postId)/comments",
+                      query: [URLQueryItem(name: "limit", value: String(limit))])
+    }
+
+    func addComment(postId: String, text: String) async throws -> CommentCreateResponse {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await send("community/posts/\(postId)/comments", body: CommentBody(text: trimmed))
+    }
+
+    func deleteComment(postId: String, commentId: String) async throws -> CommentDeleteResponse {
+        var request = URLRequest(url: endpoint("community/posts/\(postId)/comments/\(commentId)"))
+        request.httpMethod = "DELETE"
+        request.setValue(baseURL.absoluteString, forHTTPHeaderField: "Origin")
+        return try await perform(request)
     }
 
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {

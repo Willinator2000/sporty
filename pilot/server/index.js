@@ -46,6 +46,34 @@ function staticAsset(asset, request, immutable) {
   return new Response(null, { status: 416, headers: responseHeaders })
 }
 
+const APPLE_TEAM_ID_RE = /^[A-Z0-9]{10}$/
+const APPLE_IOS_BUNDLE_ID = 'de.sporty-app.ios'
+
+function appleAppSiteAssociation(request, env) {
+  const teamId = typeof env?.SPORTY_APPLE_TEAM_ID === 'string' ? env.SPORTY_APPLE_TEAM_ID.trim().toUpperCase() : ''
+  if (!APPLE_TEAM_ID_RE.test(teamId)) {
+    return new Response('Apple App Site Association ist noch nicht konfiguriert.', { status: 404 })
+  }
+  const body = JSON.stringify({
+    applinks: {
+      details: [
+        {
+          appIDs: [`${teamId}.${APPLE_IOS_BUNDLE_ID}`],
+          components: [
+            { '/': '/r/*', comment: 'Sporty round invitation links' },
+          ],
+        },
+      ],
+    },
+  })
+  const responseHeaders = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'public, max-age=3600',
+  }
+  if (request.method === 'HEAD') return new Response(null, { status: 200, headers: responseHeaders })
+  return new Response(body, { status: 200, headers: responseHeaders })
+}
+
 export function createWorker(assets) {
   return {
     async fetch(request, env) {
@@ -67,6 +95,9 @@ export function createWorker(assets) {
 
       const isRead = request.method === 'GET' || request.method === 'HEAD'
       if (!isRead) return responseWithHeaders(new Response('Methode nicht erlaubt.', { status: 405, headers: { Allow: 'GET, HEAD' } }))
+      if (pathname === '/.well-known/apple-app-site-association' || pathname === '/apple-app-site-association') {
+        return responseWithHeaders(appleAppSiteAssociation(request, env))
+      }
 
       const previewProtected = Boolean(env.SPORTY_AUTH_CUSTOM_ORIGIN)
       const isPublicLanding = pathname === '/' && previewProtected

@@ -14,6 +14,11 @@
     0000000000000000000000CB = { isa = PBXBuildFile; fileRef = 000000000000000000000067; };
     000000000000000000000068 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportyIntents.swift; sourceTree = "<group>"; };
     0000000000000000000000CC = { isa = PBXBuildFile; fileRef = 000000000000000000000068; };
+    000000000000000000000069 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportVenues.swift; sourceTree = "<group>"; };
+    0000000000000000000000CD = { isa = PBXBuildFile; fileRef = 000000000000000000000069; };
+    00000000000000000000006A = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverPlacesView.swift; sourceTree = "<group>"; };
+    0000000000000000000000CE = { isa = PBXBuildFile; fileRef = 00000000000000000000006A; };
+    00000000000000000000006B = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Sporty.entitlements; sourceTree = "<group>"; };
     00000000000000000000006E = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
     0000000000000000000000D2 = { isa = PBXBuildFile; fileRef = 00000000000000000000006E; };
     000000000000000000000001 = { isa = PBXProject; attributes = { LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; }; buildConfigurationList = 00000000000000000000000B; compatibilityVersion = "Xcode 14.0"; developmentRegion = de; hasScannedForEncodings = 0; knownRegions = (de, en, Base); mainGroup = 000000000000000000000004; productRefGroup = 000000000000000000000005; projectDirPath = ""; projectRoot = ""; targets = (000000000000000000000002,); };
@@ -21,8 +26,8 @@
     000000000000000000000003 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sporty.app; sourceTree = BUILT_PRODUCTS_DIR; };
     000000000000000000000004 = { isa = PBXGroup; children = (000000000000000000000006, 000000000000000000000005,); sourceTree = "<group>"; };
     000000000000000000000005 = { isa = PBXGroup; children = (000000000000000000000003,); name = Products; sourceTree = "<group>"; };
-    000000000000000000000006 = { isa = PBXGroup; children = (000000000000000000000064, 000000000000000000000065, 000000000000000000000066, 000000000000000000000067, 000000000000000000000068, 00000000000000000000006E, 00000000000000000000000A,); path = Sporty; sourceTree = "<group>"; };
-    000000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (0000000000000000000000C8, 0000000000000000000000C9, 0000000000000000000000CA, 0000000000000000000000CB, 0000000000000000000000CC,); runOnlyForDeploymentPostprocessing = 0; };
+    000000000000000000000006 = { isa = PBXGroup; children = (000000000000000000000064, 000000000000000000000065, 000000000000000000000066, 000000000000000000000067, 000000000000000000000068, 000000000000000000000069, 00000000000000000000006A, 00000000000000000000006B, 00000000000000000000006E, 00000000000000000000000A,); path = Sporty; sourceTree = "<group>"; };
+    000000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (0000000000000000000000C8, 0000000000000000000000C9, 0000000000000000000000CA, 0000000000000000000000CB, 0000000000000000000000CC, 0000000000000000000000CD, 0000000000000000000000CE,); runOnlyForDeploymentPostprocessing = 0; };
     000000000000000000000008 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     000000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (0000000000000000000000D2,); runOnlyForDeploymentPostprocessing = 0; };
     00000000000000000000000A = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -30,8 +35,8 @@
     00000000000000000000000C = { isa = XCConfigurationList; buildConfigurations = (000000000000000000000016, 000000000000000000000020,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     000000000000000000000015 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.0; CLANG_ENABLE_MODULES = YES; SWIFT_VERSION = 6.0; }; };
     00000000000000000000001F = { isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.0; CLANG_ENABLE_MODULES = YES; SWIFT_VERSION = 6.0; }; };
-    000000000000000000000016 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; INFOPLIST_FILE = Sporty/Info.plist; MARKETING_VERSION = 0.1.0; PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = "de.sporty-app.ios"; TARGETED_DEVICE_FAMILY = 1; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; DEBUG_INFORMATION_FORMAT = dwarf; }; };
-    000000000000000000000020 = { isa = XCBuildConfiguration; name = Release; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; INFOPLIST_FILE = Sporty/Info.plist; MARKETING_VERSION = 0.1.0; PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = "de.sporty-app.ios"; TARGETED_DEVICE_FAMILY = 1; SWIFT_COMPILATION_MODE = wholemodule; }; };
+    000000000000000000000016 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_ENTITLEMENTS = Sporty/Sporty.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 2; INFOPLIST_FILE = Sporty/Info.plist; MARKETING_VERSION = 0.2.0; PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = "de.sporty-app.ios"; TARGETED_DEVICE_FAMILY = 1; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; DEBUG_INFORMATION_FORMAT = dwarf; }; };
+    000000000000000000000020 = { isa = XCBuildConfiguration; name = Release; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_ENTITLEMENTS = Sporty/Sporty.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 2; INFOPLIST_FILE = Sporty/Info.plist; MARKETING_VERSION = 0.2.0; PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = "de.sporty-app.ios"; TARGETED_DEVICE_FAMILY = 1; SWIFT_COMPILATION_MODE = wholemodule; }; };
   };
   rootObject = 000000000000000000000001;
 }

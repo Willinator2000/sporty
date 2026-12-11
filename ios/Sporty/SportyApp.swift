@@ -1,24 +1,77 @@
 import SwiftUI
 
+extension Sport {
+    var tintColor: Color {
+        let (r, g, b) = accentRGB
+        return Color(red: r, green: g, blue: b)
+    }
+}
+
+enum SportyBrand {
+    static let accent = Color(red: 0.87, green: 0.39, blue: 0.25)
+}
+
+/// Applies native iOS 26 Liquid Glass on custom floating filter capsules with an iOS 18 Material fallback.
+struct SportyGlassPillModifier: ViewModifier {
+    let selected: Bool
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            if selected {
+                content
+                    .foregroundStyle(.white)
+                    .background(tint, in: .capsule)
+            } else {
+                content
+                    .foregroundStyle(.primary)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+            }
+        } else {
+            if selected {
+                content
+                    .foregroundStyle(.white)
+                    .background(tint, in: .capsule)
+            } else {
+                content
+                    .foregroundStyle(.primary)
+                    .background(.regularMaterial, in: .capsule)
+            }
+        }
+    }
+}
+
+extension View {
+    func sportyGlassPill(selected: Bool, tint: Color = SportyBrand.accent) -> some View {
+        modifier(SportyGlassPillModifier(selected: selected, tint: tint))
+    }
+}
+
 @main
 struct SportyApp: App {
     var body: some Scene {
         WindowGroup {
             SportyHome(api: SportyAPI())
-                .tint(Color(red: 0.72, green: 0.31, blue: 0.16))
         }
     }
 }
 
 struct SportyHome: View {
-    private enum Tab: Hashable { case rounds, feed }
+    private enum Tab: Hashable { case feed, rounds, discover }
     private enum Page: String, CaseIterable {
         case rounds = "Übersicht"
         case activity = "Aktivität"
     }
-    private enum Sheet: String, Identifiable {
-        case create, invitation
-        var id: String { rawValue }
+    private enum Sheet: Identifiable {
+        case create(CreateRoundPrefill?)
+        case invitation
+
+        var id: String {
+            switch self {
+            case .create(let prefill): "create-\(prefill?.venue ?? "blank")"
+            case .invitation: "invitation"
+            }
+        }
     }
 
     let api: SportyAPI
@@ -26,6 +79,7 @@ struct SportyHome: View {
     @State private var shortcut = ShortcutHandoff.shared
     @State private var tab = Tab.rounds
     @State private var page = Page.rounds
+    @State private var selectedSport: Sport?
     @State private var roundPath: [String] = []
     @State private var sheet: Sheet?
     @State private var dashboard: RoundDashboard?
@@ -36,11 +90,25 @@ struct SportyHome: View {
         dashboard?.groups.reduce(0) { $0 + ($1.nextRound?.pendingCount ?? 0) } ?? 0
     }
 
+    private var activeTint: Color {
+        selectedSport?.tintColor ?? SportyBrand.accent
+    }
+
     var body: some View {
         TabView(selection: $tab) {
+            NavigationStack {
+                SportFeedView(
+                    api: api,
+                    selectedSport: $selectedSport,
+                    openRound: openRound
+                )
+            }
+            .tabItem { Label("Feed", systemImage: "rectangle.stack") }
+            .tag(Tab.feed)
+
             NavigationStack(path: $roundPath) {
                 rounds
-                    .navigationTitle("Sporty")
+                    .navigationTitle("Runden")
                     .navigationDestination(for: String.self) { id in
                         RoundDetailView(id: id, api: api, onChange: { await refresh() })
                     }
@@ -50,15 +118,36 @@ struct SportyHome: View {
             .tag(Tab.rounds)
 
             NavigationStack {
-                SportFeedView(api: api, openRound: openRound)
+                DiscoverPlacesView(
+                    selectedSport: $selectedSport,
+                    onPlanRound: { venue, sport in
+                        sheet = .create(
+                            CreateRoundPrefill(
+                                sport: sport,
+                                venue: venue.name,
+                                address: venue.address,
+                                bookingURL: venue.bookingURL,
+                                bookingLabel: venue.bookingLabel
+                            )
+                        )
+                    }
+                )
             }
-            .tabItem { Label("Feed", systemImage: "rectangle.stack") }
-            .tag(Tab.feed)
+            .tabItem { Label("Entdecken", systemImage: "map") }
+            .tag(Tab.discover)
         }
+        .tint(activeTint)
         .sheet(item: $sheet) { item in
             switch item {
-            case .create: CreateRoundView(api: api, onCreate: openRound)
-            case .invitation: OpenInvitationView(onOpen: openRound)
+            case .create(let prefill):
+                CreateRoundView(
+                    api: api,
+                    prefill: prefill,
+                    initialSport: prefill?.sport ?? selectedSport ?? .tennis,
+                    onCreate: openRound
+                )
+            case .invitation:
+                OpenInvitationView(onOpen: openRound)
             }
         }
         .onOpenURL { url in
@@ -74,7 +163,7 @@ struct SportyHome: View {
                 page = .activity
                 Task { await refresh() }
             case .createRound:
-                sheet = .create
+                sheet = .create(nil)
             }
             shortcut.destination = nil
         }
@@ -107,10 +196,10 @@ struct SportyHome: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("Neue Runde", systemImage: "calendar.badge.plus") { sheet = .create }
+                    Button("Neue Runde", systemImage: "calendar.badge.plus") { sheet = .create(nil) }
                     Button("Einladungslink öffnen", systemImage: "link") { sheet = .invitation }
                 } label: {
-                    Label("Rundenaktionen", systemImage: "plus.circle")
+                    Label("Rundenaktionen", systemImage: "plus")
                 }
             }
         }
@@ -118,16 +207,41 @@ struct SportyHome: View {
 
     @ViewBuilder
     private func overview(_ data: RoundDashboard) -> some View {
-        Section("Meine nächsten Runden") {
+        Section("Ich organisiere") {
             if !data.groups.contains(where: { $0.nextRound != nil }) {
                 Text("Du organisierst gerade keine bevorstehende Runde.")
                     .foregroundStyle(.secondary)
-                Button("Runde planen", systemImage: "calendar.badge.plus") { sheet = .create }
+                Button("Runde planen", systemImage: "calendar.badge.plus") { sheet = .create(nil) }
             }
             ForEach(data.groups) { group in
                 if let round = group.nextRound {
                     NavigationLink(value: round.id) {
-                        RoundRow(title: group.title, sport: group.sport.title, venue: round.venue, date: round.startsAt)
+                        RoundRow(
+                            title: group.title,
+                            sport: group.sport,
+                            venue: round.venue,
+                            date: round.startsAt,
+                            status: round.pendingCount > 0
+                                ? (round.pendingCount == 1 ? "1 offene Anfrage" : "\(round.pendingCount) offene Anfragen")
+                                : nil,
+                            statusTone: round.pendingCount > 0 ? .attention : .neutral
+                        )
+                    }
+                }
+            }
+        }
+        if !data.requests.isEmpty {
+            Section("Meine Anfragen") {
+                ForEach(data.requests) { request in
+                    NavigationLink(value: request.roundId) {
+                        RoundRow(
+                            title: request.groupTitle,
+                            sport: request.sport,
+                            venue: request.venue,
+                            date: request.startsAt,
+                            status: request.outcome,
+                            statusTone: statusTone(for: request)
+                        )
                     }
                 }
             }
@@ -144,9 +258,15 @@ struct SportyHome: View {
             ForEach(data.groups) { group in
                 if let round = group.nextRound, round.pendingCount > 0 {
                     NavigationLink(value: round.id) {
-                        RoundRow(title: group.title, sport: group.sport.title, venue: round.venue,
-                                 date: round.startsAt, status: round.pendingCount == 1
-                                     ? "1 offene Anfrage" : "\(round.pendingCount) offene Anfragen")
+                        RoundRow(
+                            title: group.title,
+                            sport: group.sport,
+                            venue: round.venue,
+                            date: round.startsAt,
+                            status: round.pendingCount == 1
+                                ? "1 offene Anfrage" : "\(round.pendingCount) offene Anfragen",
+                            statusTone: .attention
+                        )
                     }
                 }
             }
@@ -155,10 +275,25 @@ struct SportyHome: View {
             if data.requests.isEmpty { Text("Hier erscheinen deine Rückmeldungen.").foregroundStyle(.secondary) }
             ForEach(data.requests) { request in
                 NavigationLink(value: request.roundId) {
-                    RoundRow(title: request.groupTitle, sport: request.sport.title, venue: request.venue,
-                             date: request.startsAt, status: request.outcome)
+                    RoundRow(
+                        title: request.groupTitle,
+                        sport: request.sport,
+                        venue: request.venue,
+                        date: request.startsAt,
+                        status: request.outcome,
+                        statusTone: statusTone(for: request)
+                    )
                 }
             }
+        }
+    }
+
+    private func statusTone(for request: RoundDashboard.Guest) -> RoundStatusTone {
+        if request.roundState == .cancelled { return .cancelled }
+        switch request.status {
+        case .accepted: return .confirmed
+        case .pending: return .attention
+        case .declined, .withdrawn: return .neutral
         }
     }
 
@@ -182,21 +317,60 @@ struct SportyHome: View {
     }
 }
 
+enum RoundStatusTone {
+    case confirmed, attention, cancelled, neutral
+
+    var color: Color {
+        switch self {
+        case .confirmed: .green
+        case .attention: .orange
+        case .cancelled: .red
+        case .neutral: .secondary
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .confirmed: "checkmark.circle.fill"
+        case .attention: "clock.fill"
+        case .cancelled: "xmark.circle.fill"
+        case .neutral: "info.circle"
+        }
+    }
+}
+
 struct RoundRow: View {
     let title: String
-    let sport: String
+    let sport: Sport?
+    var sportLabel: String? = nil
     let venue: String
     let date: Date
-    var status: String?
+    var status: String? = nil
+    var statusTone: RoundStatusTone = .neutral
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(sport).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                if let sport {
+                    Image(systemName: sport.symbolName)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(sport.tintColor)
+                }
+                Text(sportLabel ?? sport?.title ?? "Sporty")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
             Text(title).font(.headline)
             Text(date.formatted(date: .abbreviated, time: .shortened) + " · " + venue)
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             if let status {
-                Text(status).font(.subheadline.weight(.semibold))
+                Label(status, systemImage: statusTone.icon)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(statusTone.color)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(statusTone.color.opacity(0.14), in: .capsule)
             }
         }
         .padding(.vertical, 4)
