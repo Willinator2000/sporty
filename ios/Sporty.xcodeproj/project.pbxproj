@@ -101,6 +101,11 @@
 		000000000000000000000001 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
+				TargetAttributes = {
+					000000000000000000000002 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
 				LastSwiftUpdateCheck = 2600;
 				LastUpgradeCheck = 2600;
 			};
