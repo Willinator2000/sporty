@@ -26,7 +26,27 @@ struct RankingBoard: Decodable, Identifiable, Sendable {
     let metricLabel: String?
     let date: String?
     let updatedAt: String?
-    let rows: [Row]
+    private let rows: [Row]?
+    var entries: [Row] { rows ?? [] }
+
+    var sourceLabel: String {
+        if let date { return "\(source) · Stand \(date)" }
+        if let updatedAt, let day = updatedAt.split(separator: "T").first {
+            return "\(source) · Stand \(day.split(separator: "-").reversed().joined(separator: "."))"
+        }
+        return source
+    }
+
+    func ranks(matching query: String) -> [Int] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if q.isEmpty || [label, category, organisation, id].contains(where: { $0.localizedStandardContains(q) }) {
+            return Array(entries.indices)
+        }
+        return entries.indices.filter { index in
+            let row = entries[index]
+            return row.name.localizedStandardContains(q) || row.club?.localizedStandardContains(q) == true
+        }
+    }
 
     var url: URL? { URL(string: href) }
 }

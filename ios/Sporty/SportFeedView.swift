@@ -4,6 +4,7 @@ import UIKit
 
 struct SportFeedView: View {
     let api: SportyAPI
+    @Binding var showComposer: Bool
     @Binding var selectedSport: Sport?
     let openRound: (String) -> Void
     let openSafetyInfo: () -> Void
@@ -24,8 +25,7 @@ struct SportFeedView: View {
     @State private var blockingTarget: BlockedProfile?
     @State private var deletingPost: Post?
     @State private var lightboxURL: URL?
-    @State private var showComposer = false
-    @State private var showTeamPicker = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var namePromptInput = ""
     @State private var namePromptError: String?
@@ -54,10 +54,6 @@ struct SportFeedView: View {
                             .padding(.horizontal, SportySpacing.lg)
                             .padding(.bottom, SportySpacing.sm)
                     }
-
-                    // Sport World Header or quick sport strip
-                    sportContextHeader
-                        .padding(.bottom, SportySpacing.sm)
 
                     if let safetyNotice {
                         noticeBanner(safetyNotice)
@@ -121,23 +117,19 @@ struct SportFeedView: View {
                     }
 
                     // Generous clearance above floating 5-tab bar
-                    Color.clear.frame(height: 96)
                 }
             }
             .onScrollGeometryChange(for: CGFloat.self) { geo in
                 geo.contentOffset.y
-            } action: { oldValue, newValue in
-                let delta = newValue - oldValue
-                if newValue <= 18 {
-                    if !headerVisible {
-                        withAnimation(.easeOut(duration: 0.22)) { headerVisible = true }
-                    }
-                } else if delta > 14 && headerVisible && newValue > 70 {
-                    withAnimation(.easeOut(duration: 0.22)) { headerVisible = false }
-                } else if delta < -10 && !headerVisible {
-                    withAnimation(.easeOut(duration: 0.22)) { headerVisible = true }
+            } action: { _, newValue in
+                let delta = newValue - lastScrollY
+                if newValue <= 18 || delta < -16 {
+                    headerVisible = true
+                    lastScrollY = max(0, newValue)
+                } else if delta > 24 {
+                    if newValue > 70 { headerVisible = false }
+                    lastScrollY = newValue
                 }
-                lastScrollY = newValue
             }
             .refreshable { await load() }
             .background(SportyTheme.background)
@@ -146,10 +138,12 @@ struct SportFeedView: View {
             feedTopBar
                 .offset(y: headerVisible ? 0 : -68)
                 .opacity(headerVisible ? 1 : 0)
-                .animation(.easeOut(duration: 0.22), value: headerVisible)
+                .allowsHitTesting(headerVisible)
+                .accessibilityHidden(!headerVisible)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: headerVisible)
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: "\(selectedSport?.rawValue ?? "all")-\(appState.isDemoMode)") {
+        .task(id: "\(selectedSport?.rawValue ?? "all")-\(appState.isDemoMode)-\(appState.communityRevision)") {
             error = nil
             await load()
         }
@@ -212,12 +206,6 @@ struct SportFeedView: View {
             )
             .tint(accent)
             .presentationDetents([.medium, .large])
-        }
-        .sheet(isPresented: $showTeamPicker) {
-            if let sport = selectedSport {
-                TeamThemePickerSheet(sport: sport)
-                    .presentationDetents([.medium, .large])
-            }
         }
         .fullScreenCover(item: $lightboxURL) { url in
             MediaLightboxView(url: url)
@@ -330,119 +318,6 @@ struct SportFeedView: View {
             SportyTheme.background.opacity(0.92)
                 .ignoresSafeArea(edges: .top)
         )
-    }
-
-    // MARK: - Sport World Context Header
-
-    @ViewBuilder
-    private var sportContextHeader: some View {
-        if let sport = selectedSport {
-            let world = sport.worldProfile
-            let teams = TeamTheme.teams(for: sport)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Image(systemName: world.motifSymbol)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(accent)
-                        .frame(width: 40, height: 40)
-                        .background(accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(sport.title)
-                                .font(.headline)
-                            if let team = appState.activeTeamTheme {
-                                Text("· \(team.shortName)")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(accent)
-                            }
-                        }
-                        Text(world.tagline)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    if !teams.isEmpty {
-                        Button {
-                            showTeamPicker = true
-                        } label: {
-                            Label(appState.activeTeamTheme?.shortName ?? "Team", systemImage: "paintpalette")
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .foregroundStyle(accent)
-                                .background(accent.opacity(0.14), in: .capsule)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(world.highlightChips, id: \.self) { chip in
-                            Text(chip)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(SportyTheme.surface, in: .capsule)
-                        }
-                    }
-                }
-            }
-            .padding(14)
-            .background(
-                LinearGradient(
-                    colors: [accent.opacity(0.10), SportyTheme.surface],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                in: RoundedRectangle(cornerRadius: SportyRadius.lg, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: SportyRadius.lg, style: .continuous)
-                    .strokeBorder(accent.opacity(0.22), lineWidth: 1)
-            )
-            .padding(.horizontal, SportySpacing.lg)
-        } else {
-            // Edge-to-edge horizontal sport switcher strip (fixes UX-03 clipping!)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    Button {
-                        SportyHaptics.selection()
-                        selectedSport = nil
-                    } label: {
-                        Text("Alle")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                    }
-                    .buttonStyle(.plain)
-                    .sportyGlassPill(selected: selectedSport == nil, tint: accent)
-
-                    ForEach(Sport.allCases) { item in
-                        let itemTint = item.resolvedTint(selectedTeamId: appState.selectedTeams[item.rawValue])
-                        Button {
-                            SportyHaptics.selection()
-                            withAnimation(.snappy(duration: 0.25)) {
-                                selectedSport = item
-                            }
-                        } label: {
-                            Label(item.shortTitle, systemImage: item.symbolName)
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 13)
-                                .padding(.vertical, 8)
-                        }
-                        .buttonStyle(.plain)
-                        .sportyGlassPill(selected: selectedSport == item, tint: itemTint)
-                    }
-                }
-                .padding(.horizontal, SportySpacing.lg)
-                .padding(.vertical, 4)
-            }
-        }
     }
 
     private var demoBanner: some View {
@@ -663,7 +538,9 @@ struct SportFeedView: View {
             viewer = result.viewer
             if let v = result.viewer {
                 if appState.displayName.isEmpty { appState.displayName = v.name }
-                appState.publishedPostsCount = result.posts.filter(\.own).count
+                if selection == nil {
+                    appState.publishedPostsCount = result.posts.filter(\.own).count
+                }
                 if let serverBlocks = try? await api.blockedProfiles() {
                     safety.mergeServerBlocks(serverBlocks)
                 }
@@ -854,7 +731,7 @@ private struct FeedPostCard: View {
                                 .foregroundStyle(.primary)
                         }
                     }
-                    .frame(minWidth: 36, minHeight: 36, alignment: .leading)
+                    .frame(minWidth: 40, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -871,7 +748,7 @@ private struct FeedPostCard: View {
                                 .foregroundStyle(.primary)
                         }
                     }
-                    .frame(minWidth: 36, minHeight: 36, alignment: .leading)
+                    .frame(minWidth: 40, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1049,6 +926,7 @@ struct CreatePostSheet: View {
     @State private var sport: Sport = .tennis
     @State private var kind: String = "text"
     @State private var text = ""
+    @FocusState private var writingPost: Bool
     @State private var displayName = ""
     @State private var pickedItem: PhotosPickerItem?
     @State private var pickedImage: UIImage?
@@ -1085,7 +963,7 @@ struct CreatePostSheet: View {
 
                 if kind == "photo" {
                     let hasPickedImage = pickedImage != nil
-                    Section("Foto (JPEG)") {
+                    Section("Foto") {
                         PhotosPicker(selection: $pickedItem, matching: .images) {
                             Label(hasPickedImage ? "Anderes Foto wählen" : "Foto aus Mediathek wählen", systemImage: "photo.on.rectangle.angled")
                                 .foregroundStyle(accent)
@@ -1103,11 +981,12 @@ struct CreatePostSheet: View {
 
                 Section {
                     TextField(
-                        kind == "question" ? "Stelle deine Frage an die Community …" : "Was läuft gerade auf dem Platz oder der Matte?",
+                        kind == "question" ? "Stelle deine Frage an die Community …" : "Was möchtest du teilen?",
                         text: $text,
                         axis: .vertical
                     )
-                    .lineLimit(3...8)
+                    .lineLimit(4...9)
+                    .focused($writingPost)
                 } header: {
                     Text(kind == "photo" ? "Bildunterschrift (optional)" : "Dein Beitrag")
                 } footer: {
@@ -1168,6 +1047,8 @@ struct CreatePostSheet: View {
                 sport = defaultSport
                 if displayName.isEmpty { displayName = appState.displayName }
             }
+            .task { writingPost = true }
+            .scrollDismissesKeyboard(.interactively)
             .onChange(of: pickedItem) { _, newItem in
                 Task {
                     if let data = try? await newItem?.loadTransferable(type: Data.self),

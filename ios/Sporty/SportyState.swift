@@ -116,7 +116,6 @@ final class SportyAppState {
         static let sportLevels = "sporty.profile.sportLevels"
         static let selectedTeams = "sporty.profile.selectedTeams"
         static let savedPostIds = "sporty.profile.savedPostIds"
-        static let followedAuthors = "sporty.profile.followedAuthors"
         static let pinnedTrophyIds = "sporty.profile.pinnedTrophyIds"
         static let milestoneEarnedDates = "sporty.profile.milestoneEarnedDates"
         static let trainingLog = "sporty.profile.trainingLog"
@@ -144,9 +143,6 @@ final class SportyAppState {
     }
     var savedPostIds: Set<String> {
         didSet { defaults.set(Array(savedPostIds), forKey: Keys.savedPostIds) }
-    }
-    var followedAuthorIds: Set<String> {
-        didSet { defaults.set(Array(followedAuthorIds), forKey: Keys.followedAuthors) }
     }
     var pinnedTrophyIds: [String] {
         didSet { defaults.set(pinnedTrophyIds, forKey: Keys.pinnedTrophyIds) }
@@ -176,6 +172,7 @@ final class SportyAppState {
     // Live cached snapshot from Feed/Rounds for cross-tab counts & milestone evaluation
     var hostedRoundsCount: Int = 0
     var activeRequestsCount: Int = 0
+    var communityRevision = 0
     var publishedPostsCount: Int = 0
     var unreadMessagesCount: Int = 0
 
@@ -191,7 +188,6 @@ final class SportyAppState {
         self.sportLevels = (defaults.dictionary(forKey: Keys.sportLevels) as? [String: String]) ?? [:]
         self.selectedTeams = (defaults.dictionary(forKey: Keys.selectedTeams) as? [String: String]) ?? [:]
         self.savedPostIds = Set(defaults.stringArray(forKey: Keys.savedPostIds) ?? [])
-        self.followedAuthorIds = Set(defaults.stringArray(forKey: Keys.followedAuthors) ?? [])
         self.pinnedTrophyIds = defaults.stringArray(forKey: Keys.pinnedTrophyIds) ?? ["milestone-first-round"]
         self.milestoneEarnedDates = Self.loadCodable([String: Date].self, defaults: defaults, key: Keys.milestoneEarnedDates) ?? [:]
         self.trainingLog = Self.loadCodable([TrainingLogEntry].self, defaults: defaults, key: Keys.trainingLog) ?? []
@@ -225,15 +221,6 @@ final class SportyAppState {
             savedPostIds.remove(postId)
         } else {
             savedPostIds.insert(postId)
-        }
-    }
-
-    func toggleFollow(authorId: String) {
-        guard !authorId.isEmpty else { return }
-        if followedAuthorIds.contains(authorId) {
-            followedAuthorIds.remove(authorId)
-        } else {
-            followedAuthorIds.insert(authorId)
         }
     }
 
@@ -337,6 +324,7 @@ final class SportyAppState {
     }
 
     func resetProfileData() {
+        communityRevision += 1
         displayName = ""
         username = "sporty.gast"
         bio = ""
@@ -345,7 +333,6 @@ final class SportyAppState {
         sportLevels = [:]
         selectedTeams = [:]
         savedPostIds = []
-        followedAuthorIds = []
         pinnedTrophyIds = ["milestone-first-round"]
         milestoneEarnedDates = [:]
         trainingLog = []

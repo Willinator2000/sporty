@@ -291,6 +291,7 @@ test('only the owner can present their approved trophies and the public profile 
   assert.equal((await owner(showcase, 'PUT', request)).status, 200)
   assert.deepEqual((await secondDevice('/api/achievements')).data.showcase, request.badges)
   const { data } = await anonymous(path)
+  assert.equal(data.stats.postCount, 1)
   assert.deepEqual(data.profile, { ...viewer, showcase: request.badges })
   assert.equal(data.posts[0].id, ownPost.id)
   assert.ok(!JSON.stringify(data).includes(first.source))
@@ -308,6 +309,8 @@ test('only a host can explicitly share a round and the feed reflects the existin
   const guest = browser(env)
   const stranger = browser(env)
   const tennisFeed = route + '/feed?sport=tennis'
+  const available = tennisFeed + '&rounds=open'
+  assert.deepEqual((await stranger('/api/rankings')).data, JSON.parse(readFileSync(new URL('../../shared/rankings.json', import.meta.url))))
   const created = await host('/api/groups', 'POST', {
     title: 'Tennis am Samstag', hostName: 'Alex', sport: 'tennis',
     startsAt: new Date(Date.now() + 86400000).toISOString(),
@@ -324,6 +327,7 @@ test('only a host can explicitly share a round and the feed reflects the existin
   assert.equal((await guest(share, 'POST', {})).status, 404)
   assert.equal((await host(share, 'POST', {}, 'https://other.example')).status, 403)
 
+  assert.deepEqual((await stranger(available)).data.posts, [])
   const shared = await host(share, 'POST', {})
   assert.equal(shared.status, 200)
   const { postId } = shared.data
@@ -340,8 +344,11 @@ test('only a host can explicitly share a round and the feed reflects the existin
   })
   assert.equal((await host(tennisFeed)).data.posts[0].round.isHost, true)
 
+  assert.deepEqual((await host(available)).data.posts, [])
+  assert.equal((await guest(available)).data.posts[0].round.id, roundId)
   const ask = await guest(round + '/requests', 'POST', { name: 'Spielpartner' })
   assert.equal(ask.status, 201)
+  assert.deepEqual((await guest(available)).data.posts, [])
   assert.equal((await guest(tennisFeed)).data.posts[0].round.myStatus, 'pending')
   assert.equal((await stranger(tennisFeed)).data.posts[0].round.myStatus, null)
   const requestId = (await host(round)).data.requests[0].id
@@ -349,6 +356,7 @@ test('only a host can explicitly share a round and the feed reflects the existin
   const linked = (await guest(route + '/posts/' + postId)).data.post.round
   assert.equal(linked.myStatus, 'accepted')
   assert.equal(linked.openSpots, 0)
+  assert.deepEqual((await stranger(available)).data.posts, [])
   assert.equal((await host(round + '/cancel', 'POST', {})).status, 200)
   assert.equal((await stranger(tennisFeed)).data.posts[0].round.state, 'cancelled')
   assert.equal((await host(route + '/posts/' + postId, 'DELETE')).status, 200)
@@ -597,4 +605,35 @@ test('comment lists and comment counts enforce identical post and commenter bloc
   assert.equal((await viewer(`${commentsPath}/${viewerComment.id}`, 'DELETE')).status, 404)
   assert.equal((await viewer(route + '/blocks', 'POST', { profileId: postAuthorId, blocked: false })).status, 200)
   assert.equal((await viewer(commentsPath)).data.commentCount, 3)
+})
+
+test('followers are persistent, directional, idempotent and removed both ways on block', async (t) => {
+  const { env, sqlite } = database(t)
+  const { sessions: [a, second] } = addAccount(sqlite, env, 'apple', 2)
+  const b = browser(env)
+  const guest = browser(env)
+  const alice = (await setProfile(a, 'Alice')).data.viewer.id
+  const bob = (await setProfile(b, 'Bob')).data.viewer.id
+  const follow = (user, id, following = true) => user(route + '/follows/' + id, 'POST', { following })
+  const stats = async (user, id) => (await user(route + '/profiles/' + id)).data.stats
+  assert.equal((await follow(guest, bob)).status, 403)
+  assert.equal((await follow(a, alice)).status, 400)
+  assert.equal((await follow(a, bob, 'false')).status, 400)
+  assert.equal((await follow(a, randomUUID())).status, 404)
+  assert.equal((await a(route + '/follows/' + bob, 'POST', { following: true }, 'https://foreign.example')).status, 403)
+  assert.equal((await follow(a, bob)).data.stats.isFollowing, true)
+  assert.equal((await follow(a, bob)).data.stats.followerCount, 1)
+  assert.equal((await stats(second, bob)).isFollowing, true)
+  assert.equal((await stats(guest, bob)).isFollowing, false)
+  assert.equal((await stats(second, alice)).followingCount, 1)
+  assert.equal((await stats(second, alice)).followerCount, 0)
+  assert.equal((await follow(second, bob, false)).data.stats.followerCount, 0)
+  await follow(a, bob)
+  await follow(b, alice)
+  await b(route + '/blocks', 'POST', { profileId: alice, blocked: true })
+  assert.equal((await follow(a, bob)).status, 404)
+  assert.equal((await follow(b, alice)).status, 404)
+  assert.equal((await stats(a, alice)).followingCount, 0)
+  assert.equal((await stats(a, alice)).followerCount, 0)
+  assert.equal((await stats(b, bob)).postCount, 0)
 })

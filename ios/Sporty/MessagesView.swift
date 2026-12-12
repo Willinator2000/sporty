@@ -121,7 +121,6 @@ struct MessagesInboxView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("Nachrichten")
         .navigationBarTitleDisplayMode(.large)
-        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }
         .refreshable { await load() }
         .task(id: appState.isDemoMode) { await load() }
     }

@@ -6,6 +6,8 @@ import UIKit
 
 struct ProfileView: View {
     let api: SportyAPI
+    let isActive: Bool
+    let createPost: () -> Void
     let openSettings: () -> Void
     let openRound: (String) -> Void
 
@@ -26,6 +28,9 @@ struct ProfileView: View {
     @State private var appState = SportyAppState.shared
     @State private var selectedTab: ProfileTab = .posts
     @State private var feedPosts: [Post] = []
+    @State private var openedPost: Post?
+    @State private var personalProfile: PublicProfileResponse?
+    @State private var profileError: String?
     @State private var viewer: CommunityViewer?
     @State private var showEditProfile = false
     @State private var showTrophies = false
@@ -35,7 +40,7 @@ struct ProfileView: View {
     private var accent: Color { appState.effectiveAccent }
 
     private var ownPosts: [Post] {
-        feedPosts.filter(\.own)
+        personalProfile?.posts ?? feedPosts.filter(\.own)
     }
 
     private var savedPosts: [Post] {
@@ -65,13 +70,20 @@ struct ProfileView: View {
                     SportyAvatarView(name: displayTitle, tint: accent, size: 78)
 
                     HStack(spacing: 0) {
-                        statBlock(value: ownPosts.count, label: "Beiträge")
-                        statBlock(value: max(0, unlockedMilestones.count * 3 + (appState.isDemoMode ? 12 : 0)), label: "Follower")
-                        statBlock(value: appState.followedAuthorIds.count, label: "Gefolgt")
+                        let stats = personalProfile?.stats
+                        let empty: Int? = viewer == nil && !loading && profileError == nil ? 0 : nil
+                        statBlock(value: stats?.postCount ?? (appState.isDemoMode ? ownPosts.count : empty), label: "Beiträge")
+                        statBlock(value: appState.isDemoMode ? nil : stats?.followerCount ?? empty, label: "Follower")
+                        statBlock(value: appState.isDemoMode ? nil : stats?.followingCount ?? empty, label: "Gefolgt")
                     }
                     .frame(maxWidth: .infinity)
                 }
                 .padding(.horizontal, SportySpacing.lg)
+
+                if let profileError {
+                    RetryCard(message: profileError, tint: accent, retry: load)
+                        .padding(.horizontal, SportySpacing.lg)
+                }
 
                 // Name, City, Bio & Sport Levels
                 VStack(alignment: .leading, spacing: 6) {
@@ -120,7 +132,8 @@ struct ProfileView: View {
                     SportySecondaryButton(title: "Profil bearbeiten", systemImage: "pencil", tint: .primary) {
                         showEditProfile = true
                     }
-                    ShareLink(item: SportyAPI.production.appendingPathComponent("app"), subject: Text("\(appState.displayName) auf Sporty")) {
+                    if let viewer, !appState.isDemoMode {
+                        ShareLink(item: SportyAPI.production.appending(queryItems: [URLQueryItem(name: "profil", value: viewer.id)]), subject: Text("\(displayTitle) auf Sporty")) {
                         HStack(spacing: 6) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.subheadline.weight(.semibold))
@@ -132,6 +145,7 @@ struct ProfileView: View {
                         .frame(minHeight: 44)
                         .background(SportyTheme.surface, in: RoundedRectangle(cornerRadius: SportyRadius.md, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: SportyRadius.md, style: .continuous).strokeBorder(SportyTheme.hairline, lineWidth: 0.7))
+                    }
                     }
                 }
                 .padding(.horizontal, SportySpacing.lg)
@@ -174,14 +188,26 @@ struct ProfileView: View {
                 // Active Profile Tab Body
                 switch selectedTab {
                 case .posts:
-                    postsGrid(ownPosts, emptyTitle: "Noch keine eigenen Beiträge", emptySubtitle: "Tippe im Feed auf +, um deinen ersten Beitrag oder ein Foto zu teilen.")
+                    if !loading && ownPosts.isEmpty && profileError == nil {
+                        VStack(spacing: 12) {
+                            Image(systemName: "photo.on.rectangle.angled").font(.largeTitle).foregroundStyle(accent)
+                            Text("Dein erster Beitrag").font(.headline)
+                            Text("Teile ein Foto oder finde jemanden zum Mitspielen.")
+                                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            Button("Beitrag erstellen", action: createPost)
+                                .buttonStyle(.borderedProminent).tint(accent)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                    } else {
+                        postsGrid(ownPosts, emptyTitle: "Keine Beiträge", emptySubtitle: "")
+                    }
                 case .activity:
                     activityLogSection
                 case .saved:
                     postsGrid(savedPosts, emptyTitle: "Keine gespeicherten Beiträge", emptySubtitle: "Tippe im Feed auf das Lesezeichen, um Beiträge hier zu sammeln.")
                 }
 
-                Color.clear.frame(height: 96)
             }
             .padding(.top, 8)
         }
@@ -204,10 +230,18 @@ struct ProfileView: View {
             }
         }
         .refreshable { await load() }
-        .task(id: appState.isDemoMode) { await load() }
+        .task(id: "\(isActive)-\(appState.isDemoMode)-\(appState.communityRevision)") {
+            if isActive { await load() }
+        }
+        .sheet(item: $openedPost) { post in
+            ProfileGallery(posts: selectedTab == .saved ? savedPosts : ownPosts, initial: post, baseURL: api.baseURL)
+        }
         .sheet(isPresented: $showEditProfile) {
             EditProfileSheet(api: api, accent: accent) { savedViewer in
-                if let savedViewer { viewer = savedViewer }
+                if let savedViewer {
+                    viewer = savedViewer
+                    appState.communityRevision += 1
+                }
             }
             .tint(accent)
         }
@@ -227,9 +261,9 @@ struct ProfileView: View {
         #endif
     }
 
-    private func statBlock(value: Int, label: String) -> some View {
+    private func statBlock(value: Int?, label: String) -> some View {
         VStack(spacing: 2) {
-            Text("\(value)")
+            Text(value.map { $0.formatted() } ?? "–")
                 .font(.headline.monospacedDigit())
             Text(label)
                 .font(.caption)
@@ -322,8 +356,12 @@ struct ProfileView: View {
                     .onTapGesture {
                         if let roundId = post.round?.id {
                             openRound(roundId)
+                        } else {
+                            openedPost = post
                         }
                     }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel(post.text.isEmpty ? "Beitrag öffnen" : post.text)
                 }
             }
         }
@@ -406,16 +444,69 @@ struct ProfileView: View {
     private func load() async {
         loading = true
         defer { loading = false }
+        profileError = nil
         if appState.isDemoMode {
+            personalProfile = nil
+            viewer = nil
             feedPosts = DemoDataProvider.posts(for: nil)
             return
         }
-        if let result = try? await api.feed(nil) {
+        do {
+            let result = try await api.feed(nil)
+            try Task.checkCancellation()
+            if result.viewer?.id != viewer?.id { personalProfile = nil }
             feedPosts = result.posts
             viewer = result.viewer
-            if let v = result.viewer, appState.displayName.isEmpty {
-                appState.displayName = v.name
+            if let v = result.viewer {
+                if appState.displayName.isEmpty { appState.displayName = v.name }
+                let profile = try await api.publicProfile(id: v.id)
+                try Task.checkCancellation()
+                personalProfile = profile
+                if let stats = profile.stats { appState.publishedPostsCount = stats.postCount }
             }
+        } catch {
+            if !Task.isCancelled { profileError = error.localizedDescription }
+        }
+    }
+}
+
+private struct ProfileGallery: View {
+    let posts: [Post]
+    let baseURL: URL
+    @State private var selection: String
+    @Environment(\.dismiss) private var dismiss
+
+    init(posts: [Post], initial: Post, baseURL: URL) {
+        self.posts = posts.filter { $0.round == nil }
+        self.baseURL = baseURL
+        _selection = State(initialValue: initial.id)
+    }
+
+    var body: some View {
+        NavigationStack {
+            TabView(selection: $selection) {
+                ForEach(posts) { post in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Label(post.author, systemImage: Sport(rawValue: post.sport)?.symbolName ?? "person")
+                                .font(.headline).padding(.horizontal)
+                            if let path = post.mediaUrl, path.hasPrefix("/api/community/posts/"),
+                               let url = URL(string: path, relativeTo: baseURL) {
+                                SportyCachedImage(url: url, aspectRatio: 0.8)
+                            }
+                            Text(post.text).padding(.horizontal)
+                            Text(post.createdAt, style: .relative).font(.caption).foregroundStyle(.secondary).padding(.horizontal)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, 56)
+                    }
+                    .tag(post.id)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .navigationTitle("\((posts.firstIndex { $0.id == selection } ?? 0) + 1) von \(posts.count)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Fertig") { dismiss() } }
         }
     }
 }
@@ -438,7 +529,11 @@ struct PublicProfileView: View {
 
     private var accent: Color { appState.effectiveAccent }
     private var displayName: String { data?.profile.name ?? fallbackName }
-    private var isFollowing: Bool { appState.followedAuthorIds.contains(profileId) }
+    @State private var updatingFollow = false
+    @State private var showNamePrompt = false
+    @State private var followName = ""
+    @State private var followError: String?
+    private var isFollowing: Bool { data?.stats?.isFollowing == true }
 
     var body: some View {
         ScrollView {
@@ -448,7 +543,7 @@ struct PublicProfileView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(displayName)
                             .font(.title3.weight(.bold))
-                        Text("\(data?.posts.count ?? 0) Beiträge · Sporty Community")
+                        Text(data?.stats.map { "\($0.postCount) Beiträge · \($0.followerCount) Follower · \($0.followingCount) gefolgt" } ?? "Sporty Community")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -456,19 +551,37 @@ struct PublicProfileView: View {
                 }
                 .padding(.horizontal, SportySpacing.lg)
 
-                HStack(spacing: 10) {
-                    SportyPrimaryButton(
-                        title: isFollowing ? "Gefolgt" : "Folgen",
-                        systemImage: isFollowing ? "checkmark" : "person.badge.plus",
-                        tint: isFollowing ? SportyTheme.confirmed : accent
-                    ) {
-                        appState.toggleFollow(authorId: profileId)
+                if let stats = data?.stats, !stats.own, !appState.isDemoMode {
+                    HStack(spacing: 10) {
+                        SportyPrimaryButton(
+                            title: isFollowing ? "Gefolgt" : "Folgen",
+                            systemImage: isFollowing ? "checkmark" : "person.badge.plus",
+                            tint: isFollowing ? SportyTheme.confirmed : accent,
+                            busy: updatingFollow
+                        ) {
+                            if stats.needsProfile {
+                                followName = appState.displayName
+                                showNamePrompt = true
+                            } else {
+                                Task { await changeFollow() }
+                            }
+                        }
+                        .accessibilityHint(isFollowing ? "Tippen, um zu entfolgen" : "Diesem Profil folgen")
+                        SportySecondaryButton(title: "Nachricht", systemImage: "paperplane.fill", tint: .primary) {
+                            openChat(profileId, displayName)
+                        }
                     }
-                    SportySecondaryButton(title: "Nachricht", systemImage: "paperplane.fill", tint: .primary) {
-                        openChat(profileId, displayName)
+                    .padding(.horizontal, SportySpacing.lg)
+                    .alert("Mit welchem Namen möchtest du folgen?", isPresented: $showNamePrompt) {
+                        TextField("Öffentlicher Anzeigename", text: $followName)
+                        Button("Abbrechen", role: .cancel) {}
+                        Button("Folgen") { Task { await changeFollow(name: followName) } }
+                            .disabled(followName.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
+                    }
+                    if let followError {
+                        Text(followError).foregroundStyle(SportyTheme.danger).padding(.horizontal)
                     }
                 }
-                .padding(.horizontal, SportySpacing.lg)
 
                 if let showcase = data?.profile.showcase, !showcase.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -580,6 +693,24 @@ struct PublicProfileView: View {
             Text("Alle Beiträge und Kommentare dieser Person werden sofort ausgeblendet.")
         }
         .task { await load() }
+    }
+
+    private func changeFollow(name: String? = nil) async {
+        guard !updatingFollow else { return }
+        updatingFollow = true
+        followError = nil
+        defer { updatingFollow = false }
+        do {
+            if let name {
+                let profile = try await api.saveCommunityProfile(name: name)
+                appState.displayName = profile.name
+            }
+            data = try await api.setFollowing(id: profileId, following: !isFollowing)
+            appState.communityRevision += 1
+            SportyHaptics.selection()
+        } catch {
+            followError = error.localizedDescription
+        }
     }
 
     private func load() async {
@@ -701,22 +832,23 @@ struct EditProfileSheet: View {
         error = nil
         defer { busy = false }
 
-        appState.displayName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let editedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        var savedViewer: CommunityViewer?
+        if !appState.isDemoMode && editedName.count >= 2 {
+            do {
+                savedViewer = try await api.saveCommunityProfile(name: editedName)
+            } catch {
+                self.error = error.localizedDescription
+                return
+            }
+        }
+        appState.displayName = savedViewer?.name ?? editedName
         appState.username = username.trimmingCharacters(in: .whitespacesAndNewlines)
         appState.city = city
         appState.bio = bio.trimmingCharacters(in: .whitespacesAndNewlines)
         appState.favoriteSports = Sport.allCases.filter { sports.contains($0) }
         appState.sportLevels = levels
 
-        var savedViewer: CommunityViewer? = nil
-        if !appState.isDemoMode && appState.displayName.count >= 2 {
-            do {
-                savedViewer = try await api.saveCommunityProfile(name: appState.displayName)
-            } catch {
-                self.error = error.localizedDescription
-                return
-            }
-        }
         SportyHaptics.notify(.success)
         onSaved(savedViewer)
         dismiss()
@@ -807,7 +939,8 @@ struct TrophyShowcaseView: View {
     @State private var selectedShape = "host-trophy"
     @State private var selectedFinish: TrophyMaterialFinish = .gold
     @State private var stageTitle = "Gastgeber-Pokal"
-    @State private var stageSubtitle = "360° drehen & zoomen · SceneKit PBR"
+    @State private var stageSubtitle = "Vorschau · Zum Drehen wischen"
+    @State private var fullStage = false
     @State private var catalogSport: Sport = .tennis
     @State private var selectedCompetitionId: String?
     @State private var selectedYear: Int = 2026
@@ -836,13 +969,13 @@ struct TrophyShowcaseView: View {
                         .frame(height: 270)
                         .clipShape(RoundedRectangle(cornerRadius: SportyRadius.xl, style: .continuous))
                         .overlay(alignment: .topTrailing) {
-                            Text("3D · PBR")
-                                .font(.caption2.weight(.bold))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
-                                .foregroundStyle(.white.opacity(0.85))
-                                .background(.black.opacity(0.45), in: .capsule)
-                                .padding(12)
+                            Button { fullStage = true } label: {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .foregroundStyle(.white).frame(width: 44, height: 44)
+                                    .background(.black.opacity(0.35), in: Circle())
+                            }
+                            .accessibilityLabel("Trophäe vergrößern")
+                            .padding(10)
                         }
                         .accessibilityLabel("\(stageTitle), interaktives 3D-Modell in \(selectedFinish.title)")
 
@@ -891,12 +1024,41 @@ struct TrophyShowcaseView: View {
                     historicalCatalogView
                 }
 
-                Color.clear.frame(height: 96)
             }
             .padding(.top, 8)
         }
         .background(SportyTheme.background)
         .navigationTitle("Trophäenvitrine")
+        .fullScreenCover(isPresented: $fullStage) {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                Trophy3DStageView(shape: selectedShape, finish: selectedFinish)
+                    .aspectRatio(1, contentMode: .fit)
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button { fullStage = false } label: {
+                            Image(systemName: "xmark").frame(width: 44, height: 44).sportyGlassCircle()
+                        }.accessibilityLabel("Schließen")
+                    }
+                    Spacer()
+                    Text(stageTitle).font(.headline)
+                    Text("Zum Drehen wischen · Mit zwei Fingern zoomen").font(.caption)
+                }
+                .foregroundStyle(.white)
+                .padding()
+            }
+        }
+        .onChange(of: section) { _, section in
+            if section == .historical, let competition = activeCompetition {
+                applyCompetitionToStage(competition)
+            } else if let item = milestones.first(where: { $0.unlocked }) ?? milestones.first {
+                selectedShape = item.shape
+                selectedFinish = item.finish
+                stageTitle = item.title
+                stageSubtitle = item.unlocked ? item.subtitle : item.unlockHint
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if let overview = try? await api.achievementsOverview() {
@@ -1094,6 +1256,8 @@ struct TrophyShowcaseView: View {
     }
 
     private func applyCompetitionToStage(_ comp: HistoricalCompetition) {
+        if !comp.editions.contains(where: { $0.year == selectedYear }),
+           let latest = comp.editions.map({ $0.year }).max() { selectedYear = latest }
         selectedShape = comp.shape
         selectedFinish = comp.defaultFinish
         stageTitle = "\(comp.original) (\(selectedYear))"
@@ -1119,11 +1283,15 @@ struct Trophy3DStageView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
+        guard uiView.scene?.rootNode.name != sceneID else { return }
         uiView.scene = buildScene(shape: shape, finish: finish, reduceMotion: reduceMotion)
     }
 
+    private var sceneID: String { "\(shape)-\(finish.rawValue)-\(reduceMotion)" }
+
     private func buildScene(shape: String, finish: TrophyMaterialFinish, reduceMotion: Bool) -> SCNScene {
         let scene = SCNScene()
+        scene.rootNode.name = sceneID
         scene.lightingEnvironment.contents = Self.studioEnvironmentImage()
         scene.lightingEnvironment.intensity = 1.45
 
@@ -1131,7 +1299,7 @@ struct Trophy3DStageView: UIViewRepresentable {
         let cameraNode = SCNNode()
         cameraNode.camera = SCNCamera()
         cameraNode.camera?.fieldOfView = 36
-        cameraNode.position = SCNVector3(0, 0.35, 4.6)
+        cameraNode.position = SCNVector3(0, 0, 5.1)
         scene.rootNode.addChildNode(cameraNode)
 
         // 3-Point Studio Lighting
@@ -1228,20 +1396,49 @@ struct Trophy3DStageView: UIViewRepresentable {
             collarNode.position = SCNVector3(0, -0.72, 0)
             root.addChildNode(collarNode)
 
-            let stem = SCNCylinder(radius: 0.15, height: 0.66)
-            stem.materials = [material]
-            let stemNode = SCNNode(geometry: stem)
-            stemNode.position = SCNVector3(0, -0.35, 0)
-            root.addChildNode(stemNode)
+            func mount(_ geometry: SCNGeometry, _ x: Float, _ y: Float, _ z: Float,
+                       _ finish: SCNMaterial, tilt: Float = 0) {
+                geometry.materials = [finish]
+                let node = SCNNode(geometry: geometry)
+                node.position = SCNVector3(x, y, z)
+                node.eulerAngles.z = tilt
+                root.addChildNode(node)
+            }
 
-            if shape == "larry-obrien" || shape == "world-cup" {
-                let globe = SCNSphere(radius: 0.62)
-                globe.segmentCount = 48
-                globe.materials = [material]
-                let globeNode = SCNNode(geometry: globe)
-                globeNode.position = SCNVector3(0, 0.52, 0)
-                root.addChildNode(globeNode)
+            if shape == "larry-obrien" {
+                // Tilted net under an offset, seamed basketball.
+                mount(SCNCone(topRadius: 0.38, bottomRadius: 0.22, height: 0.96), -0.07, -0.23, 0, material, tilt: 0.16)
+                mount(SCNTorus(ringRadius: 0.41, pipeRadius: 0.037), -0.15, 0.23, 0, material, tilt: 0.16)
+                mount(SCNSphere(radius: 0.51), 0.2, 0.7, 0, material)
+                for angle: Float in [0, .pi / 3, -.pi / 3] {
+                    let seam = SCNNode(geometry: SCNTorus(ringRadius: 0.51, pipeRadius: 0.009))
+                    seam.geometry?.materials = [darkBaseMat]
+                    seam.eulerAngles = SCNVector3(angle, 0, 0.35)
+                    seam.position = SCNVector3(0.2, 0.7, 0)
+                    root.addChildNode(seam)
+                }
+            } else if shape == "world-cup" {
+                let stone = pbrMaterial(for: .malachite)
+                plinth.materials = [material]
+                for y: Float in [-1.04, -0.88] {
+                    mount(SCNCylinder(radius: plinth.radius + 0.006, height: 0.065), 0, y, 0, stone)
+                }
+                mount(SCNCone(topRadius: 0.15, bottomRadius: 0.41, height: 0.48), 0, -0.43, 0, material)
+                for side: Float in [-1, 1] {
+                    mount(SCNCapsule(capRadius: 0.13, height: 0.95), side * 0.17, 0.01, 0, material, tilt: -side * 0.44)
+                    mount(SCNSphere(radius: 0.115), side * 0.28, 0.20, side * 0.17, material)
+                    mount(SCNCapsule(capRadius: 0.065, height: 0.64), side * 0.42, 0.43, 0, material, tilt: -side * 0.5)
+                }
+                mount(SCNSphere(radius: 0.47), 0, 0.7, 0, material)
             } else {
+                mount(SCNCylinder(radius: 0.15, height: 0.66), 0, -0.35, 0, material)
+                if shape == "wimbledon-men" {
+                    mount(SCNCone(topRadius: 0.14, bottomRadius: 0.7, height: 0.16), 0, 1.08, 0, material)
+                    mount(SCNSphere(radius: 0.12), 0, 1.23, 0, material)
+                    for angle: Float in [-0.48, 0, 0.48] {
+                        mount(SCNCone(topRadius: 0, bottomRadius: 0.038, height: 0.13), -angle * 0.09, 1.36, 0, material, tilt: angle)
+                    }
+                }
                 let bowl = SCNCone(topRadius: 0.72, bottomRadius: 0.26, height: 1.05)
                 bowl.radialSegmentCount = 56
                 bowl.materials = [material]
@@ -1260,7 +1457,8 @@ struct Trophy3DStageView: UIViewRepresentable {
                     handle.materials = [material]
                     let hNode = SCNNode(geometry: handle)
                     hNode.eulerAngles = SCNVector3(Float.pi / 2, 0, 0)
-                    hNode.position = SCNVector3(side * 0.66, 0.56, 0)
+                    if shape == "ucl" { hNode.scale = SCNVector3(0.86, 1.68, 1) }
+                    hNode.position = SCNVector3(side * 0.66, shape == "ucl" ? 0.77 : 0.56, 0)
                     root.addChildNode(hNode)
                 }
             }

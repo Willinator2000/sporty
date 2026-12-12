@@ -249,7 +249,13 @@ struct PublicProfileData: Decodable, Identifiable, Sendable {
     let showcase: [String]
 }
 
+struct ProfileStats: Decodable, Sendable {
+    let postCount, followerCount, followingCount: Int
+    let isFollowing, own, needsProfile: Bool
+}
+
 struct PublicProfileResponse: Decodable, Sendable {
+    var stats: ProfileStats? = nil
     let profile: PublicProfileData
     let posts: [Post]
 }
@@ -542,8 +548,13 @@ struct SportyAPI: Sendable {
     func dashboard() async throws -> RoundDashboard { try await get("me") }
     func details(_ id: String) async throws -> RoundDetails { try await get("rounds/\(id)") }
 
-    func feed(_ sport: Sport?) async throws -> FeedResponse {
-        let filter = sport.map { [URLQueryItem(name: "sport", value: $0.rawValue)] } ?? []
+    func rankings() async throws -> RankingsDocument {
+        try await get("rankings")
+    }
+
+    func feed(_ sport: Sport?, openRounds: Bool = false) async throws -> FeedResponse {
+        var filter = sport.map { [URLQueryItem(name: "sport", value: $0.rawValue)] } ?? []
+        if openRounds { filter.append(URLQueryItem(name: "rounds", value: "open")) }
         return try await get("community/feed", query: filter)
     }
 
@@ -626,6 +637,10 @@ struct SportyAPI: Sendable {
 
     func publicProfile(id: String) async throws -> PublicProfileResponse {
         try await get("community/profiles/\(id)")
+    }
+
+    func setFollowing(id: String, following: Bool) async throws -> PublicProfileResponse {
+        try await send("community/follows/\(id)", body: ["following": following])
     }
 
     func conversations() async throws -> ConversationsResponse {

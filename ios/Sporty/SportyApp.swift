@@ -31,6 +31,7 @@ struct SportyHome: View {
     private enum Sheet: Identifiable {
         case create(CreateRoundPrefill?)
         case invitation
+        case partners
         case safety
         case sportSwitcher
 
@@ -38,6 +39,7 @@ struct SportyHome: View {
             switch self {
             case .create(let prefill): "create-\(prefill?.venue ?? "blank")"
             case .invitation: "invitation"
+            case .partners: "partners"
             case .safety: "safety"
             case .sportSwitcher: "sportSwitcher"
             }
@@ -51,11 +53,14 @@ struct SportyHome: View {
     @State private var shortcut = ShortcutHandoff.shared
 
     @State private var tab: Tab = .feed
+    @State private var showComposer = false
     @State private var page: Page = .rounds
     @State private var feedPath = NavigationPath()
     @State private var roundPath: [String] = []
     @State private var sheet: Sheet?
     @State private var showOnboarding = false
+    @State private var invitations: [Post] = []
+    @State private var invitationError = false
     @State private var dashboard: RoundDashboard?
     @State private var error: String?
     @State private var loading = false
@@ -76,12 +81,13 @@ struct SportyHome: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        VStack(spacing: 0) {
             // Keep all 4 NavigationStacks alive so each tab preserves its own scroll & stack state!
             ZStack {
                 NavigationStack(path: $feedPath) {
                     SportFeedView(
                         api: api,
+                        showComposer: $showComposer,
                         selectedSport: selectedSportBinding,
                         openRound: openRound,
                         openSafetyInfo: { sheet = .safety },
@@ -167,6 +173,12 @@ struct SportyHome: View {
                 NavigationStack {
                     ProfileView(
                         api: api,
+                        isActive: tab == .profile,
+                        createPost: {
+                            feedPath = NavigationPath()
+                            tab = .feed
+                            showComposer = true
+                        },
                         openSettings: { sheet = .safety },
                         openRound: openRound
                     )
@@ -176,10 +188,14 @@ struct SportyHome: View {
                 .accessibilityHidden(tab != .profile)
             }
 
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+
             // Stable 5-Slot Floating Liquid Glass Bottom Bar (Feed | Runden | Sportwechsel | Entdecken | Profil)
             floatingTabBar
                 .padding(.horizontal, 14)
-                .padding(.bottom, 6)
+                .padding(.vertical, 6)
+                .background(SportyTheme.background)
         }
         .tint(activeTint)
         .sheet(item: $sheet) { item in
@@ -191,6 +207,14 @@ struct SportyHome: View {
                     initialSport: prefill?.sport ?? appState.activeSport ?? .tennis,
                     onCreate: openRound
                 )
+                .tint(activeTint)
+            case .partners:
+                CommunityPeopleSheet(api: api, sport: appState.activeSport) { person in
+                    sheet = nil
+                    feedPath = NavigationPath()
+                    feedPath.append(person)
+                    tab = .feed
+                }
                 .tint(activeTint)
             case .invitation:
                 OpenInvitationView(onOpen: openRound)
@@ -294,7 +318,7 @@ struct SportyHome: View {
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 48)
                 .padding(.vertical, 4)
-                .background(activeTint.opacity(0.14), in: Capsule())
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Sportwelt wechseln, aktuell \(appState.activeSport?.title ?? "Alle Sportarten")")
@@ -385,8 +409,10 @@ struct SportyHome: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .refreshable { await refresh() }
-            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 80) }
+            .refreshable { await refresh(); await loadInvitations() }
+            .task(id: "\(tab == .rounds)-\(roundPath.isEmpty)-\(appState.activeSport?.rawValue ?? "all")-\(appState.isDemoMode)") {
+                if tab == .rounds && roundPath.isEmpty { await loadInvitations() }
+            }
         }
         .background(SportyTheme.groupedBackground)
         .toolbar {
@@ -454,7 +480,31 @@ struct SportyHome: View {
                 }
             }
         }
+        if !appState.isDemoMode {
+            Section("Offene Runden") {
+                if invitationError {
+                    Button("Runden erneut laden") { Task { await loadInvitations() } }
+                } else if invitations.isEmpty {
+                    Text("Gerade sind keine Einladungen mit freien Plätzen im Feed.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                ForEach(invitations) { post in
+                    if let round = post.round, let spots = round.openSpots {
+                        NavigationLink(value: round.id) {
+                            RoundRow(title: round.title, sport: Sport(rawValue: post.sport),
+                                     venue: round.venue, date: round.startsAt,
+                                     status: "\(spots) \(spots == 1 ? "Platz" : "Plätze") frei · \(post.author)")
+                        }
+                    }
+                }
+            }
+        }
         Section("Schnellzugriff") {
+            if !appState.isDemoMode {
+                Button { sheet = .partners } label: {
+                    Label("Sportpartner finden", systemImage: "person.2")
+                }
+            }
             Button {
                 sheet = .invitation
             } label: {
@@ -557,6 +607,8 @@ struct SportyHome: View {
 
     #if targetEnvironment(simulator)
     private func applyDebugPreviewRoute(_ route: String) {
+        if route == "partners" { tab = .rounds; sheet = .partners; return }
+        if route == "compose" { tab = .feed; showComposer = true; return }
         if let url = URL(string: "sporty://\(route)") {
             handleAppDeepLink(url)
         }
@@ -568,6 +620,23 @@ struct SportyHome: View {
         tab = .rounds
         roundPath = [id]
         Task { await refresh() }
+    }
+
+    private func loadInvitations() async {
+        invitations = []
+        invitationError = false
+        guard !appState.isDemoMode else { return }
+        do {
+            let result = try await api.feed(appState.activeSport, openRounds: true)
+            try Task.checkCancellation()
+            invitations = result.posts.filter { post in
+                guard let round = post.round, SportySafetyStore.shared.isPostVisible(post) else { return false }
+                return round.upcoming == true && round.isHost == false && (round.openSpots ?? 0) > 0 &&
+                    (round.myStatus == nil || round.myStatus == "withdrawn")
+            }
+        } catch {
+            if !Task.isCancelled { invitationError = true }
+        }
     }
 
     private func refresh() async {
@@ -615,6 +684,72 @@ struct SportyHome: View {
     }
 }
 
+private struct CommunityPeopleSheet: View {
+    let api: SportyAPI
+    let sport: Sport?
+    let open: (PublicProfileRoute) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var authors: [Post]?
+    @State private var problem: String?
+
+    private var matches: [Post] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (authors ?? []).filter { q.isEmpty || $0.author.localizedStandardContains(q) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let problem {
+                    RetryCard(message: problem, tint: .primary, retry: load)
+                } else if authors == nil {
+                    ProgressView("Profile werden geladen …")
+                } else if matches.isEmpty {
+                    ContentUnavailableView("Keine passenden Profile", systemImage: "person.2",
+                                           description: Text("Hier erscheinen Personen aus den neuesten öffentlichen Beiträgen."))
+                } else {
+                    Section("Zuletzt im Feed · \(sport?.shortTitle ?? "Alle Sportarten")") {
+                        ForEach(matches) { post in
+                            Button { open(PublicProfileRoute(id: post.authorId, name: post.author)) } label: {
+                                HStack(spacing: 12) {
+                                    SportyAvatarView(name: post.author, tint: Sport(rawValue: post.sport)?.tintColor ?? .primary, size: 44)
+                                    VStack(alignment: .leading) {
+                                        Text(post.author).font(.headline)
+                                        Text(Sport.displayName(for: post.sport)).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .searchable(text: $query, prompt: "Name im Feed")
+            .navigationTitle("Sportpartner finden")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Fertig") { dismiss() } }
+            .task { await load() }
+        }
+    }
+
+    private func load() async {
+        problem = nil
+        do {
+            let recent = try await api.feed(sport)
+            var seen = Set<String>()
+            authors = recent.posts.filter {
+                !$0.own && !$0.authorId.isEmpty && SportySafetyStore.shared.isPostVisible($0) && seen.insert($0.authorId).inserted
+            }
+        } catch {
+            if !Task.isCancelled { problem = error.localizedDescription }
+        }
+    }
+}
+
 private struct FloatingNavBarGlassModifier: ViewModifier {
     let reduceTransparency: Bool
 
@@ -650,8 +785,8 @@ struct SportSwitcherSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section("Gemeinsamer Feed") {
+            ScrollView {
+                VStack(spacing: 12) {
                     Button {
                         SportyHaptics.selection()
                         selectedSport = nil
@@ -659,91 +794,52 @@ struct SportSwitcherSheet: View {
                     } label: {
                         HStack(spacing: 12) {
                             SportyBrandMarkView(size: 36, accent: SportyBrand.accent)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Alle Sportarten")
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                Text("Neutraler Feed über alle Sportwelten")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                            Text("Alle Sportarten").font(.headline)
                             Spacer()
-                            if selectedSport == nil {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(SportyBrand.accent)
-                            }
+                            if selectedSport == nil { Image(systemName: "checkmark.circle.fill") }
                         }
-                        .padding(.vertical, 3)
+                        .padding(14)
+                        .background(SportyTheme.surface, in: RoundedRectangle(cornerRadius: 18))
                     }
                     .buttonStyle(.plain)
-                }
-
-                Section("Individuelle Sportwelten") {
-                    ForEach(Sport.allCases) { sport in
-                        let sTint = sport.resolvedTint(selectedTeamId: appState.selectedTeams[sport.rawValue])
-                        let team = TeamTheme.find(id: appState.selectedTeams[sport.rawValue])
-                        let hasTeams = !TeamTheme.teams(for: sport).isEmpty
-
-                        HStack(spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 12)], spacing: 12) {
+                        ForEach(Sport.allCases) { sport in
+                            let tint = sport.resolvedTint(selectedTeamId: appState.selectedTeams[sport.rawValue])
+                            let active = selectedSport == sport
                             Button {
                                 SportyHaptics.selection()
                                 selectedSport = sport
                                 dismiss()
                             } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: sport.symbolName)
-                                        .font(.title3.weight(.semibold))
-                                        .foregroundStyle(sTint)
-                                        .frame(width: 40, height: 40)
-                                        .background(sTint.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 6) {
-                                            Text(sport.title)
-                                                .font(.headline)
-                                                .foregroundStyle(.primary)
-                                            if let team {
-                                                Text(team.shortName)
-                                                    .font(.caption2.weight(.bold))
-                                                    .foregroundStyle(sTint)
-                                                    .padding(.horizontal, 6)
-                                                    .padding(.vertical, 2)
-                                                    .background(sTint.opacity(0.16), in: .capsule)
-                                            }
-                                        }
-                                        Text(sport.worldProfile.tagline)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 12) {
+                                    HStack {
+                                        Image(systemName: sport.symbolName).font(.title2)
+                                        Spacer()
+                                        if active { Image(systemName: "checkmark.circle.fill") }
                                     }
-                                    Spacer()
-                                    if selectedSport == sport {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(sTint)
-                                    }
+                                    .foregroundStyle(tint)
+                                    Text(sport.shortTitle).font(.headline)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                 }
-                                .contentShape(Rectangle())
+                                .padding(14)
+                                .background(tint.opacity(active ? 0.18 : 0.08), in: RoundedRectangle(cornerRadius: 18))
+                                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(active ? tint : .clear, lineWidth: 2))
                             }
                             .buttonStyle(.plain)
-
-                            if hasTeams {
-                                Button {
-                                    teamPickerSport = sport
-                                } label: {
-                                    Image(systemName: "paintpalette")
-                                        .font(.subheadline)
-                                        .foregroundStyle(sTint)
-                                        .frame(width: 34, height: 34)
-                                        .background(sTint.opacity(0.12), in: Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Teamfarben für \(sport.title) wählen")
-                            }
+                            .accessibilityAddTraits(active ? .isSelected : [])
                         }
-                        .padding(.vertical, 3)
+                    }
+                    if let sport = selectedSport, !TeamTheme.teams(for: sport).isEmpty {
+                        Button { teamPickerSport = sport } label: {
+                            Label(appState.activeTeamTheme?.shortName ?? "Teamfarben wählen", systemImage: "paintpalette")
+                                .frame(minHeight: 44)
+                        }
                     }
                 }
+                .padding(.horizontal)
+                .padding(.bottom)
             }
-            .navigationTitle("Sportwelt wechseln")
+            .navigationTitle("Sportart wechseln")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

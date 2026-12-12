@@ -157,3 +157,26 @@ test('native iOS overhaul ships modular SwiftUI architecture, bundled shared dat
   assert.ok(roundsSwift.includes('struct ScheduleNextRoundSheet'), 'Rounds must support scheduling follow-up rounds')
   assert.ok(roundsSwift.includes('struct CalendarEventEditorSheet'), 'Rounds must support native EventKit calendar export')
 })
+
+test('Swift reads bundled rankings, keeps original ranks in search and accepts link-only sources', {
+  skip: process.platform !== 'darwin',
+}, async () => {
+  const { execFileSync } = await import('node:child_process')
+  const swift = read('ios/Sporty/SportySharedData.swift').split('// MARK: - Tournaments')[0]
+  const catalog = JSON.parse(read('shared/rankings.json'))
+  const rows = Object.values(catalog.sports).flat().reduce((n, b) => n + (b.rows?.length ?? 0), 0)
+  execFileSync('swift', ['-'], { cwd: root, input: swift + `
+    let data = try Data(contentsOf: URL(fileURLWithPath: "shared/rankings.json"))
+    let doc = try JSONDecoder().decode(RankingsDocument.self, from: data)
+    let boards = doc.sports.values.flatMap { $0 }
+    precondition(boards.reduce(0) { $0 + $1.entries.count } == ${rows})
+    for board in boards {
+        for (index, row) in board.entries.enumerated() {
+            precondition(board.ranks(matching: row.name).contains(index))
+        }
+    }
+    let link = #"{"id":"test","label":"Test","category":"Test","organisation":"Org","source":"Org","href":"https://example.org"}"#
+    let board = try JSONDecoder().decode(RankingBoard.self, from: Data(link.utf8))
+    precondition(board.entries.isEmpty && board.url != nil)
+  ` })
+})

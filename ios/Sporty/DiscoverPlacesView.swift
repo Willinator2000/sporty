@@ -87,6 +87,16 @@ struct DiscoverPlacesView: View {
     @State private var placesMode: PlacesMode = .list
     @State private var accessFilter: VenueAccess?
     @State private var query = ""
+    @State private var rankings = SportySharedCatalog.rankings
+    @State private var usingBundledRankings = false
+    @State private var immersiveMap = false
+    @State private var mapRegion = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 52.52, longitude: 13.405),
+        span: MKCoordinateSpan(latitudeDelta: 0.14, longitudeDelta: 0.18)
+    )
+    @State private var plannedVenue: SportVenue?
+    @State private var plannedSport: Sport?
+    @State private var expandedSelection: SportVenue?
     @State private var selectedCity = "Berlin"
     @State private var liveVenues: [SportVenue]?
     @State private var totalVenuesCount: Int?
@@ -173,7 +183,11 @@ struct DiscoverPlacesView: View {
         }
         .background(SportyTheme.background)
         .navigationTitle("Entdecken")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: section) { query = "" }
+        .task(id: section) {
+            if section == .rankings { await refreshRankings() }
+        }
         .task(id: "\(selectedCity)-\(selectedSport?.rawValue ?? "all")-\(accessFilter?.rawValue ?? "all")") {
             await loadLiveVenues()
         }
@@ -188,12 +202,15 @@ struct DiscoverPlacesView: View {
                     onPlanRound(v, sp)
                 }
             )
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
         #if targetEnvironment(simulator)
         .onAppear {
-            if UserDefaults.standard.string(forKey: "sporty.debug.discoverMode") == "map" {
+            if UserDefaults.standard.string(forKey: "sporty.debug.discoverMode") == "fullmap" {
+                placesMode = .map
+                immersiveMap = true
+            } else if UserDefaults.standard.string(forKey: "sporty.debug.discoverMode") == "map" {
                 section = .places
                 placesMode = .map
             } else if UserDefaults.standard.string(forKey: "sporty.debug.discoverMode") == "tournaments" {
@@ -279,7 +296,7 @@ struct DiscoverPlacesView: View {
 
             if placesMode == .map {
                 SportyVenueMapView(
-                    venues: activeVenues,
+                    venues: activeVenues, region: $mapRegion,
                     selectedSport: selectedSport,
                     userLocation: locationManager.location,
                     accent: accent,
@@ -288,7 +305,41 @@ struct DiscoverPlacesView: View {
                         selectedMapVenue = venue
                     }
                 )
-                .padding(.bottom, 74)
+                .overlay(alignment: .bottomTrailing) {
+                    Button { immersiveMap = true } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .frame(width: 48, height: 48).sportyGlassCircle()
+                    }
+                    .accessibilityLabel("Karte vergrößern")
+                    .padding()
+                }
+                .fullScreenCover(isPresented: $immersiveMap, onDismiss: {
+                    if let plannedVenue, let plannedSport { onPlanRound(plannedVenue, plannedSport) }
+                    plannedVenue = nil
+                    plannedSport = nil
+                }) {
+                    SportyVenueMapView(venues: activeVenues, region: $mapRegion, expanded: true, selectedSport: selectedSport,
+                                       userLocation: locationManager.location, accent: accent,
+                                       onSelectVenue: { expandedSelection = $0 })
+                        .overlay(alignment: .topLeading) {
+                            Button { immersiveMap = false } label: {
+                                Image(systemName: "xmark").frame(width: 44, height: 44).sportyGlassCircle()
+                            }
+                            .accessibilityLabel("Zurück zu Entdecken")
+                            .padding()
+                        }
+                        .sheet(item: $expandedSelection) { venue in
+                            VenueDetailSheet(venue: venue, preferredSport: selectedSport,
+                                             userLocation: locationManager.location, accent: accent) { v, sp in
+                                expandedSelection = nil
+                                plannedVenue = v
+                                plannedSport = sp
+                                immersiveMap = false
+                            }
+                            .presentationDetents([.medium, .large])
+                            .presentationDragIndicator(.visible)
+                        }
+                }
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
@@ -325,18 +376,29 @@ struct DiscoverPlacesView: View {
                             .padding(.top, 32)
                         } else {
                             ForEach(activeVenues.prefix(80)) { venue in
-                                VenueCard(
-                                    venue: venue,
-                                    preferredSport: selectedSport,
-                                    userLocation: locationManager.location,
-                                    accent: accent,
-                                    onPlanRound: onPlanRound
-                                )
+                                Button { selectedMapVenue = venue } label: {
+                                    HStack(spacing: 12) {
+                                        let sport = selectedSport ?? venue.sports.first
+                                        Image(systemName: sport?.symbolName ?? "mappin")
+                                            .font(.title3).foregroundStyle(sport?.tintColor ?? accent)
+                                            .frame(width: 42, height: 42)
+                                            .background((sport?.tintColor ?? accent).opacity(0.1), in: Circle())
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(venue.name).font(.headline).multilineTextAlignment(.leading)
+                                            Text(venue.address).font(.subheadline).foregroundStyle(.secondary)
+                                                .multilineTextAlignment(.leading)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    .padding(.vertical, 8)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                                 .padding(.horizontal, SportySpacing.lg)
                             }
                         }
 
-                        Color.clear.frame(height: 96)
                     }
                     .padding(.top, 4)
                 }
@@ -425,7 +487,6 @@ struct DiscoverPlacesView: View {
                         .padding(.horizontal, SportySpacing.lg)
                     }
                 }
-                Color.clear.frame(height: 96)
             }
             .padding(.top, 6)
         }
@@ -433,15 +494,37 @@ struct DiscoverPlacesView: View {
 
     // MARK: - 3. Official Rankings (shared/rankings.json)
 
+    private func refreshRankings() async {
+        do {
+            let document = try await api.rankings()
+            guard document.schemaVersion == 1, !document.sports.isEmpty else {
+                usingBundledRankings = true
+                return
+            }
+            rankings = document.sports
+            usingBundledRankings = false
+        } catch {
+            if !Task.isCancelled { usingBundledRankings = true }
+        }
+    }
+
     private var rankingsView: some View {
         let targetSports: [Sport] = selectedSport.map { [$0] } ?? Sport.allCases
         let boards: [(Sport, RankingBoard)] = targetSports.flatMap { sp in
-            (SportySharedCatalog.rankings[sp.rawValue] ?? []).map { (sp, $0) }
+            (rankings[sp.rawValue] ?? []).filter {
+                query.isEmpty || !$0.ranks(matching: query).isEmpty ||
+                    ($0.entries.isEmpty && $0.label.localizedStandardContains(query))
+            }.map { (sp, $0) }
         }
 
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                Text("Offizielle Verbands- & Liga-Bestenlisten · Datenstand je Quelle")
+                if boards.isEmpty {
+                    ContentUnavailableView(query.isEmpty ? "Keine Rangliste verfügbar" : "Keine Treffer",
+                                           systemImage: "list.number",
+                                           description: Text(query.isEmpty ? "Ziehe nach unten, um neu zu laden." : "Suche nach einem Namen, Verein oder Wettbewerb."))
+                }
+                Text(usingBundledRankings ? "Offline-Stand aus der App" : "Verbände und Ligen")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, SportySpacing.lg)
@@ -465,11 +548,16 @@ struct DiscoverPlacesView: View {
                             }
                         }
 
-                        ForEach(Array(board.rows.prefix(8).enumerated()), id: \.element.id) { idx, row in
+                        let ranks = board.ranks(matching: query)
+                        if board.entries.isEmpty, let url = board.url {
+                            Link("Rangliste beim Verband ansehen", destination: url)
+                        }
+                        ForEach(ranks, id: \.self) { idx in
+                            let row = board.entries[idx]
                             HStack(spacing: 10) {
                                 Text("\(idx + 1)")
                                     .font(.caption.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(idx < 3 ? sp.tintColor : .secondary)
+                                    .foregroundStyle(idx < 3 ? .primary : .secondary)
                                     .frame(width: 22, alignment: .trailing)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(row.name)
@@ -482,17 +570,17 @@ struct DiscoverPlacesView: View {
                                 }
                                 Spacer()
                                 if let pts = row.points {
-                                    Text("\(Int(pts))")
+                                    Text(pts, format: .number.precision(.fractionLength(0...2)))
                                         .font(.subheadline.weight(.semibold).monospacedDigit())
                                         .foregroundStyle(.primary)
                                 }
                             }
-                            if idx < min(board.rows.count, 8) - 1 {
+                            if idx != ranks.last {
                                 Divider().overlay(SportyTheme.hairline)
                             }
                         }
 
-                        Text("Quelle: \(board.source)")
+                        Text(board.sourceLabel)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -501,10 +589,10 @@ struct DiscoverPlacesView: View {
                     .padding(.horizontal, SportySpacing.lg)
                 }
 
-                Color.clear.frame(height: 96)
             }
             .padding(.top, 6)
         }
+        .refreshable { await refreshRankings() }
     }
 
     // MARK: - 4. Equipment, Coaches & Secondhand Market
@@ -595,7 +683,6 @@ struct DiscoverPlacesView: View {
                     }
                 }
 
-                Color.clear.frame(height: 96)
             }
             .padding(.top, 8)
         }
@@ -637,7 +724,6 @@ struct DiscoverPlacesView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 76) }
     }
 
     private func loadLiveVenues() async {
@@ -792,6 +878,8 @@ private struct VenueClusterAnnotation: Identifiable {
 
 private struct SportyVenueMapView: View {
     let venues: [SportVenue]
+    @Binding var region: MKCoordinateRegion
+    var expanded = false
     let selectedSport: Sport?
     let userLocation: CLLocation?
     let accent: Color
@@ -809,7 +897,10 @@ private struct SportyVenueMapView: View {
         // Zoom-based pan-invariant grid clustering: disaggregates cleanly when zoomed in (span < 0.025)
         let cellDegrees: Double? = currentSpanLat < 0.025 ? nil : currentSpanLat < 0.06 ? 0.009 : currentSpanLat < 0.14 ? 0.018 : 0.032
         guard let step = cellDegrees else {
-            return venues.prefix(160).map {
+            return venues.filter {
+                abs($0.latitude - region.center.latitude) <= region.span.latitudeDelta &&
+                abs($0.longitude - region.center.longitude) <= region.span.longitudeDelta
+            }.map {
                 VenueClusterAnnotation(id: $0.id, coordinate: $0.coordinate, venues: [$0])
             }
         }
@@ -878,10 +969,12 @@ private struct SportyVenueMapView: View {
             }
             .mapStyle(.standard(elevation: .realistic))
             .onMapCameraChange(frequency: .onEnd) { context in
+                region = context.region
                 currentSpanLat = context.region.span.latitudeDelta
             }
-            .clipShape(RoundedRectangle(cornerRadius: SportyRadius.xl, style: .continuous))
-            .padding(.horizontal, SportySpacing.lg)
+            .onAppear { position = .region(region) }
+            .clipShape(RoundedRectangle(cornerRadius: expanded ? 0 : SportyRadius.xl, style: .continuous))
+            .padding(.horizontal, expanded ? 0 : SportySpacing.lg)
 
             // Floating Map Counter Pill
             Text("\(venues.count) Orte")
