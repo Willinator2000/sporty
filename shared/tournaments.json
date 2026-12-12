@@ -2,20 +2,20 @@
   "schemaVersion": 1,
   "tournaments": [
     {
-      "endDate": "2026-12-12",
+      "endDate": "2026-12-14",
       "feedId": "espn-atp-scoreboard",
       "fetchMode": "live",
       "href": "https://www.espn.com/tennis/scoreboard/tournament/_/eventId/865-2026/competitionType/1",
       "id": "atp-tour-current",
       "location": "Centre Court, Reggio Calabria, Italy",
       "source": "ESPN ATP Scoreboard",
-      "sourceUpdatedAt": "2026-12-11T01:06:12.134Z",
+      "sourceUpdatedAt": "2026-12-12T20:47:28.081Z",
       "sport": "tennis",
       "startDate": "2026-12-09",
       "status": "live",
       "subtitle": "ATP Tour · 2026 · Final",
       "title": "Next Gen ATP Finals",
-      "updatedAt": "2026-12-11T01:06:12.134Z"
+      "updatedAt": "2026-12-12T20:47:28.081Z"
     },
     {
       "endDate": "2027-06-20",
@@ -155,13 +155,13 @@
       "id": "dfb-pokal",
       "location": "Deutschlandweit",
       "source": "OpenLigaDB",
-      "sourceUpdatedAt": "2026-12-11T01:06:12.134Z",
+      "sourceUpdatedAt": "2026-12-12T20:47:28.081Z",
       "sport": "fussball",
       "startDate": "2026-12-01",
       "status": "completed",
-      "subtitle": "Achtelfinale · u. a. Kiel – Köln",
+      "subtitle": "Achtelfinale · u. a. Stuttgart – Dresden",
       "title": "DFB-Pokal · Achtelfinale",
-      "updatedAt": "2026-12-11T01:06:12.134Z"
+      "updatedAt": "2026-12-12T20:47:28.081Z"
     },
     {
       "endDate": "2026-12-09",
@@ -258,7 +258,7 @@
       "source": "NBA",
       "sport": "basketball",
       "startDate": "2026-12-12",
-      "status": "upcoming",
+      "status": "live",
       "subtitle": "Emirates NBA Cup · Finalrunde",
       "title": "NBA Cup · Halbfinale & Finale",
       "updatedAt": "2026-12-08T12:00:00.000Z"
