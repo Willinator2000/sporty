@@ -115,6 +115,7 @@ struct Appointment: Decodable, Identifiable, Sendable {
 
 struct RoundDetails: Decodable, Sendable {
     struct Group: Decodable, Sendable {
+        let id: String?
         let title: String
         let hostName: String
         let sport: Sport
@@ -125,6 +126,8 @@ struct RoundDetails: Decodable, Sendable {
     let isHost: Bool
     let myRequest: Participation?
     let requests: [Participation]
+    let nextRound: Appointment?
+    let feedPostId: String?
 }
 
 struct RoundDashboard: Decodable, Sendable {
@@ -170,6 +173,11 @@ struct Post: Decodable, Identifiable, Sendable {
         let title: String
         let venue: String
         let startsAt: Date
+        let state: String?
+        let upcoming: Bool?
+        let openSpots: Int?
+        let isHost: Bool?
+        let myStatus: String?
     }
 
     let id: String
@@ -231,6 +239,141 @@ struct BlockedProfile: Codable, Identifiable, Equatable, Hashable, Sendable {
 
 struct BlocksResponse: Decodable, Sendable {
     let blocked: [BlockedProfile]
+}
+
+// MARK: - Public Profile, Messages, Live Venues, Accounts & Achievements Models
+
+struct PublicProfileData: Decodable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let showcase: [String]
+}
+
+struct PublicProfileResponse: Decodable, Sendable {
+    let profile: PublicProfileData
+    let posts: [Post]
+}
+
+struct ConversationSummary: Decodable, Identifiable, Sendable {
+    let id: String // peer id
+    let name: String
+    let text: String
+    let createdAt: Date
+    let own: Bool
+}
+
+struct ConversationsResponse: Decodable, Sendable {
+    let viewer: CommunityViewer?
+    let conversations: [ConversationSummary]
+}
+
+struct DirectMessage: Decodable, Identifiable, Sendable {
+    let id: String
+    let text: String
+    let createdAt: Date
+    let own: Bool
+}
+
+struct MessageThreadResponse: Decodable, Sendable {
+    let viewer: CommunityViewer?
+    let peer: CommunityViewer
+    let messages: [DirectMessage]
+}
+
+struct SendMessageResponse: Decodable, Sendable {
+    let message: DirectMessage
+}
+
+struct CreatePostResponse: Decodable, Sendable {
+    let post: Post
+}
+
+struct AccountStatusResponse: Decodable, Sendable {
+    struct AccountInfo: Decodable, Sendable {
+        let id: String?
+        let provider: String
+    }
+    struct Providers: Decodable, Sendable {
+        let google: Bool
+        let apple: Bool
+    }
+    let account: AccountInfo?
+    let providers: Providers
+}
+
+struct AchievementsOverviewResponse: Decodable, Sendable {
+    struct Claim: Decodable, Identifiable, Sendable {
+        let id: String
+        let badgeId: String
+        let source: String
+        let status: String
+        let createdAt: Date
+    }
+    let claims: [Claim]
+    let reviewer: Bool
+    let showcase: [String]?
+}
+
+struct LiveVenueRecord: Decodable, Identifiable, Sendable {
+    struct Booking: Decodable, Sendable {
+        let href: String
+        let label: String
+    }
+    let id: String
+    let name: String
+    let sports: [String]
+    let city: String
+    let district: String
+    let address: String
+    let position: [Double]
+    let access: String
+    let courtCount: Int?
+    let description: String?
+    let tags: [String]?
+    let source: String?
+    let booking: Booking?
+    let verified: Bool?
+
+    func toSportVenue() -> SportVenue? {
+        guard position.count == 2 else { return nil }
+        let parsedSports = sports.compactMap(Sport.init(rawValue:))
+        guard !parsedSports.isEmpty else { return nil }
+        let parsedAccess = VenueAccess(rawValue: access) ?? .club
+        return SportVenue(
+            id: id,
+            name: name,
+            sports: parsedSports,
+            city: city,
+            district: district,
+            address: address,
+            access: parsedAccess,
+            description: description ?? "",
+            bookingURL: booking.flatMap { URL(string: $0.href) },
+            bookingLabel: booking?.label,
+            latitude: position[0],
+            longitude: position[1],
+            courtCount: courtCount ?? 1,
+            tags: tags ?? [],
+            verified: verified ?? false
+        )
+    }
+}
+
+struct VenuesAPIResponse: Decodable, Sendable {
+    let venues: [LiveVenueRecord]
+    let total: Int
+    let returned: Int
+    let hasMore: Bool?
+}
+
+struct NextRoundPayload: Encodable, Sendable {
+    let startsAt: Date
+    let durationMinutes: Int
+    let venue: String
+    let address: String
+    let level: String
+    let capacity: Int
+    let costCents: Int
 }
 
 struct FeedResponse: Decodable, Sendable {
@@ -384,6 +527,14 @@ struct SportyAPI: Sendable {
     private struct CommentBody: Encodable { let text: String }
     private struct ReportBody: Encodable { let reason: ReportReason }
     private struct BlockBody: Encodable { let profileId: String; let blocked: Bool }
+    private struct CreatePostBody: Encodable {
+        let sport: String
+        let kind: String
+        let text: String
+        let image: String?
+    }
+    private struct SendMessageBody: Encodable { let recipientId: String; let text: String }
+    private struct ShowcaseBody: Encodable { let badges: [String] }
     private struct OkResponse: Decodable { let ok: Bool }
 
     enum Action: String, Encodable { case accept, decline, withdraw }
@@ -458,6 +609,81 @@ struct SportyAPI: Sendable {
         return response.blocked
     }
 
+    func createPost(sport: String, kind: String, text: String, jpegDataURL: String? = nil) async throws -> Post {
+        let response: CreatePostResponse = try await send(
+            "community/posts",
+            body: CreatePostBody(sport: sport, kind: kind, text: text, image: jpegDataURL)
+        )
+        return response.post
+    }
+
+    func deletePost(postId: String) async throws {
+        var request = URLRequest(url: endpoint("community/posts/\(postId)"))
+        request.httpMethod = "DELETE"
+        request.setValue(baseURL.absoluteString, forHTTPHeaderField: "Origin")
+        let _: OkResponse = try await perform(request)
+    }
+
+    func publicProfile(id: String) async throws -> PublicProfileResponse {
+        try await get("community/profiles/\(id)")
+    }
+
+    func conversations() async throws -> ConversationsResponse {
+        try await get("community/messages")
+    }
+
+    func messages(with peerId: String) async throws -> MessageThreadResponse {
+        try await get("community/messages", query: [URLQueryItem(name: "with", value: peerId)])
+    }
+
+    func sendMessage(to peerId: String, text: String) async throws -> DirectMessage {
+        let response: SendMessageResponse = try await send(
+            "community/messages",
+            body: SendMessageBody(recipientId: peerId, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        )
+        return response.message
+    }
+
+    func scheduleNextRound(groupId: String, payload: NextRoundPayload) async throws -> String {
+        let result: Created = try await send("groups/\(groupId)/rounds", body: payload)
+        return result.roundId
+    }
+
+    func venues(
+        city: String = "Berlin",
+        sport: Sport? = nil,
+        access: VenueAccess? = nil,
+        query: String = "",
+        limit: Int = 300
+    ) async throws -> (venues: [SportVenue], total: Int) {
+        var items = [
+            URLQueryItem(name: "city", value: city),
+            URLQueryItem(name: "limit", value: String(limit)),
+        ]
+        if let sport { items.append(URLQueryItem(name: "sport", value: sport.rawValue)) }
+        if let access { items.append(URLQueryItem(name: "access", value: access.rawValue)) }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { items.append(URLQueryItem(name: "q", value: trimmed)) }
+        let response: VenuesAPIResponse = try await get("venues", query: items)
+        return (response.venues.compactMap { $0.toSportVenue() }, response.total)
+    }
+
+    func accountStatus() async throws -> AccountStatusResponse {
+        try await get("account")
+    }
+
+    func signOutAccount() async throws {
+        let _: Empty = try await send("account/sign-out", body: Empty())
+    }
+
+    func achievementsOverview() async throws -> AchievementsOverviewResponse {
+        try await get("achievements")
+    }
+
+    func saveShowcase(badges: [String]) async throws {
+        let _: Empty = try await send("achievements/showcase", method: "PUT", body: ShowcaseBody(badges: badges))
+    }
+
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
         try await perform(URLRequest(url: endpoint(path, query: query)))
     }
@@ -480,6 +706,9 @@ struct SportyAPI: Sendable {
     }
 
     private func perform<T: Decodable>(_ input: URLRequest) async throws -> T {
+        if UserDefaults.standard.bool(forKey: "sporty.review.demoMode"), input.httpMethod != "GET" {
+            throw SportyError.server("Im Demo-Modus sind Änderungen am Server deaktiviert.")
+        }
         var request = input
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 20

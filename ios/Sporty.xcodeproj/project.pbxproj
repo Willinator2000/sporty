@@ -15,6 +15,15 @@
 		A000000000000000000000CD /* SportVenues.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000069 /* SportVenues.swift */; };
 		A000000000000000000000CE /* DiscoverPlacesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000006A /* DiscoverPlacesView.swift */; };
 		A000000000000000000000D2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000006E /* Assets.xcassets */; };
+		A000000000000000000000D4 /* SportyDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000070 /* SportyDesignSystem.swift */; };
+		A000000000000000000000D5 /* SportyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000071 /* SportyState.swift */; };
+		A000000000000000000000D6 /* SportySharedData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000072 /* SportySharedData.swift */; };
+		A000000000000000000000D7 /* ProfileAndTrophiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000073 /* ProfileAndTrophiesView.swift */; };
+		A000000000000000000000D8 /* MessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000074 /* MessagesView.swift */; };
+		A000000000000000000000D9 /* rankings.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000075 /* rankings.json */; };
+		A000000000000000000000DA /* tournaments.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000076 /* tournaments.json */; };
+		A000000000000000000000DB /* trophies.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000077 /* trophies.json */; };
+		A000000000000000000000DC /* sport-groups.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000078 /* sport-groups.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,6 +38,15 @@
 		A0000000000000000000006A /* DiscoverPlacesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverPlacesView.swift; sourceTree = "<group>"; };
 		A0000000000000000000006B /* Sporty.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Sporty.entitlements; sourceTree = "<group>"; };
 		A0000000000000000000006E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A00000000000000000000070 /* SportyDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportyDesignSystem.swift; sourceTree = "<group>"; };
+		A00000000000000000000071 /* SportyState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportyState.swift; sourceTree = "<group>"; };
+		A00000000000000000000072 /* SportySharedData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportySharedData.swift; sourceTree = "<group>"; };
+		A00000000000000000000073 /* ProfileAndTrophiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileAndTrophiesView.swift; sourceTree = "<group>"; };
+		A00000000000000000000074 /* MessagesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesView.swift; sourceTree = "<group>"; };
+		A00000000000000000000075 /* rankings.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = rankings.json; path = ../../shared/rankings.json; sourceTree = "<group>"; };
+		A00000000000000000000076 /* tournaments.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = tournaments.json; path = ../../shared/tournaments.json; sourceTree = "<group>"; };
+		A00000000000000000000077 /* trophies.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = trophies.json; path = ../../shared/trophies.json; sourceTree = "<group>"; };
+		A00000000000000000000078 /* sport-groups.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = sport-groups.json; path = ../../shared/sport-groups.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,6 +86,15 @@
 				A00000000000000000000068 /* SportyIntents.swift */,
 				A00000000000000000000069 /* SportVenues.swift */,
 				A0000000000000000000006A /* DiscoverPlacesView.swift */,
+				A00000000000000000000070 /* SportyDesignSystem.swift */,
+				A00000000000000000000071 /* SportyState.swift */,
+				A00000000000000000000072 /* SportySharedData.swift */,
+				A00000000000000000000073 /* ProfileAndTrophiesView.swift */,
+				A00000000000000000000074 /* MessagesView.swift */,
+				A00000000000000000000075 /* rankings.json */,
+				A00000000000000000000076 /* tournaments.json */,
+				A00000000000000000000077 /* trophies.json */,
+				A00000000000000000000078 /* sport-groups.json */,
 				A0000000000000000000006B /* Sporty.entitlements */,
 				A0000000000000000000006E /* Assets.xcassets */,
 				A0000000000000000000000A /* Info.plist */,
@@ -134,6 +161,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				A000000000000000000000D2 /* Assets.xcassets in Resources */,
+				A000000000000000000000D9 /* rankings.json in Resources */,
+				A000000000000000000000DA /* tournaments.json in Resources */,
+				A000000000000000000000DB /* trophies.json in Resources */,
+				A000000000000000000000DC /* sport-groups.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -151,6 +182,11 @@
 				A000000000000000000000CC /* SportyIntents.swift in Sources */,
 				A000000000000000000000CD /* SportVenues.swift in Sources */,
 				A000000000000000000000CE /* DiscoverPlacesView.swift in Sources */,
+				A000000000000000000000D4 /* SportyDesignSystem.swift in Sources */,
+				A000000000000000000000D5 /* SportyState.swift in Sources */,
+				A000000000000000000000D6 /* SportySharedData.swift in Sources */,
+				A000000000000000000000D7 /* ProfileAndTrophiesView.swift in Sources */,
+				A000000000000000000000D8 /* MessagesView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

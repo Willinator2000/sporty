@@ -1,63 +1,29 @@
 import SwiftUI
 
-extension Sport {
-    var tintColor: Color {
-        let (r, g, b) = accentRGB
-        return Color(red: r, green: g, blue: b)
-    }
-}
-
-enum SportyBrand {
-    static let accent = Color(red: 0.87, green: 0.39, blue: 0.25)
-}
-
-/// Applies native iOS 26 Liquid Glass on custom floating filter capsules with an iOS 18 Material fallback.
-struct SportyGlassPillModifier: ViewModifier {
-    let selected: Bool
-    let tint: Color
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            if selected {
-                content
-                    .foregroundStyle(.white)
-                    .background(tint, in: .capsule)
-            } else {
-                content
-                    .foregroundStyle(.primary)
-                    .glassEffect(.regular.interactive(), in: .capsule)
-            }
-        } else {
-            if selected {
-                content
-                    .foregroundStyle(.white)
-                    .background(tint, in: .capsule)
-            } else {
-                content
-                    .foregroundStyle(.primary)
-                    .background(.regularMaterial, in: .capsule)
-            }
-        }
-    }
-}
-
-extension View {
-    func sportyGlassPill(selected: Bool, tint: Color = SportyBrand.accent) -> some View {
-        modifier(SportyGlassPillModifier(selected: selected, tint: tint))
-    }
-}
-
 @main
 struct SportyApp: App {
+    @State private var appState = SportyAppState.shared
+
     var body: some Scene {
         WindowGroup {
             SportyHome(api: SportyAPI())
+                .preferredColorScheme(appState.appearance.colorScheme)
         }
     }
 }
 
+struct PublicProfileRoute: Hashable {
+    let id: String
+    let name: String
+}
+
+struct DirectChatRoute: Hashable {
+    let peerId: String
+    let peerName: String
+}
+
 struct SportyHome: View {
-    private enum Tab: Hashable { case feed, rounds, discover }
+    private enum Tab: Hashable { case feed, rounds, discover, profile }
     private enum Page: String, CaseIterable {
         case rounds = "Übersicht"
         case activity = "Aktivität"
@@ -66,24 +32,30 @@ struct SportyHome: View {
         case create(CreateRoundPrefill?)
         case invitation
         case safety
+        case sportSwitcher
 
         var id: String {
             switch self {
             case .create(let prefill): "create-\(prefill?.venue ?? "blank")"
             case .invitation: "invitation"
             case .safety: "safety"
+            case .sportSwitcher: "sportSwitcher"
             }
         }
     }
 
     let api: SportyAPI
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var appState = SportyAppState.shared
     @State private var shortcut = ShortcutHandoff.shared
-    @State private var tab = Tab.rounds
-    @State private var page = Page.rounds
-    @State private var selectedSport: Sport?
+
+    @State private var tab: Tab = .feed
+    @State private var page: Page = .rounds
+    @State private var feedPath = NavigationPath()
     @State private var roundPath: [String] = []
     @State private var sheet: Sheet?
+    @State private var showOnboarding = false
     @State private var dashboard: RoundDashboard?
     @State private var error: String?
     @State private var loading = false
@@ -93,51 +65,121 @@ struct SportyHome: View {
     }
 
     private var activeTint: Color {
-        selectedSport?.tintColor ?? SportyBrand.accent
+        appState.effectiveAccent
+    }
+
+    private var selectedSportBinding: Binding<Sport?> {
+        Binding(
+            get: { appState.activeSport },
+            set: { appState.activeSport = $0 }
+        )
     }
 
     var body: some View {
-        TabView(selection: $tab) {
-            NavigationStack {
-                SportFeedView(
-                    api: api,
-                    selectedSport: $selectedSport,
-                    openRound: openRound,
-                    openSafetyInfo: { sheet = .safety }
-                )
-            }
-            .tabItem { Label("Feed", systemImage: "rectangle.stack") }
-            .tag(Tab.feed)
-
-            NavigationStack(path: $roundPath) {
-                rounds
-                    .navigationTitle("Runden")
-                    .navigationDestination(for: String.self) { id in
-                        RoundDetailView(id: id, api: api, onChange: { await refresh() })
-                    }
-            }
-            .tabItem { Label("Runden", systemImage: "calendar") }
-            .badge(pendingCount)
-            .tag(Tab.rounds)
-
-            NavigationStack {
-                DiscoverPlacesView(
-                    selectedSport: $selectedSport,
-                    onPlanRound: { venue, sport in
-                        sheet = .create(
-                            CreateRoundPrefill(
-                                sport: sport,
-                                venue: venue.name,
-                                address: venue.address,
-                                bookingURL: venue.bookingURL,
-                                bookingLabel: venue.bookingLabel
+        ZStack(alignment: .bottom) {
+            // Keep all 4 NavigationStacks alive so each tab preserves its own scroll & stack state!
+            ZStack {
+                NavigationStack(path: $feedPath) {
+                    SportFeedView(
+                        api: api,
+                        selectedSport: selectedSportBinding,
+                        openRound: openRound,
+                        openSafetyInfo: { sheet = .safety },
+                        openSportSwitcher: { sheet = .sportSwitcher },
+                        openMessages: { feedPath.append("messages-inbox") },
+                        openPublicProfile: { id, name in
+                            feedPath.append(PublicProfileRoute(id: id, name: name))
+                        }
+                    )
+                    .navigationDestination(for: String.self) { dest in
+                        if dest == "messages-inbox" {
+                            MessagesInboxView(
+                                api: api,
+                                openPublicProfile: { id, name in
+                                    feedPath.append(PublicProfileRoute(id: id, name: name))
+                                }
                             )
+                        }
+                    }
+                    .navigationDestination(for: PublicProfileRoute.self) { route in
+                        PublicProfileView(
+                            api: api,
+                            profileId: route.id,
+                            fallbackName: route.name,
+                            openRound: openRound,
+                            openChat: { peerId, peerName in
+                                feedPath.append(DirectChatRoute(peerId: peerId, peerName: peerName))
+                            }
                         )
                     }
-                )
+                    .navigationDestination(for: DirectChatRoute.self) { chat in
+                        DirectChatView(
+                            api: api,
+                            peerId: chat.peerId,
+                            peerName: chat.peerName,
+                            openPublicProfile: { id, name in
+                                feedPath.append(PublicProfileRoute(id: id, name: name))
+                            }
+                        )
+                    }
+                }
+                .opacity(tab == .feed ? 1 : 0)
+                .allowsHitTesting(tab == .feed)
+                .accessibilityHidden(tab != .feed)
+
+                NavigationStack(path: $roundPath) {
+                    roundsView
+                        .navigationTitle("Runden")
+                        .navigationDestination(for: String.self) { id in
+                            RoundDetailView(
+                                id: id,
+                                api: api,
+                                onChange: { await refresh() },
+                                onOpenRound: { nextId in openRound(nextId) }
+                            )
+                        }
+                }
+                .opacity(tab == .rounds ? 1 : 0)
+                .allowsHitTesting(tab == .rounds)
+                .accessibilityHidden(tab != .rounds)
+
+                NavigationStack {
+                    DiscoverPlacesView(
+                        api: api,
+                        selectedSport: selectedSportBinding,
+                        onPlanRound: { venue, sport in
+                            sheet = .create(
+                                CreateRoundPrefill(
+                                    sport: sport,
+                                    venue: venue.name,
+                                    address: venue.address,
+                                    bookingURL: venue.bookingURL,
+                                    bookingLabel: venue.bookingLabel
+                                )
+                            )
+                        }
+                    )
+                }
+                .opacity(tab == .discover ? 1 : 0)
+                .allowsHitTesting(tab == .discover)
+                .accessibilityHidden(tab != .discover)
+
+                NavigationStack {
+                    ProfileView(
+                        api: api,
+                        openSettings: { sheet = .safety },
+                        openRound: openRound
+                    )
+                }
+                .opacity(tab == .profile ? 1 : 0)
+                .allowsHitTesting(tab == .profile)
+                .accessibilityHidden(tab != .profile)
             }
-            .tabItem { Label("Entdecken", systemImage: "map") }
-            .tag(Tab.discover)
+
+            // Stable 5-Slot Floating Liquid Glass Bottom Bar (Feed | Runden | Sportwechsel | Entdecken | Profil)
+            floatingTabBar
+                .padding(.horizontal, 14)
+                .padding(.bottom, 6)
         }
         .tint(activeTint)
         .sheet(item: $sheet) { item in
@@ -146,19 +188,62 @@ struct SportyHome: View {
                 CreateRoundView(
                     api: api,
                     prefill: prefill,
-                    initialSport: prefill?.sport ?? selectedSport ?? .tennis,
+                    initialSport: prefill?.sport ?? appState.activeSport ?? .tennis,
                     onCreate: openRound
                 )
+                .tint(activeTint)
             case .invitation:
                 OpenInvitationView(onOpen: openRound)
+                    .tint(activeTint)
             case .safety:
                 SafetyAndInfoView(api: api) {
                     Task { await refresh() }
                 }
+                .tint(activeTint)
+            case .sportSwitcher:
+                SportSwitcherSheet(selectedSport: selectedSportBinding)
+                    .tint(activeTint)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
         }
+        .sheet(isPresented: $showOnboarding) {
+            SportyOnboardingView(api: api)
+                .tint(activeTint)
+                .interactiveDismissDisabled(false)
+        }
+        .onAppear {
+            if !appState.hasCompletedOnboarding {
+                showOnboarding = true
+            }
+            #if targetEnvironment(simulator)
+            let debugRoute: String? = {
+                if let ud = UserDefaults.standard.string(forKey: "sporty.debug.route"), !ud.isEmpty {
+                    return ud
+                }
+                if let env = ProcessInfo.processInfo.environment["SPORTY_PREVIEW_ROUTE"], !env.isEmpty {
+                    return env
+                }
+                let args = CommandLine.arguments
+                if let idx = args.firstIndex(of: "--preview-route"), idx + 1 < args.count {
+                    return args[idx + 1]
+                }
+                return nil
+            }()
+            if let route = debugRoute, !route.isEmpty {
+                showOnboarding = false
+                applyDebugPreviewRoute(route)
+            }
+            #endif
+        }
         .onOpenURL { url in
-            if let id = RoundLink.id(from: url) { openRound(id) }
+            if let id = RoundLink.id(from: url) {
+                openRound(id)
+                return
+            }
+            if url.scheme?.lowercased() == "sporty" {
+                handleAppDeepLink(url)
+            }
         }
         .onChange(of: shortcut.destination, initial: true) { _, destination in
             guard let destination else { return }
@@ -174,32 +259,136 @@ struct SportyHome: View {
             }
             shortcut.destination = nil
         }
+        .onChange(of: appState.isDemoMode) { Task { await refresh() } }
         .task(id: scenePhase) {
             if scenePhase == .active { await refresh() }
         }
     }
 
-    private var rounds: some View {
-        List {
-            Section {
-                Picker("Rundenansicht", selection: $page) {
-                    ForEach(Page.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+    // MARK: - Stable 5-Tab Floating Liquid Glass Bar
+
+    private var floatingTabBar: some View {
+        HStack(spacing: 2) {
+            tabBarButton(tab: .feed, title: "Feed", symbol: tab == .feed ? "house.fill" : "house")
+            tabBarButton(tab: .rounds, title: "Runden", symbol: tab == .rounds ? "calendar.circle.fill" : "calendar", badge: pendingCount)
+
+            // Center Slot 3: Sportwechsel (explicitly in the bottom navigation!)
+            Button {
+                SportyHaptics.impact(.light)
+                sheet = .sportSwitcher
+            } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: appState.activeSport?.symbolName ?? "square.stack.3d.up.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(activeTint)
+                    HStack(spacing: 2) {
+                        Text(appState.activeSport?.shortTitle ?? "Alle")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 7.5, weight: .bold))
+                    }
+                    .foregroundStyle(activeTint)
                 }
-                .pickerStyle(.segmented)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 48)
+                .padding(.vertical, 4)
+                .background(activeTint.opacity(0.14), in: Capsule())
             }
-            if let error {
-                Section { RetryRow(message: error, retry: refresh) }
-            }
-            if let dashboard {
-                switch page {
-                case .rounds: overview(dashboard)
-                case .activity: activity(dashboard)
-                }
-            } else if error == nil {
-                Section { ProgressView("Runden werden geladen …") }
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Sportwelt wechseln, aktuell \(appState.activeSport?.title ?? "Alle Sportarten")")
+
+            tabBarButton(tab: .discover, title: "Entdecken", symbol: tab == .discover ? "safari.fill" : "safari")
+            tabBarButton(tab: .profile, title: "Profil", symbol: tab == .profile ? "person.crop.circle.fill" : "person.crop.circle")
         }
-        .refreshable { await refresh() }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .frame(maxWidth: 440)
+        .modifier(FloatingNavBarGlassModifier(reduceTransparency: reduceTransparency))
+    }
+
+    private func tabBarButton(tab target: Tab, title: String, symbol: String, badge: Int = 0) -> some View {
+        let isSelected = tab == target
+        return Button {
+            SportyHaptics.selection()
+            if tab == target {
+                if target == .feed { feedPath = NavigationPath() }
+                if target == .rounds { roundPath = [] }
+            } else {
+                withAnimation(.snappy(duration: 0.2)) {
+                    tab = target
+                }
+            }
+        } label: {
+            VStack(spacing: 3) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                    if badge > 0 {
+                        Text("\(min(badge, 9))")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 15, height: 15)
+                            .background(SportyTheme.danger, in: Circle())
+                            .offset(x: 8, y: -5)
+                    }
+                }
+                Text(title)
+                    .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(isSelected ? activeTint : Color.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 48)
+            .padding(.vertical, 4)
+            .background(isSelected ? activeTint.opacity(0.12) : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    // MARK: - Rounds Tab (Cleaned-up Hub without double-wrapped segmented picker — Fixes UX-10)
+
+    private var roundsView: some View {
+        VStack(spacing: 0) {
+            Picker("Rundenansicht", selection: $page) {
+                ForEach(Page.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, SportySpacing.lg)
+            .padding(.vertical, 8)
+
+            List {
+                if let error {
+                    Section {
+                        RetryCard(message: error, tint: activeTint, retry: refresh)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                if let dashboard {
+                    switch page {
+                    case .rounds: overview(dashboard)
+                    case .activity: activity(dashboard)
+                    }
+                } else if error == nil {
+                    Section {
+                        HStack {
+                            Spacer()
+                            ProgressView("Runden werden geladen …")
+                            Spacer()
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .refreshable { await refresh() }
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 80) }
+        }
+        .background(SportyTheme.groupedBackground)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -218,9 +407,19 @@ struct SportyHome: View {
     private func overview(_ data: RoundDashboard) -> some View {
         Section("Ich organisiere") {
             if !data.groups.contains(where: { $0.nextRound != nil }) {
-                Text("Du organisierst gerade keine bevorstehende Runde.")
-                    .foregroundStyle(.secondary)
-                Button("Runde planen", systemImage: "calendar.badge.plus") { sheet = .create(nil) }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Du organisierst gerade keine bevorstehende Runde.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    SportyPrimaryButton(
+                        title: (appState.activeSport?.worldProfile.roundVerb) ?? "Runde planen",
+                        systemImage: "calendar.badge.plus",
+                        tint: activeTint
+                    ) {
+                        sheet = .create(nil)
+                    }
+                }
+                .padding(.vertical, 6)
             }
             ForEach(data.groups) { group in
                 if let round = group.nextRound {
@@ -232,8 +431,8 @@ struct SportyHome: View {
                             date: round.startsAt,
                             status: round.pendingCount > 0
                                 ? (round.pendingCount == 1 ? "1 offene Anfrage" : "\(round.pendingCount) offene Anfragen")
-                                : nil,
-                            statusTone: round.pendingCount > 0 ? .attention : .neutral
+                                : "Aktiv geplant",
+                            statusTone: round.pendingCount > 0 ? .attention : .confirmed
                         )
                     }
                 }
@@ -255,16 +454,28 @@ struct SportyHome: View {
                 }
             }
         }
-        Section("Einladungen") {
-            Button("Einladungslink öffnen", systemImage: "link") { sheet = .invitation }
-            Button("Berliner Sportstätten entdecken", systemImage: "map") { tab = .discover }
+        Section("Schnellzugriff") {
+            Button {
+                sheet = .invitation
+            } label: {
+                Label("Einladungslink öffnen", systemImage: "link")
+                    .foregroundStyle(.primary)
+            }
+            Button {
+                tab = .discover
+            } label: {
+                Label("Berliner Sportstätten & Karte entdecken", systemImage: "map")
+                    .foregroundStyle(.primary)
+            }
         }
     }
 
     @ViewBuilder
     private func activity(_ data: RoundDashboard) -> some View {
         Section("Für Gastgeber") {
-            if pendingCount == 0 { Text("Keine offenen Platzanfragen.").foregroundStyle(.secondary) }
+            if pendingCount == 0 {
+                Text("Keine offenen Platzanfragen.").foregroundStyle(.secondary)
+            }
             ForEach(data.groups) { group in
                 if let round = group.nextRound, round.pendingCount > 0 {
                     NavigationLink(value: round.id) {
@@ -282,7 +493,9 @@ struct SportyHome: View {
             }
         }
         Section("Meine Platzanfragen") {
-            if data.requests.isEmpty { Text("Hier erscheinen deine Rückmeldungen.").foregroundStyle(.secondary) }
+            if data.requests.isEmpty {
+                Text("Hier erscheinen deine Rückmeldungen zu Spielrunden.").foregroundStyle(.secondary)
+            }
             ForEach(data.requests) { request in
                 NavigationLink(value: request.roundId) {
                     RoundRow(
@@ -307,6 +520,49 @@ struct SportyHome: View {
         }
     }
 
+    private func handleAppDeepLink(_ url: URL) {
+        let host = (url.host ?? "").lowercased()
+        let parts = url.pathComponents.filter { $0 != "/" }.map { $0.lowercased() }
+        sheet = nil
+        switch host {
+        case "feed":
+            tab = .feed
+        case "runden", "rounds":
+            tab = .rounds
+            roundPath = []
+            Task { await refresh() }
+        case "entdecken", "discover":
+            tab = .discover
+        case "profil", "profile":
+            tab = .profile
+        case "sportwechsel", "sports":
+            sheet = .sportSwitcher
+        case "sicherheit", "safety":
+            sheet = .safety
+        case "nachrichten", "messages":
+            tab = .feed
+            feedPath = NavigationPath()
+            feedPath.append("messages-inbox")
+        case "sport":
+            if let slug = parts.first {
+                appState.activeSport = Sport(rawValue: slug)
+            } else {
+                appState.activeSport = nil
+            }
+            tab = .feed
+        default:
+            break
+        }
+    }
+
+    #if targetEnvironment(simulator)
+    private func applyDebugPreviewRoute(_ route: String) {
+        if let url = URL(string: "sporty://\(route)") {
+            handleAppDeepLink(url)
+        }
+    }
+    #endif
+
     private func openRound(_ id: String) {
         sheet = nil
         tab = .rounds
@@ -318,8 +574,40 @@ struct SportyHome: View {
         guard !loading else { return }
         loading = true
         defer { loading = false }
+
+        if appState.isDemoMode {
+            let now = Date()
+            dashboard = RoundDashboard(
+                groups: [
+                    RoundDashboard.Hosted(
+                        id: "demo-g1",
+                        title: "Tennis-Doppel im Grunewald",
+                        sport: .tennis,
+                        nextRound: RoundDashboard.Hosted.NextRound(id: "demo-r1", startsAt: now.addingTimeInterval(3600 * 28), venue: "LTTC „Rot-Weiß“ e. V.", pendingCount: 1)
+                    ),
+                ],
+                requests: [
+                    RoundDashboard.Guest(
+                        id: "demo-req1",
+                        roundId: "demo-r2",
+                        groupTitle: "BJJ Sunday Open Mat",
+                        sport: .bjj,
+                        venue: "BJJ Akademie Berlin",
+                        startsAt: now.addingTimeInterval(3600 * 50),
+                        roundState: .scheduled,
+                        status: .accepted
+                    ),
+                ]
+            )
+            error = nil
+            return
+        }
+
         do {
-            dashboard = try await api.dashboard()
+            let fetched = try await api.dashboard()
+            dashboard = fetched
+            appState.hostedRoundsCount = fetched.groups.filter { $0.nextRound != nil }.count
+            appState.activeRequestsCount = fetched.requests.count
             error = nil
         } catch {
             if !Task.isCancelled { self.error = error.localizedDescription }
@@ -327,14 +615,272 @@ struct SportyHome: View {
     }
 }
 
+private struct FloatingNavBarGlassModifier: ViewModifier {
+    let reduceTransparency: Bool
+
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content
+                .background(SportyTheme.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(SportyTheme.hairline, lineWidth: 1))
+                .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+        } else {
+            if #available(iOS 26.0, *) {
+                content
+                    .background(SportyTheme.surface.opacity(0.76), in: Capsule())
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
+            } else {
+                content
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8))
+                    .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+            }
+        }
+    }
+}
+
+// MARK: - Center Sport World Switcher Sheet
+
+struct SportSwitcherSheet: View {
+    @Binding var selectedSport: Sport?
+    @Environment(\.dismiss) private var dismiss
+    @State private var appState = SportyAppState.shared
+    @State private var teamPickerSport: Sport?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Gemeinsamer Feed") {
+                    Button {
+                        SportyHaptics.selection()
+                        selectedSport = nil
+                        dismiss()
+                    } label: {
+                        HStack(spacing: 12) {
+                            SportyBrandMarkView(size: 36, accent: SportyBrand.accent)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Alle Sportarten")
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                Text("Neutraler Feed über alle Sportwelten")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if selectedSport == nil {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(SportyBrand.accent)
+                            }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Section("Individuelle Sportwelten") {
+                    ForEach(Sport.allCases) { sport in
+                        let sTint = sport.resolvedTint(selectedTeamId: appState.selectedTeams[sport.rawValue])
+                        let team = TeamTheme.find(id: appState.selectedTeams[sport.rawValue])
+                        let hasTeams = !TeamTheme.teams(for: sport).isEmpty
+
+                        HStack(spacing: 12) {
+                            Button {
+                                SportyHaptics.selection()
+                                selectedSport = sport
+                                dismiss()
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: sport.symbolName)
+                                        .font(.title3.weight(.semibold))
+                                        .foregroundStyle(sTint)
+                                        .frame(width: 40, height: 40)
+                                        .background(sTint.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(sport.title)
+                                                .font(.headline)
+                                                .foregroundStyle(.primary)
+                                            if let team {
+                                                Text(team.shortName)
+                                                    .font(.caption2.weight(.bold))
+                                                    .foregroundStyle(sTint)
+                                                    .padding(.horizontal, 6)
+                                                    .padding(.vertical, 2)
+                                                    .background(sTint.opacity(0.16), in: .capsule)
+                                            }
+                                        }
+                                        Text(sport.worldProfile.tagline)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if selectedSport == sport {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(sTint)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            if hasTeams {
+                                Button {
+                                    teamPickerSport = sport
+                                } label: {
+                                    Image(systemName: "paintpalette")
+                                        .font(.subheadline)
+                                        .foregroundStyle(sTint)
+                                        .frame(width: 34, height: 34)
+                                        .background(sTint.opacity(0.12), in: Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Teamfarben für \(sport.title) wählen")
+                            }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                }
+            }
+            .navigationTitle("Sportwelt wechseln")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                }
+            }
+            .sheet(item: $teamPickerSport) { sp in
+                TeamThemePickerSheet(sport: sp)
+                    .presentationDetents([.medium, .large])
+            }
+        }
+    }
+}
+
+// MARK: - 1st-Launch Onboarding (Welcoming, Zero Login Gate, App Review Friendly)
+
+struct SportyOnboardingView: View {
+    let api: SportyAPI
+    @Environment(\.dismiss) private var dismiss
+    @State private var appState = SportyAppState.shared
+    @State private var safety = SportySafetyStore.shared
+    @State private var selectedSports: Set<Sport> = [.tennis, .bjj]
+    @State private var name = ""
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        SportyWordmarkView(accent: SportyBrand.accent)
+                        Text("Dein soziales Netzwerk für Sport.")
+                            .font(.title2.weight(.bold))
+                        Text("Wähle deine Sportwelten — du kannst Sporty sofort als Gast nutzen, ohne Account-Zwang.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Deine Sportarten")
+                            .font(.subheadline.weight(.semibold))
+                        ForEach(Sport.allCases) { sport in
+                            let active = selectedSports.contains(sport)
+                            Button {
+                                SportyHaptics.selection()
+                                if active {
+                                    if selectedSports.count > 1 { selectedSports.remove(sport) }
+                                } else {
+                                    selectedSports.insert(sport)
+                                }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: sport.symbolName)
+                                        .font(.headline)
+                                        .foregroundStyle(active ? .white : sport.tintColor)
+                                        .frame(width: 38, height: 38)
+                                        .background(active ? sport.tintColor : sport.tintColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(sport.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text(sport.worldProfile.tagline)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(active ? sport.tintColor : .secondary)
+                                }
+                                .padding(12)
+                                .background(SportyTheme.surface, in: RoundedRectangle(cornerRadius: SportyRadius.md, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: SportyRadius.md, style: .continuous)
+                                        .strokeBorder(active ? sport.tintColor.opacity(0.45) : Color.clear, lineWidth: 1.5)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Anzeigename (optional)")
+                            .font(.subheadline.weight(.semibold))
+                        TextField("z. B. Willem", text: $name)
+                            .padding(14)
+                            .background(SportyTheme.surface, in: RoundedRectangle(cornerRadius: SportyRadius.md, style: .continuous))
+                    }
+
+                    VStack(spacing: 10) {
+                        SportyPrimaryButton(title: "In Sporty starten", systemImage: "arrow.right", tint: SportyBrand.accent) {
+                            finishOnboarding()
+                        }
+                        Button("Direkt als Gast fortfahren") {
+                            finishOnboarding(skipName: true)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .frame(minHeight: 44)
+                    }
+                }
+                .padding(SportySpacing.xl)
+            }
+            .background(SportyTheme.background)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Überspringen") { finishOnboarding(skipName: true) }
+                }
+            }
+        }
+    }
+
+    private func finishOnboarding(skipName: Bool = false) {
+        appState.favoriteSports = Sport.allCases.filter { selectedSports.contains($0) }
+        if !skipName {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.count >= 2 {
+                appState.displayName = trimmed
+                appState.username = trimmed.lowercased().replacingOccurrences(of: " ", with: ".")
+                safety.hasAcceptedGuidelines = true
+                Task { _ = try? await api.saveCommunityProfile(name: trimmed) }
+            }
+        }
+        appState.hasCompletedOnboarding = true
+        SportyHaptics.notify(.success)
+        dismiss()
+    }
+}
+
+// MARK: - Shared Row Components
+
 enum RoundStatusTone {
     case confirmed, attention, cancelled, neutral
 
     var color: Color {
         switch self {
-        case .confirmed: .green
-        case .attention: .orange
-        case .cancelled: .red
+        case .confirmed: SportyTheme.confirmed
+        case .attention: SportyTheme.pending
+        case .cancelled: SportyTheme.danger
         case .neutral: .secondary
         }
     }
@@ -399,12 +945,16 @@ struct RetryRow: View {
     }
 }
 
+// MARK: - Safety, Account, Appearance, Demo Mode & Privacy Sheet
+
 struct SafetyAndInfoView: View {
     let api: SportyAPI
     let onSessionReset: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var appState = SportyAppState.shared
     @State private var safety = SportySafetyStore.shared
+    @State private var accountStatus: AccountStatusResponse?
     @State private var confirmReset = false
     @State private var statusMessage: String?
 
@@ -421,22 +971,64 @@ struct SafetyAndInfoView: View {
                     Section {
                         Label(statusMessage, systemImage: "checkmark.circle.fill")
                             .font(.footnote)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(SportyTheme.confirmed)
                     }
+                }
+
+                Section("Konto & Zugang") {
+                    if let acc = accountStatus?.account {
+                        LabeledContent("Angemeldet über", value: acc.provider.capitalized)
+                        Button("Abmelden", role: .destructive) {
+                            Task {
+                                try? await api.signOutAccount()
+                                accountStatus = try? await api.accountStatus()
+                                statusMessage = "Vom Sporty-Konto abgemeldet."
+                            }
+                        }
+                    } else {
+                        Label("Aktiver Gastzugang (sofort nutzbar ohne Registrierung)", systemImage: "person.crop.circle.badge.checkmark")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        if accountStatus?.providers.apple == true || accountStatus?.providers.google == true {
+                            Link(destination: SportyAPI.production.appendingPathComponent("app")) {
+                                Label("Mit Apple / Google auf sporty-app.de anmelden", systemImage: "arrow.up.right.square")
+                            }
+                        }
+                    }
+                }
+
+                Section("Darstellung & Vorschau") {
+                    Picker("Erscheinungsbild", selection: $appState.appearance) {
+                        ForEach(SportyAppearance.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Toggle(isOn: $appState.isDemoMode) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Demo-Modus (nur lokal)")
+                                .font(.subheadline.weight(.medium))
+                            Text("Zeigt lokale Beispiel-Beiträge, Runden & Chats ohne Änderungen an Produktionsdaten.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(appState.effectiveAccent)
                 }
 
                 Section("Community-Regeln") {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Respektvoller Umgang ohne Ausnahmen")
                             .font(.subheadline.weight(.semibold))
-                        Text("Sporty duldet keine Belästigung, Hassrede, Diskriminierung, Spam oder unangemessene Inhalte. Über das ⋯-Menü kannst du mit deinem Profil Beiträge melden, Kommentare auf deinem Gerät ausblenden und Nutzer blockieren.")
+                        Text("Sporty duldet keine Belästigung, Hassrede, Diskriminierung, Spam oder unangemessene Inhalte. Du kannst über das ⋯-Menü Beiträge melden, Kommentare ausblenden oder Nutzer sofort blockieren. Gemeldete Inhalte werden sofort ausgeblendet.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
 
                     Toggle("Community-Regeln akzeptiert", isOn: $safety.hasAcceptedGuidelines)
-                        .tint(SportyBrand.accent)
+                        .tint(appState.effectiveAccent)
                 }
 
                 Section("Blockierte Nutzer") {
@@ -468,7 +1060,7 @@ struct SafetyAndInfoView: View {
                     }
                 }
 
-                Section("Datenschutz & Gastsitzung") {
+                Section("Datenschutz & Hilfe") {
                     Text("Die Sporty iOS-App nutzt eine eigene Gastsitzung getrennt von Safari, speichert nur die für Runden und Community nötigen Angaben und verwendet kein Werbe-Tracking.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -487,7 +1079,7 @@ struct SafetyAndInfoView: View {
                     LabeledContent("Version", value: versionLabel)
                 }
             }
-            .navigationTitle("Sicherheit & Info")
+            .navigationTitle("Sicherheit & Einstellungen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -495,19 +1087,21 @@ struct SafetyAndInfoView: View {
                 }
             }
             .task {
+                accountStatus = try? await api.accountStatus()
                 if let serverBlocks = try? await api.blockedProfiles() {
                     safety.mergeServerBlocks(serverBlocks)
                 }
             }
-            .alert("Lokale Sitzung zurücksetzen?", isPresented: $confirmReset) {
+            .alert("Lokale Daten zurücksetzen?", isPresented: $confirmReset) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Zurücksetzen", role: .destructive) {
                     safety.resetLocalSession(for: api.baseURL)
+                    appState.resetProfileData()
                     onSessionReset()
                     statusMessage = "Lokale Sitzung und Einstellungen wurden zurückgesetzt."
                 }
             } message: {
-                Text("Dabei werden deine lokale Gastsitzung, ausgeblendete Beiträge und lokale Blockierungen auf diesem Gerät gelöscht.")
+                Text("Dabei werden deine lokale Gastsitzung, Profildaten, ausgeblendete Beiträge und lokale Blockierungen auf diesem Gerät gelöscht.")
             }
         }
     }

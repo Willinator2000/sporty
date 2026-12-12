@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 enum VenueAccess: String, CaseIterable, Identifiable, Sendable {
@@ -18,6 +19,7 @@ struct SportVenue: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let sports: [Sport]
+    let city: String
     let district: String
     let address: String
     let access: VenueAccess
@@ -26,6 +28,61 @@ struct SportVenue: Identifiable, Hashable, Sendable {
     let bookingLabel: String?
     let latitude: Double
     let longitude: Double
+    let courtCount: Int
+    let tags: [String]
+    let verified: Bool
+
+    init(
+        id: String,
+        name: String,
+        sports: [Sport],
+        city: String = "Berlin",
+        district: String,
+        address: String,
+        access: VenueAccess,
+        description: String,
+        bookingURL: URL? = nil,
+        bookingLabel: String? = nil,
+        latitude: Double,
+        longitude: Double,
+        courtCount: Int = 1,
+        tags: [String] = [],
+        verified: Bool = true
+    ) {
+        self.id = id
+        self.name = name
+        self.sports = sports
+        self.city = city
+        self.district = district
+        self.address = address
+        self.access = access
+        self.description = description
+        self.bookingURL = bookingURL
+        self.bookingLabel = bookingLabel
+        self.latitude = latitude
+        self.longitude = longitude
+        self.courtCount = courtCount
+        self.tags = tags
+        self.verified = verified
+    }
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    func distanceMeters(from location: CLLocation?) -> Double? {
+        guard let location else { return nil }
+        return location.distance(from: CLLocation(latitude: latitude, longitude: longitude))
+    }
+
+    func formattedDistance(from location: CLLocation?) -> String? {
+        guard let meters = distanceMeters(from: location) else { return nil }
+        if meters < 1000 {
+            return "\(Int(meters.rounded())) m"
+        }
+        let km = meters / 1000.0
+        return String(format: "%.1f km", km).replacingOccurrences(of: ".", with: ",")
+    }
 
     var appleMapsURL: URL? {
         var components = URLComponents(string: "https://maps.apple.com/")
@@ -41,7 +98,7 @@ struct SportVenue: Identifiable, Hashable, Sendable {
         if let access, self.access != access { return false }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return true }
-        let haystack = "\(name) \(district) \(address) \(description)"
+        let haystack = "\(name) \(district) \(address) \(description) \(tags.joined(separator: " "))"
         return trimmed.split(whereSeparator: \.isWhitespace).allSatisfy {
             haystack.localizedCaseInsensitiveContains($0)
         }

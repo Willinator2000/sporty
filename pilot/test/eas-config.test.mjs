@@ -96,3 +96,64 @@ test('native iOS app provides Apple Guideline 1.2 UGC reporting, blocking, guide
   assert.ok(appSwift.includes('struct SafetyAndInfoView'), 'App must provide in-app Safety, Privacy & Guidelines sheet')
   assert.ok(appSwift.includes('Lokale Sitzung & Daten zurücksetzen'), 'App must let users reset local guest session data')
 })
+
+test('native iOS overhaul ships modular SwiftUI architecture, bundled shared data, MapKit, SceneKit PBR 3D trophies, and contextual permissions', () => {
+  const pbxproj = read('ios/Sporty.xcodeproj/project.pbxproj')
+  const infoPlist = read('ios/Sporty/Info.plist')
+  const appSwift = read('ios/Sporty/SportyApp.swift')
+  const designSwift = read('ios/Sporty/SportyDesignSystem.swift')
+  const stateSwift = read('ios/Sporty/SportyState.swift')
+  const feedSwift = read('ios/Sporty/SportFeedView.swift')
+  const discoverSwift = read('ios/Sporty/DiscoverPlacesView.swift')
+  const profileSwift = read('ios/Sporty/ProfileAndTrophiesView.swift')
+  const messagesSwift = read('ios/Sporty/MessagesView.swift')
+  const roundsSwift = read('ios/Sporty/RoundViews.swift')
+
+  for (const file of [
+    'SportyDesignSystem.swift',
+    'SportyState.swift',
+    'SportySharedData.swift',
+    'ProfileAndTrophiesView.swift',
+    'MessagesView.swift',
+    'rankings.json',
+    'tournaments.json',
+    'trophies.json',
+    'sport-groups.json',
+  ]) {
+    assert.ok(pbxproj.includes(file), `project.pbxproj must reference ${file}`)
+  }
+
+  for (const key of [
+    'NSCalendarsWriteOnlyAccessUsageDescription',
+    'NSLocationWhenInUseUsageDescription',
+    'NSPhotoLibraryUsageDescription',
+  ]) {
+    assert.ok(infoPlist.includes(key), `Info.plist must declare ${key}`)
+  }
+
+  assert.ok(designSwift.includes('.glassEffect('), 'Design system must use native iOS 26 Liquid Glass with availability check')
+  assert.ok(designSwift.includes('accessibilityReduceTransparency'), 'Design system must respect Reduce Transparency')
+  assert.ok(designSwift.includes('struct SportyCachedImage'), 'Design system must provide bounded cached image renderer')
+
+  assert.ok(appSwift.includes('FloatingNavBarGlassModifier'), 'App must render 5-slot floating bottom tab bar')
+  assert.ok(appSwift.includes('struct SportSwitcherSheet'), 'App must keep Sport Switcher in bottom navigation')
+  assert.ok(appSwift.includes('struct SportyOnboardingView'), 'App must provide guest-first onboarding without login wall')
+  assert.ok(stateSwift.includes('isDemoMode'), 'App state must support transparent Demo Mode')
+
+  assert.ok(feedSwift.includes('struct CreatePostSheet'), 'Feed must support native post creation')
+  assert.ok(feedSwift.includes('struct MediaLightboxView'), 'Feed must support pinch-to-zoom media lightbox')
+  assert.ok(feedSwift.includes('onTapGesture(count: 2)'), 'Feed must support double-tap like')
+
+  assert.ok(discoverSwift.includes('import MapKit'), 'Discover must use native MapKit')
+  assert.ok(discoverSwift.includes('struct SportyVenueMapView'), 'Discover must provide native clustered MapKit view')
+
+  assert.ok(profileSwift.includes('import SceneKit'), 'Trophy showcase must use native 3D PBR rendering')
+  assert.ok(profileSwift.includes('struct Trophy3DStageView'), 'Trophy showcase must provide interactive 3D trophy stage')
+  assert.ok(profileSwift.includes('struct ProfileView'), 'App must provide Instagram-inspired Profile view')
+
+  assert.ok(messagesSwift.includes('struct MessagesInboxView'), 'App must separate private DM inbox from public comments')
+  assert.ok(messagesSwift.includes('struct DirectChatView'), 'App must provide 1:1 direct message chat')
+
+  assert.ok(roundsSwift.includes('struct ScheduleNextRoundSheet'), 'Rounds must support scheduling follow-up rounds')
+  assert.ok(roundsSwift.includes('struct CalendarEventEditorSheet'), 'Rounds must support native EventKit calendar export')
+})
