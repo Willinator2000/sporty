@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>de</string>
 	<key>CFBundleDisplayName</key>
@@ -32,7 +34,13 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<string>2</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Sporty kann bestätigte Spielrunden auf Wunsch direkt in deinem Kalender speichern.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Sporty nutzt deinen Standort optional auf der Karte, um Sportstätten in deiner Nähe und Entfernungen anzuzeigen.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Sporty benötigt Zugriff auf ausgewählte Fotos, wenn du ein Bild im Sport-Feed teilen möchtest.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

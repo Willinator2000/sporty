@@ -705,3 +705,41 @@ test('0008_pilot_core_sports.sql preserves existing rounds, requests, and feed l
     /CHECK constraint failed/,
   )
 })
+
+test('apple-app-site-association serves valid Universal Links JSON only when SPORTY_APPLE_TEAM_ID is configured', async () => {
+  const worker = createWorker({})
+
+  const unconfigured = await worker.fetch(new Request('https://sporty-app.de/.well-known/apple-app-site-association'), {})
+  assert.equal(unconfigured.status, 404)
+
+  const invalid = await worker.fetch(new Request('https://sporty-app.de/.well-known/apple-app-site-association'), {
+    SPORTY_APPLE_TEAM_ID: 'invalid',
+  })
+  assert.equal(invalid.status, 404)
+
+  const valid = await worker.fetch(new Request('https://sporty-app.de/.well-known/apple-app-site-association'), {
+    SPORTY_APPLE_TEAM_ID: 'ab12cd34ef',
+    SPORTY_AUTH_CUSTOM_ORIGIN: 'https://sporty-app.de',
+  })
+  assert.equal(valid.status, 200)
+  assert.match(valid.headers.get('content-type') || '', /application\/json/)
+  const json = await valid.json()
+  assert.deepEqual(json, {
+    applinks: {
+      details: [
+        {
+          appIDs: ['AB12CD34EF.de.sporty-app.ios'],
+          components: [
+            { '/': '/r/*', comment: 'Sporty round invitation links' },
+          ],
+        },
+      ],
+    },
+  })
+
+  const head = await worker.fetch(new Request('https://sporty-app.de/.well-known/apple-app-site-association', { method: 'HEAD' }), {
+    SPORTY_APPLE_TEAM_ID: 'AB12CD34EF',
+  })
+  assert.equal(head.status, 200)
+  assert.equal(await head.text(), '')
+})

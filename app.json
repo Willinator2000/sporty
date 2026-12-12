@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Sporty",
+    "slug": "sporty",
+    "owner": "sporty-de",
+    "version": "0.2.0",
+    "ios": {
+      "bundleIdentifier": "de.sporty-app.ios"
+    },
+    "android": {
+      "package": "de.sporty.app"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "45b7ddbc-a492-430d-9e21-33e00e946547"
+      }
+    }
+  }
+}

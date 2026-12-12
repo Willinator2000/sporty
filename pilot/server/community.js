@@ -142,20 +142,48 @@ async function feed(db, url, viewer, roundHash, now) {
   const sports = [...new Set(filters.map(sportId))]
   const matchSport = sports.length > 0 ? `AND p.sport IN (${sports.map(() => '?').join(',')})` : ''
   const id = viewer?.id ?? null
-  const rows = await all(db, `${postDetails} WHERE ${canView('p.author_id')} ${matchSport}
-    ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, id, id, id, roundHash, id, id, ...sports)
+  const openOnly = url.searchParams.get('rounds') === 'open'
+  const scope = openOnly
+    ? `AND r.state = 'scheduled' AND r.starts_at > ? AND r.capacity > ${acceptedCount}
+       AND g.owner_hash IS NOT ? AND (mine.status IS NULL OR mine.status = 'withdrawn')
+       ORDER BY r.starts_at, p.id`
+    : 'ORDER BY p.created_at DESC, p.id DESC'
+  const rows = await all(db, `${postDetails} WHERE ${canView('p.author_id')} ${matchSport} ${scope} LIMIT 50`,
+    id, id, id, roundHash, id, id, ...sports, ...(openOnly ? [now, roundHash] : []))
   return { posts: rows.map((row) => postForViewer(row, id, roundHash, now)), viewer }
 }
 
 async function publicProfile(db, id, viewerId, roundHash, now) {
-  const member = await first(db, `SELECT p.id, p.name, p.account_id FROM community_profiles p
-    WHERE p.id = ? AND ${canView('p.id')}`, id, viewerId, viewerId)
+  const member = await first(db, `SELECT p.id, p.name, p.account_id,
+    (SELECT COUNT(*) FROM community_posts WHERE author_id = p.id) AS postCount,
+    (SELECT COUNT(*) FROM community_follows WHERE followed_id = p.id) AS followerCount,
+    (SELECT COUNT(*) FROM community_follows WHERE follower_id = p.id) AS followingCount,
+    EXISTS (SELECT 1 FROM community_follows WHERE follower_id = ? AND followed_id = p.id) AS isFollowing
+    FROM community_profiles p
+    WHERE p.id = ? AND ${canView('p.id')}`, viewerId, id, viewerId, viewerId)
   if (!member) throw missing()
   const [rows, showcase] = await Promise.all([
     all(db, `${postDetails} WHERE p.author_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, viewerId, viewerId, viewerId, roundHash, id),
     visibleTrophyIds(db, member.account_id),
   ])
-  return { profile: { id: member.id, name: member.name, showcase }, posts: rows.map(row => postForViewer(row, viewerId, roundHash, now)) }
+  const { postCount, followerCount, followingCount } = member
+  return {
+    profile: { id: member.id, name: member.name, showcase },
+    stats: { postCount, followerCount, followingCount, isFollowing: Boolean(member.isFollowing),
+      own: id === viewerId, needsProfile: !viewerId },
+    posts: rows.map(row => postForViewer(row, viewerId, roundHash, now)),
+  }
+}
+
+async function setFollow(db, viewerId, id, { following }) {
+  if (typeof following !== 'boolean' || viewerId === id) throw new ApiError(400, 'Ungültige Folgeanfrage.')
+  if (following) {
+    await stmt(db, `INSERT INTO community_follows (follower_id, followed_id)
+      SELECT ?, p.id FROM community_profiles p WHERE p.id = ? AND ${canView('p.id')}
+      ON CONFLICT (follower_id, followed_id) DO NOTHING`, viewerId, id, viewerId, viewerId).run()
+  } else {
+    await stmt(db, 'DELETE FROM community_follows WHERE follower_id = ? AND followed_id = ?', viewerId, id).run()
+  }
 }
 
 async function shareRound(db, request, url, id, now) {
@@ -290,9 +318,13 @@ async function setBlock(db, viewerId, fields) {
     throw new ApiError(400, 'Die Sperre für dieses Profil ist ungültig.')
   }
   if (blocked) {
-    await stmt(db, `INSERT INTO community_blocks (profile_id, blocked_id)
+    await db.batch([
+      stmt(db, `INSERT INTO community_blocks (profile_id, blocked_id)
       SELECT ?, p.id FROM community_profiles p WHERE p.id = ?
-      ON CONFLICT (profile_id, blocked_id) DO NOTHING`, viewerId, profileId).run()
+      ON CONFLICT (profile_id, blocked_id) DO NOTHING`, viewerId, profileId),
+      stmt(db, `DELETE FROM community_follows WHERE (follower_id = ? AND followed_id = ?)
+        OR (follower_id = ? AND followed_id = ?)`, viewerId, profileId, profileId, viewerId),
+    ])
   } else {
     await stmt(db, 'DELETE FROM community_blocks WHERE profile_id = ? AND blocked_id = ?', viewerId, profileId).run()
   }
@@ -431,6 +463,11 @@ export async function handleCommunity(request, url, path, db, now) {
   }
   if (method === 'POST' && path.length === 1 && resource === 'messages') {
     return json(await sendMessage(db, viewerId, await body(request, url), now), 201)
+  }
+  if (method === 'POST' && path.length === 2 && resource === 'follows' && uuid.test(id)) {
+    await setFollow(db, viewerId, id, await body(request, url))
+    const { hash } = await session(request, url)
+    return json(await publicProfile(db, id, viewerId, hash, now))
   }
   if (method === 'POST' && path.length === 1 && resource === 'blocks') {
     return json(await setBlock(db, viewerId, await body(request, url)))

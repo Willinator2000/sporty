@@ -41,6 +41,9 @@ export type Venue = {
   source: string
   booking?: { href: string; label: string }
   club?: boolean
+  courtCount?: number
+  verified?: boolean
+  osmId?: string
 }
 
 const validAccess = new Set<VenueAccess>(['free', 'club', 'bookable'])

@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { circleMarker, divIcon, featureGroup, latLngBounds, map as createMap, marker, tileLayer } from 'leaflet'
-import type { CircleMarker, Map as LeafletMap, Marker } from 'leaflet'
+import { circleMarker, divIcon, featureGroup, latLngBounds, map as createMap, marker, point, tileLayer } from 'leaflet'
+import type { CircleMarker, FeatureGroup, Map as LeafletMap, Marker } from 'leaflet'
 import { Compass, Crosshair, ExternalLink, LocateFixed, Minus, Plus, X } from 'lucide-react'
 import { withRoundsReturn } from '../pilot/src/data'
 import { cityCenters, type City, type Venue } from './discoveryData'
+import { CLUSTER_DISAGGREGATE_ZOOM, clusterCellSizeForZoom, computeSafePanOffset } from './mapClustering'
 import { accessBadgeLabel } from './placesReturn'
 import { describeSport, isCoreRoundSport, type Sport } from './sports'
 import 'leaflet/dist/leaflet.css'
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
 
 function sportPinSvg(sport: string): string {
   const attrs = 'width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
@@ -43,16 +48,82 @@ function createPinIcon(pinSport: string, isSelected: boolean) {
   })
 }
 
-function framePlaces(map: LeafletMap, city: City, venues: readonly Venue[]) {
+function createClusterIcon(count: number, sport: string | null) {
+  const tier = count >= 50 ? 'lg' : count >= 12 ? 'md' : 'sm'
+  const size = tier === 'lg' ? 46 : tier === 'md' ? 40 : 34
+  const sportAttr = sport ? ` data-sport="${sport}"` : ''
+  return divIcon({
+    className: 'spx-sport-cluster',
+    html: `<span class="spx-sport-cluster-badge" data-tier="${tier}"${sportAttr}>${count}</span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  })
+}
+
+function framePlaces(map: LeafletMap, city: City, venues: readonly Venue[], animate = false) {
   if (venues.length === 0) {
-    map.setView(cityCenters[city], 12, { animate: false })
+    map.setView(cityCenters[city], 12, { animate })
+  } else if (venues.length > 60) {
+    map.setView(cityCenters[city], 11, { animate })
   } else {
-    map.fitBounds(latLngBounds(venues.map(({ position }) => position)), { padding: [32, 32], maxZoom: 14, animate: false })
+    map.fitBounds(latLngBounds(venues.map(({ position }) => position)), { padding: [36, 36], maxZoom: 14, animate })
   }
 }
 
 function routeTo({ position: [latitude, longitude] }: Venue) {
   return `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`
+}
+
+type ClusterBucket = {
+  venues: Venue[]
+  latSum: number
+  lonSum: number
+}
+
+function clusterVenuesForZoom(
+  map: LeafletMap,
+  venues: readonly Venue[],
+  selectedId: string | undefined,
+): { singles: Venue[]; clusters: ClusterBucket[] } {
+  const zoom = map.getZoom()
+  const clusterZoom = Math.floor(zoom)
+  const cellSize = clusterCellSizeForZoom(clusterZoom)
+  const bounds = map.getBounds().pad(0.28)
+  const visible = venues.filter((v) => v.id === selectedId || bounds.contains(v.position))
+
+  if (cellSize === null || visible.length <= 24) {
+    return { singles: visible, clusters: [] }
+  }
+
+  // Project in global world coordinates for `clusterZoom` so panning never shifts cluster boundaries.
+  const grid = new Map<string, ClusterBucket>()
+  const singles: Venue[] = []
+
+  for (const venue of visible) {
+    if (venue.id === selectedId) {
+      singles.push(venue)
+      continue
+    }
+    const worldPt = map.project(venue.position, clusterZoom)
+    const gx = Math.floor(worldPt.x / cellSize)
+    const gy = Math.floor(worldPt.y / cellSize)
+    const key = `${gx}:${gy}`
+    let bucket = grid.get(key)
+    if (!bucket) {
+      bucket = { venues: [], latSum: 0, lonSum: 0 }
+      grid.set(key, bucket)
+    }
+    bucket.venues.push(venue)
+    bucket.latSum += venue.position[0]
+    bucket.lonSum += venue.position[1]
+  }
+
+  const clusters: ClusterBucket[] = []
+  for (const bucket of grid.values()) {
+    if (bucket.venues.length === 1) singles.push(bucket.venues[0])
+    else clusters.push(bucket)
+  }
+  return { singles, clusters }
 }
 
 export default function SportMap({
@@ -80,21 +151,149 @@ export default function SportMap({
 }) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<LeafletMap | null>(null)
+  const layerGroup = useRef<FeatureGroup | null>(null)
   const markers = useRef(new Map<string, { pin: Marker; pinSport: string }>())
   const userLocation = useRef<CircleMarker | null>(null)
+  const venuesRef = useRef<readonly Venue[]>(venues)
+  const selectedRef = useRef<Venue | undefined>(selected)
+  const activeSportRef = useRef<Sport | null>(activeSport)
+  const onSelectRef = useRef(onSelect)
+  const onCloseRef = useRef(onCloseDetails)
+  const lastFramedKey = useRef<string>('')
+  const mapClickedVenueId = useRef<string | null>(null)
   const [tilesUnavailable, setTilesUnavailable] = useState(false)
   const [locating, setLocating] = useState(false)
   const [locationMessage, setLocationMessage] = useState('')
 
+  venuesRef.current = venues
+  selectedRef.current = selected
+  activeSportRef.current = activeSport
+  onSelectRef.current = onSelect
+  onCloseRef.current = onCloseDetails
+
+  const syncSelectionStyles = useCallback((selectedId: string | undefined) => {
+    for (const [id, { pin }] of markers.current) {
+      const isSelected = id === selectedId
+      const element = pin.getElement()
+      if (element) {
+        element.setAttribute('data-selected', String(isSelected))
+        element.setAttribute('aria-pressed', String(isSelected))
+        const badge = element.querySelector('.spx-sport-pin-badge')
+        badge?.setAttribute('data-selected', String(isSelected))
+      }
+      pin.setZIndexOffset(isSelected ? 1000 : 0)
+    }
+  }, [])
+
+  const renderMarkers = useCallback(() => {
+    const instance = map.current
+    if (!instance) return
+    layerGroup.current?.remove()
+    markers.current.clear()
+
+    const group = featureGroup().addTo(instance)
+    layerGroup.current = group
+    const animate = !prefersReducedMotion()
+
+    const { singles, clusters } = clusterVenuesForZoom(instance, venuesRef.current, selectedRef.current?.id)
+
+    for (const cluster of clusters) {
+      const center: [number, number] = [
+        cluster.latSum / cluster.venues.length,
+        cluster.lonSum / cluster.venues.length,
+      ]
+      const dominantSport = activeSportRef.current
+        ?? (cluster.venues.every((v) => v.sports[0] === cluster.venues[0].sports[0]) ? cluster.venues[0].sports[0] : null)
+      const pin = marker(center, {
+        icon: createClusterIcon(cluster.venues.length, dominantSport),
+        title: `${cluster.venues.length} Sportstätten in diesem Bereich`,
+        alt: `${cluster.venues.length} Sportstätten`,
+        keyboard: true,
+      })
+      const zoomIntoCluster = () => {
+        const clusterBounds = latLngBounds(cluster.venues.map((v) => v.position))
+        const nextZoom = Math.min(Math.floor(instance.getZoom()) + 2, CLUSTER_DISAGGREGATE_ZOOM)
+        if (clusterBounds.getNorthEast().equals(clusterBounds.getSouthWest())) {
+          instance.setView(center, nextZoom, { animate, duration: 0.35 })
+        } else {
+          instance.fitBounds(clusterBounds, {
+            padding: [52, 52],
+            maxZoom: CLUSTER_DISAGGREGATE_ZOOM,
+            animate,
+            duration: 0.38,
+          })
+        }
+      }
+      pin.on('click', (event) => {
+        event.originalEvent?.stopPropagation()
+        zoomIntoCluster()
+      }).addTo(group)
+      const element = pin.getElement()
+      if (element) {
+        element.setAttribute('role', 'button')
+        element.setAttribute('tabindex', '0')
+        element.setAttribute('aria-label', `${cluster.venues.length} Sportstätten vergrößern`)
+        element.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          event.stopPropagation()
+          zoomIntoCluster()
+        })
+      }
+    }
+
+    for (const venue of singles) {
+      const pinSport = resolvePinSport(venue, activeSportRef.current)
+      const isSelected = venue.id === selectedRef.current?.id
+      const pin = marker(venue.position, {
+        icon: createPinIcon(pinSport, isSelected),
+        title: venue.name,
+        alt: venue.name,
+        keyboard: true,
+        zIndexOffset: isSelected ? 1000 : 0,
+      })
+      const selectFromMap = () => {
+        mapClickedVenueId.current = venue.id
+        onSelectRef.current(venue.id)
+      }
+      pin.on('click', (event) => {
+        event.originalEvent?.stopPropagation()
+        selectFromMap()
+      }).addTo(group)
+      const element = pin.getElement()
+      if (element) {
+        element.setAttribute('data-sport', pinSport)
+        element.setAttribute('data-selected', String(isSelected))
+        element.setAttribute('role', 'button')
+        element.setAttribute('tabindex', '0')
+        element.setAttribute('aria-label', `${venue.name}, ${venue.district}`)
+        element.setAttribute('aria-pressed', String(isSelected))
+        element.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          event.stopPropagation()
+          selectFromMap()
+        })
+      }
+      markers.current.set(venue.id, { pin, pinSport })
+    }
+  }, [])
+
   useEffect(() => {
     const element = container.current
     if (!element) return
+    const animate = !prefersReducedMotion()
     const instance = createMap(element, {
       zoomControl: false,
-      scrollWheelZoom: false,
-      zoomAnimation: false,
-      fadeAnimation: false,
-      markerZoomAnimation: false,
+      scrollWheelZoom: true,
+      wheelDebounceTime: 40,
+      wheelPxPerZoomLevel: 85,
+      zoomSnap: 0.5,
+      zoomDelta: 0.5,
+      zoomAnimation: animate,
+      fadeAnimation: animate,
+      markerZoomAnimation: animate,
+      inertia: animate,
     })
     map.current = instance
     instance.attributionControl.setPrefix(false)
@@ -110,11 +309,16 @@ export default function SportMap({
     tiles.on('tileerror', () => { if (!loaded) setTilesUnavailable(true) })
     tiles.on('loading', () => { loaded = false })
 
+    instance.on('zoomend moveend', renderMarkers)
+    instance.on('click', () => {
+      if (selectedRef.current) onCloseRef.current()
+    })
+
     instance.on('locationfound', ({ latlng }) => {
       userLocation.current?.remove()
       userLocation.current = circleMarker(latlng, { radius: 7, color: '#ffffff', fillColor: '#2364d2', fillOpacity: 1 })
         .bindTooltip('Mein Standort').addTo(instance)
-      instance.setView(latlng, 14, { animate: false })
+      instance.setView(latlng, 14, { animate: !prefersReducedMotion(), duration: 0.4 })
       setLocating(false)
     })
     instance.on('locationerror', () => {
@@ -122,81 +326,77 @@ export default function SportMap({
       setLocationMessage('Standort derzeit nicht verfügbar. Du kannst die Karte weiter manuell verwenden.')
     })
 
-    const resizeObserver = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
+    const resizeObserver = new ResizeObserver(() => {
+      instance.invalidateSize({ pan: false })
+      renderMarkers()
+    })
     resizeObserver.observe(element)
 
     return () => {
       resizeObserver.disconnect()
+      instance.off('zoomend moveend', renderMarkers)
+      layerGroup.current?.remove()
+      layerGroup.current = null
+      markers.current.clear()
       instance.stopLocate()
       instance.stop()
       instance.remove()
       map.current = null
       userLocation.current = null
     }
-  }, [])
+  }, [renderMarkers])
 
   useEffect(() => {
     const instance = map.current
     if (!instance) return
-    framePlaces(instance, city, venues)
-    const group = featureGroup().addTo(instance)
-    for (const venue of venues) {
-      const pinSport = resolvePinSport(venue, activeSport)
-      const isSelected = venue.id === selection?.id
-      const pin = marker(venue.position, {
-        icon: createPinIcon(pinSport, isSelected),
-        title: venue.name,
-        alt: venue.name,
-        keyboard: true,
-      })
-      pin.on('click', () => onSelect(venue.id)).addTo(group)
-      const element = pin.getElement()
-      if (element) {
-        element.setAttribute('data-sport', pinSport)
-        element.setAttribute('data-selected', String(isSelected))
-        element.setAttribute('role', 'button')
-        element.setAttribute('tabindex', '0')
-        element.setAttribute('aria-label', `${venue.name}, ${venue.district}`)
-        element.setAttribute('aria-pressed', String(isSelected))
-        element.addEventListener('keydown', (event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return
-          event.preventDefault()
-          event.stopPropagation()
-          onSelect(venue.id)
-        })
-      }
-      markers.current.set(venue.id, { pin, pinSport })
+    const frameKey = `${city}:${activeSport ?? 'all'}:${venues.length <= 20 ? venues.map((v) => v.id).join(',') : 'wide'}`
+    if (lastFramedKey.current !== frameKey) {
+      lastFramedKey.current = frameKey
+      framePlaces(instance, city, venues, false)
     }
-    return () => {
-      group.remove()
-      markers.current.clear()
-    }
-    // Selection styling and pan/zoom are updated in the dedicated selection effect below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [city, venues, activeSport, onSelect])
+    renderMarkers()
+  }, [city, venues, activeSport, renderMarkers])
 
+  // Calm selection handling: highlight in-place without tearing down markers or jumping zoom!
   useEffect(() => {
-    for (const [id, { pin }] of markers.current) {
-      const active = id === selected?.id
-      const element = pin.getElement()
-      if (element) {
-        element.setAttribute('data-selected', String(active))
-        element.setAttribute('aria-pressed', String(active))
-        const badge = element.querySelector('.spx-sport-pin-badge')
-        badge?.setAttribute('data-selected', String(active))
+    const instance = map.current
+    if (!instance) return
+    const selectedId = selected?.id
+    const fromDirectMapClick = Boolean(selectedId && mapClickedVenueId.current === selectedId)
+    mapClickedVenueId.current = null
+
+    if (selected && !markers.current.has(selected.id)) {
+      // Selected venue was inside a cluster or came from the list: render so its pin is promoted out of any cluster.
+      renderMarkers()
+    } else {
+      syncSelectionStyles(selectedId)
+    }
+
+    if (!selected) return
+    const animate = !prefersReducedMotion()
+    const size = instance.getSize()
+
+    if (fromDirectMapClick) {
+      // Keep current zoom level; only pan smoothly if the bottom detail card or edge would obscure the pin.
+      const pinPt = instance.latLngToContainerPoint(selected.position)
+      const [dx, dy] = computeSafePanOffset(pinPt, { width: size.x, height: size.y })
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        instance.panBy([dx, dy], { animate, duration: 0.32, easeLinearity: 0.25 })
       }
-      pin.setZIndexOffset(active ? 1000 : 0)
+      return
     }
-    if (selected && map.current) {
-      map.current.setView(selected.position, Math.max(map.current.getZoom(), 14), {
-        animate: false,
-      })
-    }
-  }, [selected, selection, venues])
+
+    // Selected externally (e.g. "Auf Karte" from List): smoothly center slightly above the bottom detail card.
+    const targetZoom = Math.max(instance.getZoom(), 14.5)
+    const targetProjected = instance.project(selected.position, targetZoom)
+    const cardOffsetY = Math.min(72, Math.round(size.y * 0.16))
+    const adjustedCenter = instance.unproject(point(targetProjected.x, targetProjected.y + cardOffsetY), targetZoom)
+    instance.setView(adjustedCenter, targetZoom, { animate, duration: 0.4 })
+  }, [selected, selection, renderMarkers, syncSelectionStyles])
 
   const recenter = useCallback(() => {
     if (!map.current) return
-    framePlaces(map.current, city, venues)
+    framePlaces(map.current, city, venues, !prefersReducedMotion())
   }, [city, venues])
 
   const roundSports = selected
@@ -214,7 +414,7 @@ export default function SportMap({
             className="spx-map-control-btn"
             aria-label="Vergrößern"
             title="Vergrößern"
-            onClick={() => map.current?.zoomIn(undefined, { animate: false })}
+            onClick={() => map.current?.zoomIn(1, { animate: !prefersReducedMotion() })}
           >
             <Plus size={18} aria-hidden="true" />
           </button>
@@ -223,7 +423,7 @@ export default function SportMap({
             className="spx-map-control-btn"
             aria-label="Verkleinern"
             title="Verkleinern"
-            onClick={() => map.current?.zoomOut(undefined, { animate: false })}
+            onClick={() => map.current?.zoomOut(1, { animate: !prefersReducedMotion() })}
           >
             <Minus size={18} aria-hidden="true" />
           </button>
@@ -235,6 +435,9 @@ export default function SportMap({
                 <span className="spx-access-badge" data-access={selected.access}>
                   {accessBadgeLabel(selected.access)}
                 </span>
+                {selected.courtCount && selected.courtCount > 1 && (
+                  <span className="spx-court-count-pill">{selected.courtCount} Plätze</span>
+                )}
                 <span className="spx-map-detail-district">{selected.district}</span>
               </div>
               <button
@@ -268,7 +471,7 @@ export default function SportMap({
               })}
               {websiteHref && (
                 <a className="spx-compact" href={websiteHref} target="_blank" rel="noopener noreferrer">
-                  Website / Buchen <ExternalLink size={14} aria-hidden="true" />
+                  {selected.booking?.label ?? 'Website / Info'} <ExternalLink size={14} aria-hidden="true" />
                 </a>
               )}
               <a className="spx-compact" href={routeTo(selected)} target="_blank" rel="noopener noreferrer">

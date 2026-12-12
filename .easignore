@@ -1,0 +1,31 @@
+# EAS Build upload exclusions (takes precedence over .gitignore)
+node_modules/
+dist/
+pilot/dist/
+.DS_Store
+
+# Secrets, signing credentials & local keys (never upload to EAS archives)
+.env
+.env.*
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.jks
+*.keystore
+*service-account*.json
+google-services*.json
+
+# Local tooling & build caches
+.playwright-cli/
+.wrangler/
+.venv/
+__pycache__/
+android/.gradle/
+android/**/build/
+android/local.properties
+ios/Pods/
+ios/build/
+ios/DerivedData/
+ios/Sporty.xcodeproj/xcuserdata/
+ios/Sporty.xcodeproj/project.xcworkspace/xcuserdata/
