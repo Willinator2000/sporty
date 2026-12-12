@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 enum Sport: String, CaseIterable, Identifiable, Codable, Sendable {
     case tennis
@@ -183,9 +184,10 @@ struct Post: Decodable, Identifiable, Sendable {
     var likes: Int
     var liked: Bool
     var commentCount: Int
+    let own: Bool
 
     private enum CodingKeys: String, CodingKey {
-        case id, author, authorId, sport, kind, text, createdAt, round, mediaUrl, likes, liked, commentCount
+        case id, author, authorId, sport, kind, text, createdAt, round, mediaUrl, likes, liked, commentCount, own
     }
 
     init(from decoder: Decoder) throws {
@@ -202,7 +204,33 @@ struct Post: Decodable, Identifiable, Sendable {
         likes = try container.decodeIfPresent(Int.self, forKey: .likes) ?? 0
         liked = try container.decodeIfPresent(Bool.self, forKey: .liked) ?? false
         commentCount = try container.decodeIfPresent(Int.self, forKey: .commentCount) ?? 0
+        own = try container.decodeIfPresent(Bool.self, forKey: .own) ?? false
     }
+}
+
+enum ReportReason: String, CaseIterable, Identifiable, Encodable, Sendable {
+    case spam
+    case harassment
+    case other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .spam: "Spam oder Werbung"
+        case .harassment: "Belästigung oder unangemessener Inhalt"
+        case .other: "Sonstiger Verstoß"
+        }
+    }
+}
+
+struct BlockedProfile: Codable, Identifiable, Equatable, Hashable, Sendable {
+    let id: String
+    let name: String
+}
+
+struct BlocksResponse: Decodable, Sendable {
+    let blocked: [BlockedProfile]
 }
 
 struct FeedResponse: Decodable, Sendable {
@@ -354,6 +382,9 @@ struct SportyAPI: Sendable {
     private struct Decision: Encodable { let action: Action }
     private struct LikeBody: Encodable { let liked: Bool }
     private struct CommentBody: Encodable { let text: String }
+    private struct ReportBody: Encodable { let reason: ReportReason }
+    private struct BlockBody: Encodable { let profileId: String; let blocked: Bool }
+    private struct OkResponse: Decodable { let ok: Bool }
 
     enum Action: String, Encodable { case accept, decline, withdraw }
 
@@ -414,6 +445,19 @@ struct SportyAPI: Sendable {
         return try await perform(request)
     }
 
+    func reportPost(postId: String, reason: ReportReason) async throws {
+        let _: OkResponse = try await send("community/posts/\(postId)/report", body: ReportBody(reason: reason))
+    }
+
+    func setBlock(profileId: String, blocked: Bool) async throws {
+        let _: OkResponse = try await send("community/blocks", body: BlockBody(profileId: profileId, blocked: blocked))
+    }
+
+    func blockedProfiles() async throws -> [BlockedProfile] {
+        let response: BlocksResponse = try await get("community/blocks")
+        return response.blocked
+    }
+
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
         try await perform(URLRequest(url: endpoint(path, query: query)))
     }
@@ -468,6 +512,120 @@ enum SportyError: LocalizedError {
         switch self {
         case .unavailable: "Sporty konnte die Antwort nicht laden."
         case .server(let message): message
+        }
+    }
+}
+
+/// Persists local UGC safety state (hidden/reported items, blocked authors, and guidelines consent)
+/// so reporting and blocking work immediately even before creating a community display name,
+/// while also synchronizing with `/api/community/blocks` and `/api/community/posts/:id/report`.
+@Observable
+@MainActor
+final class SportySafetyStore {
+    static let shared = SportySafetyStore()
+
+    private enum Keys {
+        static let hiddenPosts = "sporty.safety.hiddenPosts"
+        static let hiddenComments = "sporty.safety.hiddenComments"
+        static let blockedUsers = "sporty.safety.blockedUsers"
+        static let guidelinesAccepted = "sporty.safety.guidelinesAccepted"
+    }
+
+    private let defaults: UserDefaults
+
+    private(set) var hiddenPostIds: Set<String>
+    private(set) var hiddenCommentIds: Set<String>
+    private(set) var blockedUsers: [BlockedProfile]
+    var hasAcceptedGuidelines: Bool {
+        didSet { defaults.set(hasAcceptedGuidelines, forKey: Keys.guidelinesAccepted) }
+    }
+
+    private init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.hiddenPostIds = Set(defaults.stringArray(forKey: Keys.hiddenPosts) ?? [])
+        self.hiddenCommentIds = Set(defaults.stringArray(forKey: Keys.hiddenComments) ?? [])
+        if let data = defaults.data(forKey: Keys.blockedUsers),
+           let decoded = try? JSONDecoder().decode([BlockedProfile].self, from: data) {
+            self.blockedUsers = decoded
+        } else {
+            self.blockedUsers = []
+        }
+        self.hasAcceptedGuidelines = defaults.bool(forKey: Keys.guidelinesAccepted)
+    }
+
+    var blockedIds: Set<String> {
+        Set(blockedUsers.map(\.id))
+    }
+
+    func isPostVisible(_ post: Post) -> Bool {
+        if hiddenPostIds.contains(post.id) { return false }
+        if !post.authorId.isEmpty && blockedIds.contains(post.authorId) { return false }
+        return true
+    }
+
+    func isCommentVisible(_ comment: PostComment) -> Bool {
+        if hiddenCommentIds.contains(comment.id) { return false }
+        if !comment.authorId.isEmpty && blockedIds.contains(comment.authorId) { return false }
+        return true
+    }
+
+    func hidePost(_ id: String) {
+        hiddenPostIds.insert(id)
+        defaults.set(Array(hiddenPostIds), forKey: Keys.hiddenPosts)
+    }
+
+    func hideComment(_ id: String) {
+        hiddenCommentIds.insert(id)
+        defaults.set(Array(hiddenCommentIds), forKey: Keys.hiddenComments)
+    }
+
+    func blockUser(id: String, name: String) {
+        guard !id.isEmpty else { return }
+        if !blockedUsers.contains(where: { $0.id == id }) {
+            blockedUsers.append(BlockedProfile(id: id, name: name.isEmpty ? "Nutzer" : name))
+            blockedUsers.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            saveBlockedUsers()
+        }
+    }
+
+    func unblockUser(id: String) {
+        blockedUsers.removeAll { $0.id == id }
+        saveBlockedUsers()
+    }
+
+    func mergeServerBlocks(_ serverBlocks: [BlockedProfile]) {
+        var byId = Dictionary(uniqueKeysWithValues: blockedUsers.map { ($0.id, $0) })
+        for entry in serverBlocks {
+            byId[entry.id] = entry
+        }
+        blockedUsers = byId.values.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+        saveBlockedUsers()
+    }
+
+    func clearHiddenContent() {
+        hiddenPostIds.removeAll()
+        hiddenCommentIds.removeAll()
+        defaults.removeObject(forKey: Keys.hiddenPosts)
+        defaults.removeObject(forKey: Keys.hiddenComments)
+    }
+
+    func resetLocalSession(for baseURL: URL) {
+        if let cookies = HTTPCookieStorage.shared.cookies(for: baseURL) {
+            for cookie in cookies {
+                HTTPCookieStorage.shared.deleteCookie(cookie)
+            }
+        }
+        clearHiddenContent()
+        blockedUsers.removeAll()
+        saveBlockedUsers()
+        hasAcceptedGuidelines = false
+    }
+
+    private func saveBlockedUsers() {
+        if let data = try? JSONEncoder().encode(blockedUsers) {
+            defaults.set(data, forKey: Keys.blockedUsers)
         }
     }
 }

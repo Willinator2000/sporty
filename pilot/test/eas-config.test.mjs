@@ -77,3 +77,22 @@ test('.easignore excludes secrets, signing keys, and build artifacts from EAS up
     )
   }
 })
+
+test('native iOS app provides Apple Guideline 1.2 UGC reporting, blocking, guidelines consent, and safety info', () => {
+  const apiSwift = read('ios/Sporty/SportyAPI.swift')
+  const feedSwift = read('ios/Sporty/SportFeedView.swift')
+  const appSwift = read('ios/Sporty/SportyApp.swift')
+
+  assert.ok(apiSwift.includes('community/posts/\\(postId)/report'), 'SportyAPI must expose post reporting endpoint')
+  assert.ok(apiSwift.includes('community/blocks'), 'SportyAPI must expose user blocking endpoint')
+  assert.ok(apiSwift.includes('final class SportySafetyStore'), 'SportyAPI must persist local safety/block/guidelines state')
+
+  assert.ok(feedSwift.includes('Beitrag melden'), 'Feed must allow reporting posts')
+  assert.ok(!feedSwift.includes('try? await api.reportPost'), 'Report failures must not be ignored')
+  assert.ok(feedSwift.includes('Kommentar ausblenden'), 'Comments sheet must allow hiding comments')
+  assert.ok(feedSwift.includes('blockieren'), 'Feed and comments must allow blocking users')
+  assert.ok(feedSwift.includes('hasAcceptedGuidelines'), 'Commenting/profile setup must require community guidelines acceptance')
+
+  assert.ok(appSwift.includes('struct SafetyAndInfoView'), 'App must provide in-app Safety, Privacy & Guidelines sheet')
+  assert.ok(appSwift.includes('Lokale Sitzung & Daten zurücksetzen'), 'App must let users reset local guest session data')
+})

@@ -65,11 +65,13 @@ struct SportyHome: View {
     private enum Sheet: Identifiable {
         case create(CreateRoundPrefill?)
         case invitation
+        case safety
 
         var id: String {
             switch self {
             case .create(let prefill): "create-\(prefill?.venue ?? "blank")"
             case .invitation: "invitation"
+            case .safety: "safety"
             }
         }
     }
@@ -100,7 +102,8 @@ struct SportyHome: View {
                 SportFeedView(
                     api: api,
                     selectedSport: $selectedSport,
-                    openRound: openRound
+                    openRound: openRound,
+                    openSafetyInfo: { sheet = .safety }
                 )
             }
             .tabItem { Label("Feed", systemImage: "rectangle.stack") }
@@ -148,6 +151,10 @@ struct SportyHome: View {
                 )
             case .invitation:
                 OpenInvitationView(onOpen: openRound)
+            case .safety:
+                SafetyAndInfoView(api: api) {
+                    Task { await refresh() }
+                }
             }
         }
         .onOpenURL { url in
@@ -198,6 +205,8 @@ struct SportyHome: View {
                 Menu {
                     Button("Neue Runde", systemImage: "calendar.badge.plus") { sheet = .create(nil) }
                     Button("Einladungslink öffnen", systemImage: "link") { sheet = .invitation }
+                    Divider()
+                    Button("Sicherheit & Info", systemImage: "shield.lefthalf.filled") { sheet = .safety }
                 } label: {
                     Label("Rundenaktionen", systemImage: "plus")
                 }
@@ -248,6 +257,7 @@ struct SportyHome: View {
         }
         Section("Einladungen") {
             Button("Einladungslink öffnen", systemImage: "link") { sheet = .invitation }
+            Button("Berliner Sportstätten entdecken", systemImage: "map") { tab = .discover }
         }
     }
 
@@ -386,5 +396,125 @@ struct RetryRow: View {
             Text(message).foregroundStyle(.secondary)
             Button("Erneut versuchen") { Task { await retry() } }
         }
+    }
+}
+
+struct SafetyAndInfoView: View {
+    let api: SportyAPI
+    let onSessionReset: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var safety = SportySafetyStore.shared
+    @State private var confirmReset = false
+    @State private var statusMessage: String?
+
+    private var versionLabel: String {
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "Sporty \(short) (\(build))"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let statusMessage {
+                    Section {
+                        Label(statusMessage, systemImage: "checkmark.circle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.green)
+                    }
+                }
+
+                Section("Community-Regeln") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Respektvoller Umgang ohne Ausnahmen")
+                            .font(.subheadline.weight(.semibold))
+                        Text("Sporty duldet keine Belästigung, Hassrede, Diskriminierung, Spam oder unangemessene Inhalte. Über das ⋯-Menü kannst du mit deinem Profil Beiträge melden, Kommentare auf deinem Gerät ausblenden und Nutzer blockieren.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+
+                    Toggle("Community-Regeln akzeptiert", isOn: $safety.hasAcceptedGuidelines)
+                        .tint(SportyBrand.accent)
+                }
+
+                Section("Blockierte Nutzer") {
+                    if safety.blockedUsers.isEmpty {
+                        Text("Du hast aktuell niemanden blockiert.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(safety.blockedUsers) { profile in
+                            HStack {
+                                Text(profile.name)
+                                Spacer()
+                                Button("Aufheben") {
+                                    Task { await unblock(profile) }
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                        }
+                    }
+                }
+
+                if !safety.hiddenPostIds.isEmpty || !safety.hiddenCommentIds.isEmpty {
+                    Section("Ausgeblendete Inhalte") {
+                        let count = safety.hiddenPostIds.count + safety.hiddenCommentIds.count
+                        Button("Alle \(count) ausgeblendeten Inhalte wieder einblenden") {
+                            safety.clearHiddenContent()
+                            statusMessage = "Ausgeblendete Inhalte wurden zurückgesetzt."
+                        }
+                    }
+                }
+
+                Section("Datenschutz & Gastsitzung") {
+                    Text("Die Sporty iOS-App nutzt eine eigene Gastsitzung getrennt von Safari, speichert nur die für Runden und Community nötigen Angaben und verwendet kein Werbe-Tracking.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 2)
+
+                    Link(destination: SportyAPI.production) {
+                        Label("Sporty-Website öffnen (sporty-app.de)", systemImage: "globe")
+                    }
+
+                    Button("Lokale Sitzung & Daten zurücksetzen", role: .destructive) {
+                        confirmReset = true
+                    }
+                }
+
+                Section("App") {
+                    LabeledContent("Version", value: versionLabel)
+                }
+            }
+            .navigationTitle("Sicherheit & Info")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+            .task {
+                if let serverBlocks = try? await api.blockedProfiles() {
+                    safety.mergeServerBlocks(serverBlocks)
+                }
+            }
+            .alert("Lokale Sitzung zurücksetzen?", isPresented: $confirmReset) {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Zurücksetzen", role: .destructive) {
+                    safety.resetLocalSession(for: api.baseURL)
+                    onSessionReset()
+                    statusMessage = "Lokale Sitzung und Einstellungen wurden zurückgesetzt."
+                }
+            } message: {
+                Text("Dabei werden deine lokale Gastsitzung, ausgeblendete Beiträge und lokale Blockierungen auf diesem Gerät gelöscht.")
+            }
+        }
+    }
+
+    private func unblock(_ profile: BlockedProfile) async {
+        safety.unblockUser(id: profile.id)
+        try? await api.setBlock(profileId: profile.id, blocked: false)
+        statusMessage = "Blockierung für \(profile.name) wurde aufgehoben."
     }
 }
